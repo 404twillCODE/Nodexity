@@ -270,10 +270,9 @@ export default function SetupOptionsView({
         if (presetStartNow) {
           updateStatus("Starting server...");
           const startResult = await window.electronAPI.server.startServer(sanitizedName, presetRAM);
-          if (!startResult.success) {
-            setPresetError(startResult.error || "Server created, but failed to start.");
-            return;
-          }
+          // The server exists either way. Staying here would trap someone whose Java is too old;
+          // the server screen shows why it did not start.
+          if (!startResult.success) console.warn("Server created, but not started:", startResult.error);
           await new Promise(resolve => setTimeout(resolve, 1000));
         }
       }

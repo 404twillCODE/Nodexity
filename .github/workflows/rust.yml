@@ -40,6 +40,16 @@ jobs:
       - name: Linux packages
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf file xvfb
+      - name: The version must be the same everywhere
+        shell: bash
+        run: |
+          node -e '
+          const fs = require("fs");
+          const json = (f) => JSON.parse(fs.readFileSync(f, "utf8")).version;
+          const toml = (f) => fs.readFileSync(f, "utf8").match(/^version = "(.*)"/m)[1];
+          const all = [json("rust/app/tauri.conf.json"), json("App/Minecraft/package.json"), toml("rust/app/Cargo.toml"), toml("rust/crates/core/Cargo.toml")];
+          if (new Set(all).size !== 1) { console.log("::error::Versions differ: " + all.join(", ")); process.exit(1); }
+          '
       - name: Build the UI
         working-directory: App/Minecraft
         run: npm ci --no-audit --no-fund && npm test && npm run build
@@ -51,7 +61,7 @@ jobs:
           key: rust-${{ matrix.id }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Core tests
         working-directory: rust
-        run: cargo test -p nodexity-core
+        run: cargo test --locked -p nodexity-core
 
       - name: Build (Windows, one self-contained exe)
         if: runner.os == 'Windows'
@@ -60,7 +70,7 @@ jobs:
           RUSTFLAGS: -C target-feature=+crt-static
         shell: bash
         run: |
-          cargo build --release --features custom-protocol -p nodexity
+          cargo build --locked --release --features custom-protocol -p nodexity
           mkdir -p ../dist-release && cp target/release/nodexity.exe ../dist-release/Nodexity.exe
       - name: Build and package (macOS)
         if: runner.os == 'macOS'
@@ -68,7 +78,8 @@ jobs:
         env:
           ARCH: ${{ matrix.id == 'mac-arm64' && 'arm64' || 'x64' }}
         run: |
-          npx --yes @tauri-apps/cli@2 build --bundles app,dmg
+          rm -rf ../target/release/bundle
+          npx --yes @tauri-apps/cli@2.13.0 build --bundles app,dmg -- --locked
           mkdir -p ../../dist-release
           bundle=../target/release/bundle
           ditto -c -k --sequesterRsrc --keepParent "$bundle/macos/Nodexity.app" "../../dist-release/Nodexity-mac-$ARCH.zip"
@@ -79,7 +90,8 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
-          npx --yes @tauri-apps/cli@2 build --bundles appimage
+          rm -rf ../target/release/bundle
+          npx --yes @tauri-apps/cli@2.13.0 build --bundles appimage -- --locked
           mkdir -p ../../dist-release
           cp ../target/release/bundle/appimage/*.AppImage ../../dist-release/Nodexity-linux-x86_64.AppImage
 

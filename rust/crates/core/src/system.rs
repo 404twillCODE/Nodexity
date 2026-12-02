@@ -37,7 +37,9 @@ fn drives() -> Vec<Value> {
     for disk in &Disks::new_with_refreshed_list() {
         let (total, free) = (disk.total_space(), disk.available_space());
         let mount = disk.mount_point().to_string_lossy().trim_end_matches('\\').to_string();
-        if gb(total) == 0 || disk.is_removable() {
+        // System mounts that are not somewhere to keep servers.
+        let system = ["/boot", "/snap", "/usr/lib", "/run", "/mnt/wsl", "/System/Volumes"].iter().any(|p| mount.starts_with(p));
+        if gb(total) == 0 || disk.is_removable() || system {
             continue;
         }
         // macOS and Linux list one device at several mount points.

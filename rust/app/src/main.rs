@@ -211,7 +211,13 @@ fn test_window() -> Option<[i32; 4]> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // A second copy would fight over the same servers; it shows the first instead. Test runs
+    // use their own data folder and may run beside an installed app.
+    if env::var_os("NODEXITY_DATA_DIR").is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show(app)));
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(system::Usage::default())

@@ -367,13 +367,14 @@ impl Manager {
         true
     }
 
-    fn end(&self, name: &str, polite: bool) -> Value {
+    /// `patience` is how long to wait after `stop` before killing; `None` kills at once.
+    fn end(&self, name: &str, patience: Option<Duration>) -> Value {
         match self.pid(name) {
             Some(pid) => {
-                if polite {
+                if patience.is_some() {
                     let _ = self.send_command(name, "stop");
                 }
-                if !polite || !self.wait_gone(name, pid, Duration::from_secs(10)) {
+                if !patience.is_some_and(|limit| self.wait_gone(name, pid, limit)) {
                     kill_tree(pid);
                     self.wait_gone(name, pid, Duration::from_secs(5));
                 }
@@ -397,11 +398,16 @@ impl Manager {
     }
 
     pub fn stop(&self, name: &str) -> Value {
-        self.end(name, true)
+        self.end(name, Some(Duration::from_secs(10)))
+    }
+
+    /// For quitting and updating, where killing a world that is still saving would damage it.
+    pub fn stop_for_exit(&self, name: &str) -> Value {
+        self.end(name, Some(Duration::from_secs(90)))
     }
 
     pub fn kill(&self, name: &str) -> Value {
-        self.end(name, false)
+        self.end(name, None)
     }
 
     pub fn restart(&self, name: &str, ram_gb: Option<f64>) -> Value {

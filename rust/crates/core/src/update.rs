@@ -42,7 +42,7 @@ pub struct Release {
     pub notes: String,
     url: String,
     size: u64,
-    sha256: Option<String>,
+    sha256: String,
 }
 
 /// `None` when the release is not newer or has no file for this computer.
@@ -58,7 +58,8 @@ pub fn parse(release: &Value, current: &str, asset: &str, from: &str) -> Option<
         notes: release["body"].as_str().unwrap_or("").to_string(),
         url: url.to_string(),
         size: file["size"].as_u64()?,
-        sha256: file["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).map(str::to_lowercase),
+        // Nothing is installed without a published checksum.
+        sha256: file["digest"].as_str()?.strip_prefix("sha256:")?.to_lowercase(),
     })
 }
 
@@ -84,13 +85,11 @@ fn verify(release: &Release, file: &Path) -> Result<()> {
     if fs::metadata(file).map_err(text)?.len() != release.size {
         return Err("The download is incomplete".into());
     }
-    if let Some(expected) = &release.sha256 {
-        let mut hash = Sha256::new();
-        io::copy(&mut fs::File::open(file).map_err(text)?, &mut hash).map_err(text)?;
-        let found: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-        if found != *expected {
-            return Err("The download does not match the published file".into());
-        }
+    let mut hash = Sha256::new();
+    io::copy(&mut fs::File::open(file).map_err(text)?, &mut hash).map_err(text)?;
+    let found: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if found != release.sha256 {
+        return Err("The download does not match the published file".into());
     }
     Ok(())
 }
@@ -123,7 +122,9 @@ pub fn install(release: &Release, target: &Path) -> Result<()> {
             // `ditto` keeps the permissions and links inside a Mac app.
             let status = std::process::Command::new("ditto").args(["-x", "-k"]).arg(&fetched).arg(&unpacked).status().map_err(text)?;
             let app = fs::read_dir(&unpacked).map_err(text)?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "app"));
-            let swapped = match app.filter(|_| status.success()) {
+            // A damaged bundle would not open, so check its signature before it replaces anything.
+            let intact = |app: &PathBuf| std::process::Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(app).status().is_ok_and(|s| s.success());
+            let swapped = match app.filter(|a| status.success() && intact(a)) {
                 Some(app) => swap(&app, target),
                 None => Err("The download holds no app".into()),
             };
@@ -142,7 +143,13 @@ pub fn install(release: &Release, target: &Path) -> Result<()> {
     result
 }
 
-/// Removes what the previous update left behind.
+/// Puts the previous version back.
+pub fn roll_back(target: &Path) -> bool {
+    let old = sibling(target, ".old");
+    old.exists() && swap(&old, target).is_ok()
+}
+
+/// Removes what the previous update left behind. Only call once this version has started properly.
 pub fn clean_up(target: &Path) {
     remove(&sibling(target, ".old"));
 }
@@ -192,9 +199,12 @@ mod tests {
     fn picks_only_a_newer_release_with_the_right_file() {
         assert!(newer("v0.10.0", "0.9.9") && !newer("0.3.0", "0.3") && !newer("Software", "0.1.0"));
         let release = json!({ "tag_name": "v0.4.0", "assets": [
-            { "name": "Nodexity.exe", "size": 3, "browser_download_url": format!("{DOWNLOADS}v0.4.0/Nodexity.exe") },
+            { "name": "Nodexity.exe", "size": 3, "digest": "sha256:AB", "browser_download_url": format!("{DOWNLOADS}v0.4.0/Nodexity.exe") },
         ] });
         assert_eq!(parse(&release, "0.3.0", "Nodexity.exe", DOWNLOADS).unwrap().version, "0.4.0");
+        let mut unsigned = release.clone();
+        unsigned["assets"][0]["digest"] = Value::Null;
+        assert!(parse(&unsigned, "0.3.0", "Nodexity.exe", DOWNLOADS).is_none());
         assert!(parse(&release, "0.4.0", "Nodexity.exe", DOWNLOADS).is_none());
         assert!(parse(&release, "0.3.0", "Nodexity-mac-x64.zip", DOWNLOADS).is_none());
         assert!(parse(&release, "0.3.0", "Nodexity.exe", "https://example.invalid/").is_none());
@@ -208,10 +218,10 @@ mod tests {
         fs::write(&target, "old").unwrap();
         let mut release = Release {
             version: "9".into(), notes: String::new(), url: String::new(), size: 3,
-            sha256: Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into()),
+            sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
         };
         verify(&release, &new).unwrap();
-        release.sha256 = Some("00".into());
+        release.sha256 = "00".into();
         assert!(verify(&release, &new).is_err());
         swap(&new, &target).unwrap();
         assert_eq!(fs::read_to_string(&target).unwrap(), "abc");

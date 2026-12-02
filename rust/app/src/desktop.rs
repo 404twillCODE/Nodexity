@@ -1,5 +1,5 @@
 //! Window, tray, dialogs, links and quitting: what `main.js` did around the pages.
-use nodexity_core::{config::Store, process::Manager, servers};
+use nodexity_core::{config::Store, process::Manager};
 use serde_json::{json, Value};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -46,7 +46,7 @@ pub fn apply_settings(app: &AppHandle, settings: &Value) {
     }
 }
 
-fn show(app: &AppHandle) {
+pub fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -126,22 +126,17 @@ pub fn close_prompt_response(app: AppHandle, quitting: State<Quitting>, confirme
     }
 }
 
-/// Stops every running server before the app goes away.
+/// Stops the servers this copy started before the app goes away. Others may belong to another copy.
 pub fn stop_all(app: &AppHandle) {
     let Some(manager) = app.try_state::<Manager>() else { return };
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
     }
-    let running: Vec<String> = servers::list(&manager.store, Some(&manager))
-        .unwrap_or_default()
-        .iter()
-        .filter(|s| s["status"] == "RUNNING" || s["status"] == "STARTING")
-        .filter_map(|s| s["id"].as_str().map(String::from))
-        .collect();
+    let running = manager.running_names();
     let manager = &*manager;
     std::thread::scope(|scope| {
         for name in &running {
-            scope.spawn(move || manager.stop(name));
+            scope.spawn(move || manager.stop_for_exit(name));
         }
     });
 }

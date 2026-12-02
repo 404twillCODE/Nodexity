@@ -5,7 +5,10 @@ use serde_json::{json, Value};
 use std::{
     path::PathBuf,
     process::Command,
-    sync::{atomic::Ordering, Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
 };
 use tauri::{AppHandle, Manager as _, State};
 
@@ -17,6 +20,8 @@ pub struct Updates {
     unseen: Mutex<Vec<Value>>,
     /// Set after an update is in place: what to start once this copy has stopped.
     restart: Mutex<Option<PathBuf>>,
+    /// Only one download and swap at a time.
+    installing: AtomicBool,
 }
 
 /// The file or app folder an update replaces. `None` where we cannot replace ourselves.
@@ -31,7 +36,9 @@ fn target() -> Option<PathBuf> {
         }
         exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(PathBuf::from)
     } else {
-        std::env::var_os("APPIMAGE").map(PathBuf::from)
+        // These can be inherited from another AppImage; trust them only if we run from inside it.
+        let inside = std::env::current_exe().ok()?.starts_with(std::env::var_os("APPDIR")?);
+        std::env::var_os("APPIMAGE").filter(|_| inside).map(PathBuf::from)
     }
 }
 
@@ -41,9 +48,6 @@ fn test_feed() -> Option<String> {
 }
 
 pub fn start(app: &AppHandle) {
-    if let Some(target) = target() {
-        update::clean_up(&target);
-    }
     let store = app.state::<Arc<Store>>();
     let version = app.package_info().version.to_string();
     let unseen = update::unseen(&store.dir, &version, store.is_setup_complete(), NOTES);
@@ -59,13 +63,21 @@ pub fn restart(app: &AppHandle) {
     } else {
         Command::new(&path).spawn()
     };
-    if let Err(e) = started {
-        eprintln!("Could not start the new version: {e}");
+    // A new version that cannot even be started is swapped back out.
+    if started.is_err() && update::roll_back(&path) {
+        let _ = Command::new(&path).spawn();
     }
 }
 
 #[tauri::command]
 pub fn get_app_info(app: AppHandle, updates: State<Updates>) -> Value {
+    // The page is up and asking, so this version works: the previous one can go.
+    if let Some(target) = target() {
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(10));
+            update::clean_up(&target);
+        });
+    }
     json!({
         "version": app.package_info().version.to_string(),
         "notes": update::notes(NOTES),
@@ -84,6 +96,9 @@ pub fn check_for_update(app: AppHandle) -> Value {
 
 #[tauri::command(async)]
 pub fn install_update(app: AppHandle) -> Value {
+    if app.state::<Updates>().installing.swap(true, Ordering::SeqCst) {
+        return json!({ "success": false, "error": "The update is already being installed" });
+    }
     let result = (|| {
         let found = update::check(&app.package_info().version.to_string(), test_feed().as_deref())?
             .ok_or("There is no newer version")?;
@@ -98,7 +113,10 @@ pub fn install_update(app: AppHandle) -> Value {
             app.exit(0);
             json!({ "success": true })
         }
-        Err(error) => json!({ "success": false, "error": error }),
+        Err(error) => {
+            app.state::<Updates>().installing.store(false, Ordering::SeqCst);
+            json!({ "success": false, "error": error })
+        }
     }
 }
 
