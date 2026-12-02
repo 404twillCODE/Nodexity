@@ -37,6 +37,10 @@ apt-get install -y -qq openjdk-21-jre-headless >/dev/null 2>&1 || echo "WARN: op
 # Non-root user for launching the app (Electron refuses to run as root without --no-sandbox).
 id nodexitytest >/dev/null 2>&1 || useradd -m -s /bin/bash nodexitytest
 
+if [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+  echo "FAIL: apt gave Node $(node -v); Nodexity needs Node 20+. Install it from nodejs.org or NodeSource." >&2
+  exit 1
+fi
 echo "node $(node -v), npm $(npm -v)"
 java -version 2>&1 | head -1 || true
 echo "setup-ubuntu: done"

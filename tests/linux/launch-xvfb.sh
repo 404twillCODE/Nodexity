@@ -51,6 +51,7 @@ sleep "$WAIT"
 RESULT=0
 if kill -0 $PID 2>/dev/null; then echo "OK: running after ${WAIT}s"; else echo "FAIL: exited early"; RESULT=1; fi
 WIN=$(xdotool search --onlyvisible --name Nodexity 2>/dev/null | head -1)
+[ -z "$WIN" ] && { echo "FAIL: no visible Nodexity window"; RESULT=1; }
 echo "window: ${WIN:-none} $( [ -n "$WIN" ] && xdotool getwindowname "$WIN" ) $( [ -n "$WIN" ] && xdotool getwindowgeometry "$WIN" | tr '\n' ' ')"
 import -display "$D" -window root "$OUT/screen-1.png" && echo "screenshot: $OUT/screen-1.png"
 

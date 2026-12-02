@@ -10,7 +10,9 @@ on SIGTERM. Nothing past the first-run screen has been tested on Linux yet.
 
 ## Prerequisites
 
-- Ubuntu 22.04 or newer (other distros should work, package names differ), x64.
+- Ubuntu x64. Only Ubuntu 26.04 has been tested. Older releases (22.04, 24.04) ship
+  a Node older than 20 in apt, so install Node 20+ from nodejs.org or NodeSource first;
+  `setup-ubuntu.sh` stops with an error if it ends up with Node under 20.
 - Node.js 20 or newer and npm.
 - Electron runtime libraries: `libnss3 libgtk-3-0 libgbm1 libasound2 libxss1 libxtst6` and friends.
 - `libfuse2` to run the AppImage directly (or set `APPIMAGE_EXTRACT_AND_RUN=1`).
@@ -18,6 +20,7 @@ on SIGTERM. Nothing past the first-run screen has been tested on Linux yet.
 - For headless tests only: `xvfb xdotool imagemagick x11-xserver-utils`.
 
 `tests/linux/setup-ubuntu.sh` installs all of these with apt (run as root).
+Other distros should work but package names differ.
 
 ## Build
 
@@ -70,8 +73,8 @@ source, so uncommitted changes in your checkout are not built.
 |---|---|
 | `setup-ubuntu.sh` | apt-installs Node, Electron libraries, libfuse2, Xvfb, xdotool, ImageMagick, Java 21; creates user `nodexitytest`. Safe to rerun. |
 | `build.sh [SOURCE] [WORKDIR]` | Clones SOURCE (git URL or local repo path, default GitHub) into `WORKDIR/repo` (default `/opt/nodexity-linux-test`), runs `npm ci`, `vite build`, and electron-builder for AppImage + dir. |
-| `launch-xvfb.sh [APP] [OUTDIR]` | Starts APP (the `linux-unpacked` folder or the `.AppImage`) on a private Xvfb display with a throwaway HOME, `--mute-audio`, no PulseAudio, bell off. Checks it is running after `WAIT` s (default 20) and still running `ALIVE` s later (default 20), saves `screen-1.png`/`screen-2.png` and `app.log` to OUTDIR, sends SIGTERM to the Electron main process, checks it exits within 20 s with no leftover processes, then deletes the throwaway HOME. Exit code 0 = all checks passed. |
-| `all.sh [SOURCE]` | setup, build, launch both the folder and the AppImage, and run the self-test if the commit has one. Prints `RESULT: ...`. |
+| `launch-xvfb.sh [APP] [OUTDIR]` | Starts APP (the `linux-unpacked` folder or the `.AppImage`) on a private Xvfb display with a throwaway HOME, `--mute-audio`, no PulseAudio, bell off. Checks it is running and has a visible "Nodexity" window after `WAIT` s (default 20) and still running `ALIVE` s later (default 20), saves `screen-1.png`/`screen-2.png` and `app.log` to OUTDIR, sends SIGTERM to the Electron main process, checks it exits within 20 s with no leftover processes, then deletes the throwaway HOME. Exit code 0 = all checks passed. |
+| `all.sh [SOURCE]` | setup, build, launch both the folder and the AppImage. Prints `RESULT: ...`. Does not run the self-test yet. |
 | `cleanup.sh` | Deletes `/opt/nodexity-linux-test`, leftover throwaway homes and the `nodexitytest` user. |
 
 The screenshot shows a 1600x1000 virtual screen with the 1400x900 app window.
@@ -137,5 +140,6 @@ Harmless log noise under Xvfb/WSL (the app still works):
 - Tray icon / minimize to tray (needs a desktop with a system tray).
 - Wayland, real desktops (GNOME, KDE), ARM64, non-Ubuntu distros.
 - Running the AppImage through FUSE (the scripts use `APPIMAGE_EXTRACT_AND_RUN=1`).
+- Launching as root (`RUN_AS=root`, which adds `--no-sandbox`).
 - The automated self-test (`App/Minecraft/selftest/`): not in the repo at the
   time of writing.
