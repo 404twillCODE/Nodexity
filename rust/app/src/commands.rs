@@ -85,7 +85,7 @@ pub fn delete_mod(store: State<Arc<Store>>, server_name: String, mod_name: Strin
 
 #[tauri::command(async)]
 pub fn check_jar_supports_plugins(store: State<Arc<Store>>, server_name: String) -> Value {
-    json!(addons::supports(&store, &server_name, Kind::Plugin))
+    json!({ "supportsPlugins": addons::supports(&store, &server_name, Kind::Plugin) })
 }
 
 #[tauri::command(async)]
