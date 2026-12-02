@@ -2,6 +2,10 @@
 
 Newest first, plain words.
 
+## 0.3.1
+- Updating is safer: the old copy now steps aside fully before the new one starts, so "Update now" cannot leave Nodexity closed.
+- Checked on Windows: updating from real GitHub to 0.3.0, and restarting after an update against a test copy of GitHub.
+
 ## 0.3.0
 - Nodexity has been rebuilt in Rust. It starts faster and the download is much smaller. It looks the same and uses the same servers, settings and folders.
 - Nodexity can now update itself: it tells you when a newer version is out, and "Update now" downloads it and restarts. Running servers are stopped first and given time to save.

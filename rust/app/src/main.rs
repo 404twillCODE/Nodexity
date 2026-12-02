@@ -213,8 +213,8 @@ fn test_window() -> Option<[i32; 4]> {
 fn main() {
     let mut builder = tauri::Builder::default();
     // A second copy would fight over the same servers; it shows the first instead. Test runs
-    // use their own data folder and may run beside an installed app.
-    if env::var_os("NODEXITY_DATA_DIR").is_none() {
+    // use their own data folder and may run beside an installed app, unless they are testing this.
+    if env::var_os("NODEXITY_DATA_DIR").is_none() || env::var_os("NODEXITY_TEST_SINGLE_INSTANCE").is_some() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show(app)));
     }
     builder
@@ -311,6 +311,8 @@ fn main() {
             // Covers the close button, the tray's Quit and Cmd+Q.
             if let tauri::RunEvent::Exit = event {
                 desktop::stop_all(app);
+                // Give up the one-copy lock first, or an updated copy could find us and quit.
+                tauri_plugin_single_instance::destroy(app);
                 updates::restart(app);
             }
         });
