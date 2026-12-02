@@ -1,6 +1,6 @@
 // PaperMC Fill v3: https://docs.papermc.io/misc/downloads-service/
 const API = 'https://fill.papermc.io/v3/projects';
-const USER_AGENT = 'Nodexity/0.1.0 (https://github.com/404twillCODE/Nodexity)';
+const USER_AGENT = 'Nodexity/0.2.0 (https://github.com/404twillCODE/Nodexity)';
 
 async function requestJson(endpoint) {
   const response = await fetch(`${API}/${endpoint}`, {

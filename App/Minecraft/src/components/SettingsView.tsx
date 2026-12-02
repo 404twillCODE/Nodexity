@@ -619,7 +619,7 @@ export default function SettingsView() {
               About Nodexity
             </h2>
             <p className="text-sm text-text-secondary font-mono mb-4">
-              Nodexity is a local first Minecraft server manager. Version 0.1.0.
+              Nodexity is a local first Minecraft server manager. Version 0.2.0.
             </p>
             <h3 className="text-sm font-semibold text-text-primary font-mono uppercase tracking-wider mb-3">
               Third-party licenses
