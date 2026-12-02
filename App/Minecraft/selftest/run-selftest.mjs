@@ -575,6 +575,11 @@ async function main() {
         await fillCreateSettings();
         await modalPrimary().click();
         s = await waitFor(findServer, 120000, 'server to appear after manual create', 2000);
+        // The server list shows the folder as soon as the jar is copied, but the app writes
+        // eula.txt and server.properties a moment later. Quitting the app before that leaves a
+        // server without eula.txt and Paper stops at once (seen on Linux). Wait for the app.
+        const sd = await serverDir();
+        await waitFor(async () => fs.existsSync(path.join(sd, 'eula.txt')) && fs.existsSync(path.join(sd, 'server.properties')), 60000, 'app to finish creating the server (eula.txt)', 500);
       } catch (e) {
         await cancelCreate();
         throw e;
