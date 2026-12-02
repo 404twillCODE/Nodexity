@@ -30,6 +30,7 @@ An **unpackaged** Electron run (`electron .`) loads `http://localhost:3000` (isD
 1. **Creating a Paper server through the app fails**: `downloads.js` calls `api.papermc.io/v2/...`, which PaperMC has shut down (`{"error":"sunset"}`). New API: `https://fill.papermc.io/v3/projects/paper/...`. Urgent: the headline feature is broken. Java for newer Paper builds also changes (26.x needs Java 25).
 2. **No Java installer**: setup only opens adoptium.net; `checkJava` looks on PATH only. Setup cannot be completed without Java.
 3. The server "RUNNING" status is a fixed 2-second timer, not the server's real "Done" line.
+3a. **Mac and Linux: a running server shows STOPPED seconds after start.** `isProcessAlive` in `server-lifecycle.js` calls `process.kill(0)` on the Java child process object (not `process.kill(pid, 0)`); Node sets `child.killed = true` after that call, so the next status poll reports STOPPED while the server keeps running. Windows uses `tasklist` and is not affected. Effects: wrong status, no "close with running server" prompt, Stop/Start confusion. Seen in CI on both Macs. Urgent for Mac/Linux.
 4. The committed `config.js` ignores `NODEXITY_DATA_DIR` although README documents it.
 5. No create / rename / manual backup of worlds in the UI (only list and delete; backups are timed and invisible).
 6. Notification toggles "Server status changes" and "Server crashes" are saved but never read.
