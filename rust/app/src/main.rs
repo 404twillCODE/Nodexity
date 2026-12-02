@@ -1,8 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod desktop;
 
-use nodexity_core::{config::Store, download, java, process::Manager, servers};
+use nodexity_core::{config::Store, download, java, process::Manager, servers, system};
 use serde_json::{json, Map, Value};
 use std::{env, fs, sync::Arc};
 use tauri::{Emitter, Manager as _, State, WebviewUrl, WebviewWindowBuilder};
@@ -32,6 +33,7 @@ fn get_app_settings(store: State<Arc<Store>>) -> Reply<Value> {
 #[tauri::command]
 fn save_app_settings(app: tauri::AppHandle, store: State<Arc<Store>>, settings: Map<String, Value>) -> Reply<Value> {
     let updated = store.save_app_settings(&settings).map_err(text)?;
+    desktop::apply_settings(&app, &updated);
     app.emit("app-settings-updated", &updated).map_err(text)?;
     Ok(updated)
 }
@@ -40,6 +42,7 @@ fn save_app_settings(app: tauri::AppHandle, store: State<Arc<Store>>, settings: 
 fn complete_setup(app: tauri::AppHandle, store: State<Arc<Store>>, settings: Option<Map<String, Value>>) -> Reply<Value> {
     store.complete_setup(settings.as_ref()).map_err(text)?;
     let updated = store.app_settings().map_err(text)?;
+    desktop::apply_settings(&app, &updated);
     app.emit("app-settings-updated", &updated).map_err(text)?;
     Ok(updated)
 }
@@ -164,6 +167,26 @@ fn update_server_ram(store: State<Arc<Store>>, server_name: String, ram_gb: f64)
     servers::update_ram(&store, &server_name, ram_gb)
 }
 
+#[tauri::command(async)]
+fn get_system_info() -> Value {
+    system::info()
+}
+
+#[tauri::command(async)]
+fn get_server_usage(usage: State<system::Usage>, manager: State<Manager>, server_name: String) -> Value {
+    usage.one(&manager, &server_name)
+}
+
+#[tauri::command(async)]
+fn get_all_servers_usage(usage: State<system::Usage>, manager: State<Manager>) -> Value {
+    usage.all(&manager)
+}
+
+#[tauri::command(async)]
+fn get_servers_disk_usage(store: State<Arc<Store>>) -> Value {
+    system::disk_usage(&store)
+}
+
 /// CI start check: when `NODEXITY_SMOKE_FILE` is set, the page reports what it rendered and the app exits.
 #[tauri::command]
 fn smoke_enabled() -> bool {
@@ -187,12 +210,19 @@ fn test_window() -> Option<[i32; 4]> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .manage(system::Usage::default())
+        .manage(desktop::Quitting::default())
+        .on_window_event(desktop::window_event)
         .invoke_handler(tauri::generate_handler![
             check_java, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
             find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,
-            import_server, update_server_ram, window_action,
+            import_server, update_server_ram, window_action, get_system_info, get_server_usage,
+            get_all_servers_usage, get_servers_disk_usage, desktop::show_folder_dialog,
+            desktop::select_jar_file, desktop::open_external, desktop::close_prompt_response,
             commands::get_server_files,
             commands::read_server_file,
             commands::write_server_file,
@@ -221,6 +251,13 @@ fn main() {
             let store = Arc::new(Store::from_env());
             let handle = app.handle().clone();
             app.manage(store.clone());
+            let backups = store.clone();
+            std::thread::spawn(move || loop {
+                for problem in system::run_backups(&backups) {
+                    eprintln!("Backup failed: {problem}");
+                }
+                std::thread::sleep(std::time::Duration::from_secs(5 * 60));
+            });
             app.manage(Manager::new(store, Arc::new(move |name, kind, data| {
                 let _ = handle.emit("server-log", json!({ "serverName": name, "type": kind, "data": data }));
             })));
@@ -231,6 +268,8 @@ fn main() {
                 .decorations(false)
                 .visible(false)
                 .initialization_script(include_str!("shim.js"))
+                // Web links open in the browser, never in place of the app.
+                .on_navigation(desktop::allow_navigation)
                 .build()?;
             if let Some([x, y, w, h]) = test_window() {
                 window.set_min_size(None::<tauri::Size>)?;
@@ -238,6 +277,9 @@ fn main() {
                 window.set_size(tauri::PhysicalSize::new(w as u32, h as u32))?;
             }
             window.show()?;
+            if let Ok(settings) = app.state::<Arc<Store>>().app_settings() {
+                desktop::apply_settings(app.handle(), &settings);
+            }
             if let Some(file) = env::var_os("NODEXITY_SMOKE_FILE") {
                 // A page that never reports must fail the check instead of hanging it.
                 let handle = app.handle().clone();
@@ -250,6 +292,12 @@ fn main() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("failed to run Nodexity");
+        .build(tauri::generate_context!())
+        .expect("failed to run Nodexity")
+        .run(|app, event| {
+            // Covers the close button, the tray's Quit and Cmd+Q.
+            if let tauri::RunEvent::Exit = event {
+                desktop::stop_all(app);
+            }
+        });
 }

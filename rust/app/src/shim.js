@@ -90,6 +90,12 @@
       invoke('create_server', { serverName, serverType, version, ramGb: ramGB, port, manualJarPath, displayName }),
     importServer: (sourceFolderPath, serverName) => invoke('import_server', { sourceFolderPath, serverName }),
     updateServerRAM: (serverName, ramGB) => invoke('update_server_ram', { serverName, ramGb: ramGB }),
+    getSystemInfo: () => invoke('get_system_info'),
+    getServerUsage: (serverName) => invoke('get_server_usage', { serverName }),
+    getAllServersUsage: () => invoke('get_all_servers_usage'),
+    getServersDiskUsage: () => invoke('get_servers_disk_usage'),
+    showFolderDialog: (options) => invoke('show_folder_dialog', { options }),
+    selectJarFile: () => invoke('select_jar_file'),
     checkJava: () => invoke('check_java'),
     isSetupComplete: () => invoke('is_setup_complete'),
     getAppSettings: () => invoke('get_app_settings'),
@@ -147,10 +153,24 @@
       maximize: () => windowAction('maximize'),
       close: () => windowAction('close'),
       onClosePrompt: (callback) => listen('close-prompt', callback),
-      respondToClosePrompt: () => {},
+      respondToClosePrompt: (confirmed) => invoke('close_prompt_response', { confirmed }),
     },
     server,
   };
+
+  // Web links go to the system browser, as they did under Electron.
+  const openExternal = (url) => {
+    if (/^https?:\/\//i.test(String(url)) && !String(url).startsWith(location.origin)) {
+      invoke('open_external', { url: String(url) });
+      return true;
+    }
+    return false;
+  };
+  window.open = (url) => { openExternal(url); return null; };
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('a[href]');
+    if (link && openExternal(link.href)) e.preventDefault();
+  }, true);
 
   // Tauri has no `-webkit-app-region`, so drag from the same classes by hand.
   document.addEventListener('mousedown', (e) => {
@@ -166,6 +186,9 @@
         java: await server.checkJava(),
         setupComplete: await server.isSetupComplete(),
         servers: await server.listServers(),
+        system: await server.getSystemInfo(),
+        usage: await server.getAllServersUsage(),
+        disk: await server.getServersDiskUsage(),
       } });
     }, 8000);
   });

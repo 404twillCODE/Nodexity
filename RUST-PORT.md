@@ -20,74 +20,9 @@ Set `NODEXITY_DATA_DIR` to a throwaway folder when testing: without it the app u
 3. Leptos screens, one at a time, compared against the React ones.
 4. Packaging: keep the current download names; decide whether Windows can stay a single portable exe (needs WebView2).
 
-## Backend commands
-Seen working so far: on Windows, the dashboard listing a throwaway server. Anything not marked is not ported and returns an error.
+## State
+Ported: setup and settings, server list, create, import, delete, start/stop/restart/kill, console and logs, player count, RAM, version lists, files, NBT, worlds, properties, plugins, mods, system info, usage, disk usage, automatic backups, folder and jar dialogs, tray, minimize to tray, close prompt, stop servers on quit, start with the computer, web links.
 
-| Preload method | Ported |
-|---|---|
-| `checkJava` | partial: reports newest runtime |
-| `getPaperVersions` |  |
-| `getSpigotVersions` |  |
-| `getVanillaVersions` |  |
-| `getFabricVersions` |  |
-| `getForgeVersions` |  |
-| `getPurpurVersions` |  |
-| `getVelocityVersions` |  |
-| `getWaterfallVersions` |  |
-| `getBungeeCordVersions` |  |
-| `selectJarFile` |  |
-| `getSystemInfo` |  |
-| `isSetupComplete` | yes |
-| `getAppSettings` | yes |
-| `saveAppSettings` | partial: tray and start-with-OS not applied |
-| `completeSetup` | partial: same |
-| `resetSetup` | yes |
-| `showFolderDialog` |  |
-| `listServers` | partial: no process tracking, always STOPPED |
-| `findAvailablePort` |  |
-| `createServer` |  |
-| `importServer` |  |
-| `startServer` |  |
-| `stopServer` |  |
-| `restartServer` |  |
-| `killServer` |  |
-| `getServerLogs` |  |
-| `setupLogStreaming` |  |
-| `getPlayerCount` |  |
-| `updateServerRAM` |  |
-| `sendCommand` |  |
-| `getServerFiles` |  |
-| `readServerFile` |  |
-| `readServerFileBinary` |  |
-| `writeServerFile` |  |
-| `writeServerFileBinary` |  |
-| `readServerFileNbt` |  |
-| `writeServerFileNbt` |  |
-| `getServerConfig` |  |
-| `listPlugins` |  |
-| `deletePlugin` |  |
-| `checkJarSupportsPlugins` |  |
-| `getModrinthPlugins` |  |
-| `installEssentialsXFromGitHub` |  |
-| `installModrinthPlugin` |  |
-| `listMods` |  |
-| `deleteMod` |  |
-| `checkJarSupportsMods` |  |
-| `getModrinthMods` |  |
-| `installModrinthMod` |  |
-| `installGeyserFloodgate` |  |
-| `listWorlds` |  |
-| `deleteWorld` |  |
-| `getServerProperties` |  |
-| `updateServerProperties` |  |
-| `deleteServer` |  |
-| `getServerUsage` |  |
-| `getAllServersUsage` |  |
-| `getServersDiskUsage` |  |
-| `onServerLog` | listener only |
-| `removeServerLogListener` | no-op |
-| `onAppSettingsUpdated` | yes |
-| `onUpdateAvailable` | listener only |
+Not ported: Discord bot, update check and in-app updates, "What's new" and Patch notes. Every screen is still React.
 
-Also not ported: close prompt, tray, single instance, update check, external links.
-UI: every screen is still React.
+Seen working in the Rust app: the dashboard with a throwaway server, system info, usage, disk usage and an automatic backup, all on Windows. Core tests cover the file, server and backup logic. Not tried by hand on any system: tray, minimize to tray, close prompt, dialogs, start with the computer, web links, and most screens.

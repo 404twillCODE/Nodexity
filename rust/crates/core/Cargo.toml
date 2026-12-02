@@ -6,6 +6,7 @@ license = "AGPL-3.0-only"
 
 [dependencies]
 ureq = "3"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 base64 = "0.22"
 cesu8 = "1"
 flate2 = "1"
