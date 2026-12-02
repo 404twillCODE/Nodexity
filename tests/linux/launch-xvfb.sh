@@ -2,7 +2,7 @@
 # Starts the packaged app on a private virtual screen (Xvfb), takes screenshots,
 # checks it keeps running, then quits it and cleans up. Never opens a visible window.
 #   bash tests/linux/launch-xvfb.sh [APP] [OUTDIR]
-# APP     path to release/Nodexity.AppImage or release/linux-unpacked
+# APP     path to release/Nodexity-linux-x86_64.AppImage or release/linux-unpacked
 #         Default: /opt/nodexity-linux-test/repo/App/Minecraft/release/linux-unpacked
 # OUTDIR  where screenshots and the log go. Default: /opt/nodexity-linux-test/out
 # Env: WAIT (seconds before first screenshot, default 20), ALIVE (extra seconds, default 20),
@@ -15,7 +15,7 @@ OUT="${2:-/opt/nodexity-linux-test/out}"
 WAIT="${WAIT:-20}"; ALIVE="${ALIVE:-20}"; RUN_AS="${RUN_AS:-nodexitytest}"
 mkdir -p "$OUT"; chmod 777 "$OUT"
 
-if [ -d "$APP" ]; then BIN="$APP/nodexity-desktop"; else BIN="$APP"; fi
+if [ -d "$APP" ]; then BIN="$APP/nodexity"; else BIN="$APP"; fi
 [ -x "$BIN" ] || { echo "FAIL: no executable at $BIN"; exit 1; }
 
 # Pick a free display number (other sessions may use Xvfb too).
@@ -65,7 +65,7 @@ echo "data dir: $(cd "$TH" && find .nodexity -maxdepth 2 2>/dev/null | tr '\n' '
 # runuser kills its child hard on SIGTERM, and the AppImage runtime does not pass it on,
 # so find the Electron main process (the one without --type=) and signal it directly.
 APPPID=""
-for p in $(pgrep -x nodexity-deskto); do
+for p in $(pgrep -x nodexity); do
   [ "$RUN_AS" != root ] && [ "$(stat -c %U /proc/$p)" != "$RUN_AS" ] && continue
   tr '\0' ' ' </proc/$p/environ 2>/dev/null | grep -q "HOME=$TH " || continue
   tr '\0' ' ' </proc/$p/cmdline | grep -q -- '--type=' || { APPPID=$p; break; }
@@ -81,7 +81,7 @@ fi
 wait $PID; echo "launcher exit code: $?"
 sleep 1
 LEFT=""
-for p in $(pgrep -x nodexity-deskto; pgrep -f Nodexity.AppImage); do
+for p in $(pgrep -x nodexity; pgrep -f Nodexity-linux); do
   tr '\0' ' ' </proc/$p/environ 2>/dev/null | grep -q "HOME=$TH " && LEFT="$LEFT $p"
 done
 [ -n "$LEFT" ] && { echo "FAIL: leftover processes:$LEFT"; ps -o pid,args -p ${LEFT// /,} ; kill -KILL $LEFT; RESULT=1; }

@@ -4,7 +4,7 @@
 # SOURCE  git URL or local repo path (only committed files are used).
 #         Default: https://github.com/404twillCODE/Nodexity.git
 # WORKDIR where to clone and build. Default: /opt/nodexity-linux-test
-# Output: $WORKDIR/repo/App/Minecraft/release/linux-unpacked/  and  .../release/Nodexity.AppImage
+# Output: $WORKDIR/repo/App/Minecraft/release/linux-unpacked/  and  .../release/Nodexity-linux-x86_64.AppImage
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
@@ -24,10 +24,9 @@ echo "build: commit $(git -C "$WORK/repo" rev-parse --short HEAD)"
 npm ci --no-audit --no-fund
 npx vite build
 
-# Stable file name across releases (electron-builder.json has no linux section yet,
-# so the target and name are given on the command line).
-npx electron-builder --linux AppImage dir --x64 --publish never \
-  -c.linux.artifactName=Nodexity.AppImage -c.linux.category=Game
+# Same config CI uses: AppImage named Nodexity-linux-<arch>.AppImage, executable "nodexity".
+# "dir" additionally keeps release/linux-unpacked for the launch and self-test scripts.
+npx electron-builder --config electron-builder.cross.json --linux AppImage dir --x64 --publish never
 
 chmod -R a+rX "$WORK"
 ls -la release/ release/linux-unpacked/ | head -40

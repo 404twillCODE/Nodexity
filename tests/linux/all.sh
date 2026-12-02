@@ -1,6 +1,6 @@
 #!/bin/bash
 # One-shot Linux check: install deps, build from committed files, launch both the
-# unpacked app and the AppImage on a virtual screen.
+# unpacked app and the AppImage on a virtual screen, then run the UI self-test.
 #   bash tests/linux/all.sh [SOURCE]
 # From Windows (WSL), in PowerShell:
 #   wsl -d Ubuntu -u root --exec /bin/bash /mnt/c/path/to/Nodexity/tests/linux/all.sh /mnt/c/path/to/Nodexity
@@ -19,9 +19,10 @@ bash "$HERE/build.sh" "$SRC" "$WORK" || { echo "RESULT: build failed"; exit 1; }
 echo "== launch: linux-unpacked"
 bash "$HERE/launch-xvfb.sh" "$APPDIR/release/linux-unpacked" "$WORK/out" || FAIL=1
 echo "== launch: AppImage"
-WAIT=25 ALIVE=10 bash "$HERE/launch-xvfb.sh" "$APPDIR/release/Nodexity.AppImage" "$WORK/out-appimage" || FAIL=1
+WAIT=25 ALIVE=10 bash "$HERE/launch-xvfb.sh" "$APPDIR/release/Nodexity-linux-x86_64.AppImage" "$WORK/out-appimage" || FAIL=1
 
-# The automated self-test (App/Minecraft/selftest/) is not hooked in yet.
+echo "== selftest"
+bash "$HERE/selftest.sh" "$WORK" || FAIL=1
 
 [ $FAIL = 0 ] && echo "RESULT: all passed" || echo "RESULT: something failed (see above)"
 exit $FAIL
