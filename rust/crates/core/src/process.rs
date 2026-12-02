@@ -1,0 +1,496 @@
+//! Running servers: start, stop, console. Ported from `server-lifecycle.js`.
+use crate::{config::Store, java};
+use serde_json::{json, Value};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    io::{self, Read, Write},
+    net::TcpListener,
+    path::{Path, PathBuf},
+    process::{ChildStdin, Command, Stdio},
+    sync::{Arc, Mutex, MutexGuard},
+    thread,
+    time::{Duration, Instant},
+};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, Signal, System};
+
+/// Receives console output: `(server, "stdout" | "stderr", text)`.
+pub type LogSink = Arc<dyn Fn(&str, &str, &str) + Send + Sync>;
+
+struct Running {
+    pid: u32,
+    stdin: ChildStdin,
+}
+
+#[derive(Default)]
+struct State {
+    running: HashMap<String, Running>,
+    starting: HashSet<String>,
+    players: HashMap<String, (u32, u32)>,
+}
+
+#[derive(Clone)]
+pub struct Manager {
+    pub store: Arc<Store>,
+    state: Arc<Mutex<State>>,
+    sink: LogSink,
+}
+
+/// A server name is one folder name. Anything else could reach outside the servers folder.
+pub fn valid_name(name: &str) -> bool {
+    !name.trim().is_empty() && name != "." && name != ".." && !name.starts_with('_') && !name.contains(['/', '\\', ':', '\0'])
+}
+
+fn failure(message: impl Into<String>) -> Value {
+    json!({ "success": false, "error": message.into() })
+}
+
+fn processes(pid: Option<u32>) -> System {
+    let mut system = System::new();
+    let only;
+    let which = match pid {
+        Some(p) => {
+            only = [Pid::from_u32(p)];
+            ProcessesToUpdate::Some(&only)
+        }
+        None => ProcessesToUpdate::All,
+    };
+    system.refresh_processes_specifics(which, true, ProcessRefreshKind::nothing());
+    system
+}
+
+/// A saved PID counts only while it is still a Java process: PIDs get reused.
+pub fn java_alive(pid: u32) -> bool {
+    processes(Some(pid))
+        .process(Pid::from_u32(pid))
+        .is_some_and(|p| p.name().to_string_lossy().to_lowercase().contains("java"))
+}
+
+fn kill_tree(pid: u32) {
+    let system = processes(None);
+    let mut targets = vec![Pid::from_u32(pid)];
+    let mut index = 0;
+    while index < targets.len() {
+        let parent = targets[index];
+        for (child, p) in system.processes() {
+            if p.parent() == Some(parent) && p.thread_kind().is_none() && !targets.contains(child) {
+                targets.push(*child);
+            }
+        }
+        index += 1;
+    }
+    for target in targets.iter().rev() {
+        if let Some(p) = system.process(*target) {
+            if p.kill_with(Signal::Kill).is_none() {
+                p.kill();
+            }
+        }
+    }
+}
+
+fn strip_formatting(line: &str) -> String {
+    let mut out = String::new();
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\u{1b}' => while chars.next().is_some_and(|c| c != 'm') {},
+            '§' => {
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// "There are 2 of a max of 20 players online" and the "2/20 players online" variants.
+pub fn parse_player_count(line: &str) -> Option<(u32, u32)> {
+    let line = strip_formatting(line).to_lowercase();
+    if !line.contains("player") || !line.contains("online") {
+        return None;
+    }
+    let body = line.rsplit_once("]: ").map_or(line.as_str(), |(_, b)| b);
+    if !(body.contains("of a max of") || body.contains('/')) {
+        return None;
+    }
+    let mut numbers = body.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok());
+    Some((numbers.next()?, numbers.next()?))
+}
+
+fn last_lines(text: &str, count: usize) -> String {
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines[lines.len().saturating_sub(count)..].join(" ")
+}
+
+#[derive(Default)]
+struct Output {
+    tail: String,
+    ready: bool,
+}
+
+impl Manager {
+    pub fn new(store: Arc<Store>, sink: LogSink) -> Self {
+        Self { store, state: Arc::default(), sink }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn is_running(&self, name: &str) -> bool {
+        self.state().running.contains_key(name)
+    }
+
+    pub fn running_names(&self) -> Vec<String> {
+        self.state().running.keys().cloned().collect()
+    }
+
+    pub fn pid(&self, name: &str) -> Option<u32> {
+        self.state().running.get(name).map(|r| r.pid)
+    }
+
+    fn stored_pid(&self, name: &str) -> Option<u32> {
+        self.store.server(name)?.get("pid")?.as_u64().and_then(|p| u32::try_from(p).ok())
+    }
+
+    pub fn server_path(&self, name: &str) -> io::Result<PathBuf> {
+        if !valid_name(name) {
+            return Err(io::Error::other("Invalid server name"));
+        }
+        Ok(match self.store.server(name).and_then(|c| c.get("path").and_then(Value::as_str).map(PathBuf::from)) {
+            Some(p) => p,
+            None => self.store.servers_dir()?.join(name),
+        })
+    }
+
+    pub fn start(&self, name: &str, ram_gb: Option<f64>) -> Value {
+        if !self.state().starting.insert(name.to_string()) {
+            return failure("Server is already starting");
+        }
+        let result = self.start_inner(name, ram_gb).unwrap_or_else(|error| {
+            if self.store.server(name).is_some() && !self.is_running(name) && !self.stored_pid(name).is_some_and(java_alive) {
+                let _ = self.store.patch_server(name, json!({ "status": "STOPPED", "pid": null, "lastStartError": error }));
+            }
+            failure(error)
+        });
+        self.state().starting.remove(name);
+        result
+    }
+
+    fn start_inner(&self, name: &str, ram_gb: Option<f64>) -> Result<Value, String> {
+        let text = |e: io::Error| e.to_string();
+        let path = self.server_path(name).map_err(text)?;
+        if !path.is_dir() {
+            return Err("Server directory not found. Please create the server first.".into());
+        }
+        let cfg = Value::Object(self.store.server(name).unwrap_or_default());
+        if self.is_running(name) || self.stored_pid(name).is_some_and(java_alive) {
+            return Err("Server is already running".into());
+        }
+        let jar = cfg["jarFile"].as_str().map(String::from).or_else(|| {
+            fs::read_dir(&path).ok()?.flatten().map(|f| f.file_name().to_string_lossy().into_owned())
+                .find(|f| f.ends_with(".jar") && !f.to_lowercase().contains("fabric-installer"))
+        });
+        let jar = jar.map(|j| path.join(j)).filter(|j| j.is_file())
+            .ok_or("Server jar not found. Please create the server first.")?;
+
+        let kind = cfg["serverType"].as_str().unwrap_or("");
+        let version = cfg["version"].as_str().unwrap_or("");
+        let minimum = java::required_major(kind, version);
+        let runtimes = java::installed(&self.store);
+        let selected = runtimes.iter().filter(|r| r.major >= minimum).min_by_key(|r| r.major).ok_or_else(|| {
+            let found: Vec<String> = runtimes.iter().map(|r| format!("Java {}", r.major)).collect();
+            let found = if found.is_empty() { "no Java runtime".into() } else { found.join(", ") };
+            let kind = if kind.is_empty() { "Minecraft" } else { kind };
+            format!("{kind} {version} requires Java {} or newer. Found {found}. Install a compatible Java runtime before starting.", minimum.max(8))
+        })?;
+
+        let ram = ram_gb.filter(|r| r.is_finite() && *r > 0.0)
+            .or_else(|| cfg["ramGB"].as_f64().filter(|r| *r > 0.0)).unwrap_or(4.0);
+        let ram_mb = (ram * 1024.0).round() as u64;
+        let logs = path.join("logs");
+        fs::create_dir_all(&logs).map_err(text)?;
+        let log = Arc::new(Mutex::new(fs::File::create(logs.join("nodexity-startup.log")).map_err(text)?));
+        let _ = writeln!(log.lock().unwrap(), "[Nodexity] Starting with Java {}", selected.version);
+
+        let mut command = Command::new(&selected.path);
+        command.arg(format!("-Xms{ram_mb}M")).arg(format!("-Xmx{ram_mb}M")).arg("-jar").arg(&jar).arg("nogui")
+            .current_dir(jar.parent().unwrap_or(Path::new(".")))
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // no console window
+        }
+        let mut child = command.spawn().map_err(text)?;
+        let pid = child.id();
+        let stdin = child.stdin.take().ok_or("no stdin")?;
+        self.state().running.insert(name.to_string(), Running { pid, stdin });
+        let saved = self.store.patch_server(name, json!({
+            "status": "STARTING", "ramGB": number(ram), "pid": pid,
+            "javaVersion": selected.version, "javaPath": selected.path, "lastStartError": null,
+        }));
+        if let Err(e) = saved {
+            kill_tree(pid);
+            let _ = child.wait();
+            self.state().running.remove(name);
+            return Err(e.to_string());
+        }
+
+        let output = Arc::new(Mutex::new(Output::default()));
+        let readers = [
+            child.stdout.take().map(|s| self.pump(name, "stdout", pid, s, output.clone(), log.clone())),
+            child.stderr.take().map(|s| self.pump(name, "stderr", pid, s, output.clone(), log.clone())),
+        ];
+        let exit = Arc::new(Mutex::new(None::<String>));
+        let (this, name_owned, exit_out) = (self.clone(), name.to_string(), exit.clone());
+        thread::spawn(move || {
+            let status = child.wait().ok();
+            // Helpers started by Java can hold the pipes open, so do not wait on them for ever.
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while readers.iter().flatten().any(|r| !r.is_finished()) && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(20));
+            }
+            let (ready, tail) = {
+                let o = output.lock().unwrap();
+                (o.ready, o.tail.clone())
+            };
+            let code = status.and_then(|s| s.code());
+            let message = (!ready || code != Some(0)).then(|| {
+                let code = code.map(|c| format!(" (code {c})")).unwrap_or_default();
+                let details = last_lines(&tail, 5);
+                let details = if details.is_empty() { "See logs/nodexity-startup.log for details.".into() } else { details };
+                format!("Server exited{code}. {details}")
+            });
+            if this.stored_pid(&name_owned) == Some(pid) {
+                let _ = this.store.patch_server(&name_owned, json!({ "status": "STOPPED", "pid": null, "lastStartError": message }));
+            }
+            // Drop it from the running list only after the file is saved, so `stop` returns settled.
+            let mut state = this.state();
+            if state.running.get(&name_owned).is_some_and(|r| r.pid == pid) {
+                state.running.remove(&name_owned);
+                state.players.remove(&name_owned);
+            }
+            drop(state);
+            *exit_out.lock().unwrap() = Some(message.unwrap_or_else(|| "Server stopped before startup completed.".into()));
+        });
+
+        // Report success once the process has survived long enough to be believable.
+        let until = Instant::now() + Duration::from_millis(1500);
+        while Instant::now() < until {
+            if let Some(error) = exit.lock().unwrap().clone() {
+                return Ok(failure(error));
+            }
+            thread::sleep(Duration::from_millis(30));
+        }
+        Ok(json!({ "success": true, "pid": pid }))
+    }
+
+    fn pump(
+        &self,
+        name: &str,
+        stream: &'static str,
+        pid: u32,
+        mut source: impl Read + Send + 'static,
+        output: Arc<Mutex<Output>>,
+        log: Arc<Mutex<fs::File>>,
+    ) -> thread::JoinHandle<()> {
+        let (this, name) = (self.clone(), name.to_string());
+        thread::spawn(move || {
+            let mut buffer = [0u8; 8192];
+            let mut pending: Vec<u8> = Vec::new();
+            loop {
+                let read = match source.read(&mut buffer) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let _ = log.lock().unwrap().write_all(&buffer[..read]);
+                pending.extend_from_slice(&buffer[..read]);
+                // Hand on whole lines, so a character or a "Done (" is never cut in half.
+                let end = match pending.iter().rposition(|b| *b == b'\n') {
+                    Some(end) => end + 1,
+                    None if pending.len() >= 16_000 => pending.len(),
+                    None => continue,
+                };
+                let chunk = String::from_utf8_lossy(&pending[..end]).into_owned();
+                pending.drain(..end);
+                this.take_output(&name, stream, pid, &chunk, &output);
+            }
+            if !pending.is_empty() {
+                let chunk = String::from_utf8_lossy(&pending).into_owned();
+                this.take_output(&name, stream, pid, &chunk, &output);
+            }
+        })
+    }
+
+    fn take_output(&self, name: &str, stream: &str, pid: u32, chunk: &str, output: &Mutex<Output>) {
+        let became_ready = {
+            let mut o = output.lock().unwrap();
+            o.tail.push_str(chunk);
+            let mut cut = o.tail.len().saturating_sub(16_000);
+            while !o.tail.is_char_boundary(cut) {
+                cut += 1;
+            }
+            o.tail.drain(..cut);
+            let ready = !o.ready && chunk.contains("Done (");
+            o.ready |= ready;
+            ready
+        };
+        if let Some(count) = chunk.lines().filter_map(parse_player_count).last() {
+            self.state().players.insert(name.to_string(), count);
+        }
+        if became_ready && self.pid(name) == Some(pid) {
+            let _ = self.store.patch_server(name, json!({ "status": "RUNNING", "lastStartError": null }));
+        }
+        (self.sink)(name, stream, chunk);
+    }
+
+    pub fn send_command(&self, name: &str, command: &str) -> Value {
+        let mut state = self.state();
+        let Some(running) = state.running.get_mut(name) else {
+            return failure("Server is not running");
+        };
+        match writeln!(running.stdin, "{}", command.trim_end()).and_then(|()| running.stdin.flush()) {
+            Ok(()) => json!({ "success": true }),
+            Err(e) => failure(e.to_string()),
+        }
+    }
+
+    fn wait_gone(&self, name: &str, pid: u32, limit: Duration) -> bool {
+        let until = Instant::now() + limit;
+        while self.pid(name) == Some(pid) {
+            if Instant::now() > until {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        true
+    }
+
+    fn end(&self, name: &str, polite: bool) -> Value {
+        match self.pid(name) {
+            Some(pid) => {
+                if polite {
+                    let _ = self.send_command(name, "stop");
+                }
+                if !polite || !self.wait_gone(name, pid, Duration::from_secs(10)) {
+                    kill_tree(pid);
+                    self.wait_gone(name, pid, Duration::from_secs(5));
+                }
+                self.state().running.remove(name);
+            }
+            // Left over from an earlier run of the app.
+            None => {
+                if let Some(pid) = self.stored_pid(name).filter(|p| java_alive(*p)) {
+                    kill_tree(pid);
+                    thread::sleep(Duration::from_secs(1));
+                }
+            }
+        }
+        self.state().players.remove(name);
+        if self.store.server(name).is_some() {
+            if let Err(e) = self.store.patch_server(name, json!({ "status": "STOPPED", "pid": null })) {
+                return failure(e.to_string());
+            }
+        }
+        json!({ "success": true })
+    }
+
+    pub fn stop(&self, name: &str) -> Value {
+        self.end(name, true)
+    }
+
+    pub fn kill(&self, name: &str) -> Value {
+        self.end(name, false)
+    }
+
+    pub fn restart(&self, name: &str, ram_gb: Option<f64>) -> Value {
+        let stopped = self.stop(name);
+        if stopped["success"] != true {
+            return stopped;
+        }
+        thread::sleep(Duration::from_secs(1));
+        self.start(name, ram_gb)
+    }
+
+    pub fn delete(&self, name: &str) -> Value {
+        let path = match self.store.servers_dir() {
+            Ok(dir) if valid_name(name) => dir.join(name),
+            _ => return failure("Invalid server name"),
+        };
+        if self.is_running(name) || self.stored_pid(name).is_some_and(java_alive) {
+            self.kill(name);
+        }
+        if path.exists() {
+            if let Err(e) = fs::remove_dir_all(&path) {
+                return failure(e.to_string());
+            }
+        }
+        match self.store.update(|c| c.shift_remove(name)) {
+            Ok(_) => json!({ "success": true }),
+            Err(e) => failure(e.to_string()),
+        }
+    }
+
+    pub fn logs(&self, name: &str, max_lines: Option<usize>) -> Value {
+        let logs = match self.server_path(name) {
+            Ok(p) => p.join("logs"),
+            Err(e) => return failure(e.to_string()),
+        };
+        let bytes = fs::read(logs.join("nodexity-startup.log")).or_else(|_| fs::read(logs.join("latest.log")));
+        let content = String::from_utf8_lossy(&bytes.unwrap_or_default()).into_owned();
+        let lines: Vec<&str> = content.split('\n').map(|l| l.trim_end_matches('\r')).filter(|l| !l.trim().is_empty()).collect();
+        json!({ "success": true, "lines": lines[lines.len().saturating_sub(max_lines.unwrap_or(1000))..] })
+    }
+
+    pub fn player_count(&self, name: &str) -> Value {
+        let Ok(path) = self.server_path(name) else { return failure("Invalid server name") };
+        let max = fs::read_to_string(path.join("server.properties")).ok()
+            .and_then(|p| p.lines().find_map(|l| l.strip_prefix("max-players=")?.trim().parse().ok()))
+            .unwrap_or(20u32);
+        if !self.is_running(name) {
+            return json!({ "success": true, "online": 0, "max": max });
+        }
+        let _ = self.send_command(name, "list");
+        thread::sleep(Duration::from_millis(1200));
+        let (online, max) = self.state().players.get(name).copied().unwrap_or((0, max));
+        json!({ "success": true, "online": online, "max": max })
+    }
+
+    pub fn find_available_port(&self, start: Option<u32>) -> Option<u16> {
+        let start = start.filter(|p| (1..=65535).contains(p)).unwrap_or(25565);
+        let used: HashSet<u64> = self.store.load().ok()?.values().filter_map(|c| c["port"].as_u64()).collect();
+        (start..start + 50)
+            .filter_map(|p| u16::try_from(p).ok())
+            .find(|p| !used.contains(&u64::from(*p)) && TcpListener::bind(("0.0.0.0", *p)).is_ok())
+    }
+}
+
+/// Whole numbers stay whole in `servers.json`, as JavaScript wrote them.
+pub fn number(value: f64) -> Value {
+    if value.fract() == 0.0 {
+        json!(value as i64)
+    } else {
+        json!(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_player_counts() {
+        assert_eq!(parse_player_count("[12:00:00 INFO]: There are 2 of a max of 20 players online: a, b"), Some((2, 20)));
+        assert_eq!(parse_player_count("§a3/40 players online"), Some((3, 40)));
+        assert_eq!(parse_player_count("[12:00:00 INFO]: Done"), None);
+    }
+
+    #[test]
+    fn refuses_names_that_leave_the_folder() {
+        for bad in ["", "..", "a/b", "a\\b", "C:", "_appSettings"] {
+            assert!(!valid_name(bad), "{bad}");
+        }
+        assert!(valid_name("My Server"));
+    }
+}

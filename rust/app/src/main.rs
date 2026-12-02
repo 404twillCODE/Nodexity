@@ -1,9 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use nodexity_core::{config::Store, java, servers};
+use nodexity_core::{config::Store, java, process::Manager, servers};
 use serde_json::{json, Map, Value};
-use std::{env, fs};
-use tauri::{Emitter, State, WebviewUrl, WebviewWindowBuilder};
+use std::{env, fs, sync::Arc};
+use tauri::{Emitter, Manager as _, State, WebviewUrl, WebviewWindowBuilder};
 
 type Reply<T> = Result<T, String>;
 
@@ -12,30 +12,30 @@ fn text<E: std::fmt::Display>(e: E) -> String {
 }
 
 #[tauri::command(async)]
-fn check_java(store: State<Store>) -> Value {
+fn check_java(store: State<Arc<Store>>) -> Value {
     let found = java::newest(&store);
     json!({ "installed": found.is_some(), "version": found.map(|r| r.version) })
 }
 
 #[tauri::command]
-fn is_setup_complete(store: State<Store>) -> bool {
+fn is_setup_complete(store: State<Arc<Store>>) -> bool {
     store.is_setup_complete()
 }
 
 #[tauri::command]
-fn get_app_settings(store: State<Store>) -> Reply<Value> {
+fn get_app_settings(store: State<Arc<Store>>) -> Reply<Value> {
     store.app_settings().map_err(text)
 }
 
 #[tauri::command]
-fn save_app_settings(app: tauri::AppHandle, store: State<Store>, settings: Map<String, Value>) -> Reply<Value> {
+fn save_app_settings(app: tauri::AppHandle, store: State<Arc<Store>>, settings: Map<String, Value>) -> Reply<Value> {
     let updated = store.save_app_settings(&settings).map_err(text)?;
     app.emit("app-settings-updated", &updated).map_err(text)?;
     Ok(updated)
 }
 
 #[tauri::command]
-fn complete_setup(app: tauri::AppHandle, store: State<Store>, settings: Option<Map<String, Value>>) -> Reply<Value> {
+fn complete_setup(app: tauri::AppHandle, store: State<Arc<Store>>, settings: Option<Map<String, Value>>) -> Reply<Value> {
     store.complete_setup(settings.as_ref()).map_err(text)?;
     let updated = store.app_settings().map_err(text)?;
     app.emit("app-settings-updated", &updated).map_err(text)?;
@@ -43,13 +43,73 @@ fn complete_setup(app: tauri::AppHandle, store: State<Store>, settings: Option<M
 }
 
 #[tauri::command]
-fn reset_setup(store: State<Store>) -> Reply<()> {
+fn reset_setup(store: State<Arc<Store>>) -> Reply<()> {
     store.reset_setup().map_err(text)
 }
 
 #[tauri::command(async)]
-fn list_servers(store: State<Store>) -> Vec<Value> {
-    servers::list(&store).unwrap_or_default()
+fn list_servers(manager: State<Manager>) -> Vec<Value> {
+    servers::list(&manager.store, Some(&manager)).unwrap_or_default()
+}
+
+#[tauri::command(async)]
+fn start_server(manager: State<Manager>, server_name: String, ram_gb: Option<f64>) -> Value {
+    manager.start(&server_name, ram_gb)
+}
+
+#[tauri::command(async)]
+fn stop_server(manager: State<Manager>, server_name: String) -> Value {
+    manager.stop(&server_name)
+}
+
+#[tauri::command(async)]
+fn restart_server(manager: State<Manager>, server_name: String, ram_gb: Option<f64>) -> Value {
+    manager.restart(&server_name, ram_gb)
+}
+
+#[tauri::command(async)]
+fn kill_server(manager: State<Manager>, server_name: String) -> Value {
+    manager.kill(&server_name)
+}
+
+#[tauri::command(async)]
+fn delete_server(manager: State<Manager>, server_name: String) -> Value {
+    manager.delete(&server_name)
+}
+
+#[tauri::command(async)]
+fn send_server_command(manager: State<Manager>, server_name: String, command: String) -> Value {
+    manager.send_command(&server_name, &command)
+}
+
+#[tauri::command(async)]
+fn get_server_logs(manager: State<Manager>, server_name: String, max_lines: Option<usize>) -> Value {
+    manager.logs(&server_name, max_lines)
+}
+
+#[tauri::command(async)]
+fn get_player_count(manager: State<Manager>, server_name: String) -> Value {
+    manager.player_count(&server_name)
+}
+
+#[tauri::command(async)]
+fn find_available_port(manager: State<Manager>, start_port: Option<u32>) -> Option<u16> {
+    manager.find_available_port(start_port)
+}
+
+/// Output is already pushed for every running server; this only answers whether it is running.
+#[tauri::command]
+fn setup_log_streaming(manager: State<Manager>, server_name: String) -> Value {
+    if manager.is_running(&server_name) {
+        json!({ "success": true })
+    } else {
+        json!({ "success": false, "error": "Server not running" })
+    }
+}
+
+#[tauri::command]
+fn get_server_config(store: State<Arc<Store>>, server_name: String) -> Value {
+    store.server(&server_name).map_or(Value::Null, Value::Object)
 }
 
 #[tauri::command]
@@ -87,12 +147,19 @@ fn test_window() -> Option<[i32; 4]> {
 
 fn main() {
     tauri::Builder::default()
-        .manage(Store::from_env())
         .invoke_handler(tauri::generate_handler![
             check_java, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
-            reset_setup, list_servers, window_action, smoke_enabled, smoke_report
+            reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
+            delete_server, send_server_command, get_server_logs, get_player_count,
+            find_available_port, setup_log_streaming, get_server_config, window_action, smoke_enabled, smoke_report
         ])
         .setup(|app| {
+            let store = Arc::new(Store::from_env());
+            let handle = app.handle().clone();
+            app.manage(store.clone());
+            app.manage(Manager::new(store, Arc::new(move |name, kind, data| {
+                let _ = handle.emit("server-log", json!({ "serverName": name, "type": kind, "data": data }));
+            })));
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Nodexity")
                 .inner_size(1400.0, 900.0)

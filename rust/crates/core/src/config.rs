@@ -1,14 +1,16 @@
 //! Same files and formats as the Electron app's `config.js`: both can share one data folder.
 use serde_json::{json, Map, Value};
-use std::{env, fs, io, path::PathBuf};
+use std::{env, fs, io, path::PathBuf, sync::Mutex};
 
 pub struct Store {
     pub dir: PathBuf,
+    /// Serialises read-change-write cycles: process threads and commands both save.
+    lock: Mutex<()>,
 }
 
 impl Store {
     pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+        Self { dir: dir.into(), lock: Mutex::new(()) }
     }
 
     /// `NODEXITY_DATA_DIR` (or the old `HEXNODE_DATA_DIR`), else the per-OS default.
@@ -69,25 +71,52 @@ impl Store {
         Ok(self.load()?.get("_appSettings").cloned().unwrap_or_else(|| self.default_settings()))
     }
 
+    /// The only safe way to change the file.
+    pub fn update<T>(&self, change: impl FnOnce(&mut Map<String, Value>) -> T) -> io::Result<T> {
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut configs = self.load()?;
+        let out = change(&mut configs);
+        self.save(&configs)?;
+        Ok(out)
+    }
+
+    pub fn server(&self, name: &str) -> Option<Map<String, Value>> {
+        self.load().ok()?.get(name)?.as_object().cloned()
+    }
+
+    /// Sets the given keys on one server entry; a null value removes the key.
+    pub fn patch_server(&self, name: &str, patch: Value) -> io::Result<()> {
+        self.update(|configs| {
+            let entry = configs.entry(name.to_string()).or_insert_with(|| json!({}));
+            if let (Some(entry), Value::Object(patch)) = (entry.as_object_mut(), patch) {
+                for (k, v) in patch {
+                    if v.is_null() {
+                        entry.shift_remove(&k);
+                    } else {
+                        entry.insert(k, v);
+                    }
+                }
+            }
+        })
+    }
+
     /// Merges a partial update into the stored settings and returns the result.
     pub fn save_app_settings(&self, update: &Map<String, Value>) -> io::Result<Value> {
-        let mut configs = self.load()?;
-        let mut merged = configs
-            .get("_appSettings")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        for (k, v) in update {
-            merged.insert(k.clone(), v.clone());
-        }
-        for (key, folder) in [("serversDirectory", "servers"), ("backupsDirectory", "backups")] {
-            if merged.get(key).is_none_or(Value::is_null) {
-                merged.insert(key.into(), json!(self.dir.join(folder)));
+        let defaults = [("serversDirectory", self.dir.join("servers")), ("backupsDirectory", self.dir.join("backups"))];
+        let merged = self.update(|configs| {
+            let mut merged = configs.get("_appSettings").and_then(Value::as_object).cloned().unwrap_or_default();
+            for (k, v) in update {
+                merged.insert(k.clone(), v.clone());
             }
-        }
-        let merged = Value::Object(merged);
-        configs.insert("_appSettings".into(), merged.clone());
-        self.save(&configs)?;
+            for (key, folder) in &defaults {
+                if merged.get(*key).is_none_or(Value::is_null) {
+                    merged.insert((*key).into(), json!(folder));
+                }
+            }
+            let merged = Value::Object(merged);
+            configs.insert("_appSettings".into(), merged.clone());
+            merged
+        })?;
         fs::create_dir_all(self.servers_dir()?)?;
         if merged["autoBackup"].as_bool() == Some(true) {
             if let Some(d) = merged["backupsDirectory"].as_str().filter(|d| !d.is_empty()) {
@@ -107,14 +136,13 @@ impl Store {
 
     /// Older installs have settings or servers but no flag; they count as set up.
     pub fn is_setup_complete(&self) -> bool {
-        let Ok(mut configs) = self.load() else { return false };
+        let Ok(configs) = self.load() else { return false };
         if configs.get("_setupComplete") == Some(&Value::Bool(true)) {
             return true;
         }
         let used = configs.contains_key("_appSettings") || configs.keys().any(|k| !k.starts_with('_'));
         if used {
-            configs.insert("_setupComplete".into(), Value::Bool(true));
-            let _ = self.save(&configs);
+            let _ = self.complete_setup(None);
         }
         used
     }
@@ -123,15 +151,15 @@ impl Store {
         if let Some(s) = settings {
             self.save_app_settings(s)?;
         }
-        let mut configs = self.load()?;
-        configs.insert("_setupComplete".into(), Value::Bool(true));
-        self.save(&configs)
+        self.update(|c| {
+            c.insert("_setupComplete".into(), Value::Bool(true));
+        })
     }
 
     pub fn reset_setup(&self) -> io::Result<()> {
-        let mut configs = self.load()?;
-        configs.remove("_setupComplete");
-        self.save(&configs)
+        self.update(|c| {
+            c.shift_remove("_setupComplete");
+        })
     }
 }
 

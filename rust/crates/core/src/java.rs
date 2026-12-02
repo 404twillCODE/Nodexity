@@ -44,8 +44,8 @@ fn probe(command: &str) -> Option<Runtime> {
     Some(Runtime { version, major, path: command.into() })
 }
 
-/// Newest installed runtime, looked for in the same places as the Electron app.
-pub fn newest(store: &Store) -> Option<Runtime> {
+/// Every installed runtime, looked for in the same places as the Electron app.
+pub fn installed(store: &Store) -> Vec<Runtime> {
     let binary = if cfg!(windows) { "java.exe" } else { "java" };
     let configured = store.app_settings().ok().and_then(|s| s["javaPath"].as_str().map(String::from));
     let mut candidates: Vec<String> = configured.into_iter().collect();
@@ -58,12 +58,45 @@ pub fn newest(store: &Store) -> Option<Runtime> {
         candidates.push(text(store.dir.join("runtimes").join(v).join("bin").join(binary)));
     }
     candidates.dedup();
-    candidates.iter().filter_map(|c| probe(c)).max_by_key(|r| r.major)
+    candidates.iter().filter_map(|c| probe(c)).collect()
+}
+
+pub fn newest(store: &Store) -> Option<Runtime> {
+    installed(store).into_iter().max_by_key(|r| r.major)
+}
+
+/// Lowest Java major a server needs; 0 when it cannot be known.
+pub fn required_major(server_type: &str, version: &str) -> u32 {
+    let kind = server_type.to_lowercase();
+    if kind == "manual" || !version.starts_with(|c: char| c.is_ascii_digit()) {
+        return 0;
+    }
+    let mut parts = version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    let mut next = || parts.next().unwrap_or(0);
+    let (major, minor, patch) = (next(), next(), next());
+    match kind.as_str() {
+        "velocity" if major >= 4 => 25,
+        "velocity" if major == 3 && minor >= 4 => 21,
+        "velocity" => 17,
+        "waterfall" | "bungeecord" => 11,
+        _ if major >= 26 => 25,
+        _ if major == 1 && (minor >= 21 || (minor == 20 && patch >= 5)) => 21,
+        _ if major == 1 && minor >= 18 => 17,
+        _ if major == 1 && minor == 17 => 16,
+        _ => 8,
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_version;
+    use super::{parse_version, required_major};
+
+    #[test]
+    fn knows_what_each_server_needs() {
+        assert_eq!(required_major("paper", "1.21.11"), 21);
+        assert_eq!(required_major("paper", "1.16.5"), 8);
+        assert_eq!(required_major("manual", "1.21"), 0);
+    }
 
     #[test]
     fn reads_modern_and_legacy_versions() {

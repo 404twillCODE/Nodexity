@@ -5,6 +5,7 @@
     const off = window.__TAURI__.event.listen(name, (e) => callback(e.payload));
     return () => off.then((f) => f());
   };
+  const logListeners = [];
   const missing = (name) => () => Promise.reject(new Error(`${name} is not ported to Rust yet`));
 
   // Every preload method exists; the ones not ported yet fail loudly. See RUST-PORT.md.
@@ -82,8 +83,19 @@
     completeSetup: (settings) => invoke('complete_setup', { settings }),
     resetSetup: () => invoke('reset_setup'),
     listServers: () => invoke('list_servers'),
-    onServerLog: (callback) => { listen('server-log', callback); },
-    removeServerLogListener: () => {},
+    startServer: (serverName, ramGB) => invoke('start_server', { serverName, ramGb: ramGB }),
+    stopServer: (serverName) => invoke('stop_server', { serverName }),
+    restartServer: (serverName, ramGB) => invoke('restart_server', { serverName, ramGb: ramGB }),
+    killServer: (serverName) => invoke('kill_server', { serverName }),
+    deleteServer: (serverName) => invoke('delete_server', { serverName }),
+    sendCommand: (serverName, command) => invoke('send_server_command', { serverName, command }),
+    getServerLogs: (serverName, maxLines) => invoke('get_server_logs', { serverName, maxLines }),
+    getPlayerCount: (serverName) => invoke('get_player_count', { serverName }),
+    findAvailablePort: (startPort) => invoke('find_available_port', { startPort }),
+    setupLogStreaming: (serverName) => invoke('setup_log_streaming', { serverName }),
+    getServerConfig: (serverName) => invoke('get_server_config', { serverName }),
+    onServerLog: (callback) => { logListeners.push(listen('server-log', callback)); },
+    removeServerLogListener: () => { logListeners.splice(0).forEach((off) => off()); },
     onAppSettingsUpdated: (callback) => listen('app-settings-updated', callback),
     onUpdateAvailable: (callback) => listen('update-available', callback),
   });
