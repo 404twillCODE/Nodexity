@@ -28,21 +28,18 @@ Other distros should work but package names differ.
 cd App/Minecraft
 npm ci
 npx vite build
-npx electron-builder --linux AppImage dir --x64 --publish never \
-  -c.linux.artifactName=Nodexity.AppImage -c.linux.category=Game
+npx electron-builder --config electron-builder.cross.json --linux AppImage dir --x64 --publish never
 ```
 
+`electron-builder.cross.json` (extends `electron-builder.json`) is the config CI uses.
 Output in `App/Minecraft/release/`:
 
-- `Nodexity.AppImage`: single-file app (about 105 MB).
-- `linux-unpacked/nodexity-desktop`: the same app as a folder; the executable is
-  named after `package.json`'s `name`, not "Nodexity".
+- `Nodexity-linux-x86_64.AppImage`: single-file app (about 105 MB).
+- `linux-unpacked/nodexity`: the same app as a folder (`executableName` is `nodexity`).
 
-The file name is fixed to `Nodexity.AppImage` (no version in it) so that release
-download links stay the same across versions, like `Nodexity.exe` on Windows.
-`electron-builder.json` has no `linux` section yet, so the name and category are
-passed on the command line. Moving them into the config is a suggested follow-up
-(see Known problems).
+The AppImage name has no version in it, so release download links stay the same
+across versions, like `Nodexity.exe` on Windows. (CI alone, without the `dir` target,
+produces just the AppImage.)
 
 `npm run dev` / an unpackaged `electron .` loads `http://localhost:3000`
 (`isDev = !app.isPackaged`), so always test the packaged build.
@@ -50,13 +47,13 @@ passed on the command line. Moving them into the config is a suggested follow-up
 ## Run
 
 ```bash
-chmod +x Nodexity.AppImage
-./Nodexity.AppImage
+chmod +x Nodexity-linux-x86_64.AppImage
+./Nodexity-linux-x86_64.AppImage
 ```
 
 Data lives in `~/.nodexity` (servers, config, and Electron's own data in
 `~/.nodexity/_app`). To try the app without touching real data, give it a
-throwaway home: `HOME=$(mktemp -d) ./Nodexity.AppImage`. The committed
+throwaway home: `HOME=$(mktemp -d) ./Nodexity-linux-x86_64.AppImage`. The committed
 `config.js` does not read `NODEXITY_DATA_DIR`; the test scripts set it anyway
 for newer versions that do.
 
@@ -74,7 +71,8 @@ source, so uncommitted changes in your checkout are not built.
 | `setup-ubuntu.sh` | apt-installs Node, Electron libraries, libfuse2, Xvfb, xdotool, ImageMagick, Java 21; creates user `nodexitytest`. Safe to rerun. |
 | `build.sh [SOURCE] [WORKDIR]` | Clones SOURCE (git URL or local repo path, default GitHub) into `WORKDIR/repo` (default `/opt/nodexity-linux-test`), runs `npm ci`, `vite build`, and electron-builder for AppImage + dir. |
 | `launch-xvfb.sh [APP] [OUTDIR]` | Starts APP (the `linux-unpacked` folder or the `.AppImage`) on a private Xvfb display with a throwaway HOME, `--mute-audio`, no PulseAudio, bell off. Checks it is running and has a visible "Nodexity" window after `WAIT` s (default 20) and still running `ALIVE` s later (default 20), saves `screen-1.png`/`screen-2.png` and `app.log` to OUTDIR, sends SIGTERM to the Electron main process, checks it exits within 20 s with no leftover processes, then deletes the throwaway HOME. Exit code 0 = all checks passed. |
-| `all.sh [SOURCE]` | setup, build, launch both the folder and the AppImage. Prints `RESULT: ...`. Does not run the self-test yet. |
+| `selftest.sh [WORKDIR]` | Runs `npm run selftest` (the UI self-test, see `SELFTEST.md`) against `linux-unpacked` under `xvfb-run` as the test user with a throwaway HOME. Report and screenshots go to `WORKDIR/selftest/out`; the Paper jar download is cached in `WORKDIR/selftest/cache`. |
+| `all.sh [SOURCE]` | setup, build, launch both the folder and the AppImage. Prints `RESULT: ...`. Then runs `selftest.sh`. |
 | `cleanup.sh` | Deletes `/opt/nodexity-linux-test`, leftover throwaway homes and the `nodexitytest` user. |
 
 The screenshot shows a 1600x1000 virtual screen with the 1400x900 app window.
@@ -115,16 +113,14 @@ the scripts reset `PATH` to Linux directories only.
 
 App and packaging issues seen on Linux (not fixed; app code was left unchanged):
 
-1. `electron-builder.json` has no `linux` section: no target, no artifact name, no
-   icon. The AppImage uses the default Electron icon ("default Electron icon is used,
-   reason=application icon is not set"). Suggested config:
-   `"linux": { "target": [{"target": "AppImage", "arch": ["x64"]}], "icon": "logo/icon.png", "category": "Game", "artifactName": "Nodexity.AppImage" }`.
+1. `electron-builder.json` (the Windows config) has no `linux` section; only
+   `electron-builder.cross.json` does. Building Linux with the plain config gives the
+   default Electron icon and a versioned file name, so always pass
+   `--config electron-builder.cross.json`.
 2. `package.json` has no `author` (electron-builder warns "author is missed in the
    package.json"); a `.deb` target would need it plus a `maintainer`.
 3. There is no `build:linux` npm script (only `build:win`/`build:exe`).
-4. The Linux executable is called `nodexity-desktop`, and the process name, icon
-   name and `.desktop` file use that name (the window title is "Nodexity") (set `executableName` in the linux config to change it).
-5. `config.js` (committed version) ignores `NODEXITY_DATA_DIR`, so the only way to
+4. `config.js` (committed version) ignores `NODEXITY_DATA_DIR`, so the only way to
    isolate test data is a throwaway `HOME`.
 
 Harmless log noise under Xvfb/WSL (the app still works):
@@ -132,6 +128,26 @@ Harmless log noise under Xvfb/WSL (the app still works):
 - `Failed to connect to the bus` (no D-Bus session in a headless shell).
 - `Exiting GPU process due to errors during initialization` and
   `dri3 extension not supported` (no GPU in Xvfb; Chromium falls back to software).
+
+## Self-test result on Linux (WSL Ubuntu 26.04, Xvfb, commit 8555631)
+
+`tests/linux/selftest.sh`: 15 PASS, 4 FAIL, 4 NOT-IN-APP/SKIP-by-design, 5 SKIP.
+Passing: Java found, launch on fresh data folder, boot sequence, first-run system
+detection and setup options, empty server list, settings (update checks off), error
+state for version list, plugins (empty state, no-results search, install of LuckPerms,
+Chunky, ViaVersion through the app), server detail tabs, all main screens, clean quit
+(exit 0), second launch keeps setup and server.
+Failing:
+
+1. "Create Paper 1.21.11 server through the app": `Failed to load versions`. Known app
+   bug (the app calls PaperMC's retired v2 API).
+2. "Start server and reach Done": the server stops at once, the console shows
+   `Failed to load eula.txt` / `You need to agree to the EULA`. A server created through
+   the Manual jar path gets no `eula.txt` (the app only writes it for the download
+   types), so the self-test's fallback server cannot start. Running the same Paper jar by
+   hand on this Ubuntu with `eula=true` starts and stops normally, so this is not a
+   Linux or Java problem. Probably affects every platform.
+3. "Plugins: load on next start" and 4. "Worlds: list" fail as consequences of 2.
 
 ## Not tested yet on Linux
 
@@ -141,5 +157,3 @@ Harmless log noise under Xvfb/WSL (the app still works):
 - Wayland, real desktops (GNOME, KDE), ARM64, non-Ubuntu distros.
 - Running the AppImage through FUSE (the scripts use `APPIMAGE_EXTRACT_AND_RUN=1`).
 - Launching as root (`RUN_AS=root`, which adds `--no-sandbox`).
-- The automated self-test (`App/Minecraft/selftest/`): not in the repo at the
-  time of writing.
