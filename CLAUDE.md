@@ -11,3 +11,7 @@ Read [NODEXITY-NOTES.md](NODEXITY-NOTES.md) first (stack, commands, known proble
 - CI must build and test all three platforms and publish releases. Read CI results in the built-in browser pane (signed in to GitHub). Do not poll GitHub's anonymous API (60 requests/hour). The browser pane cannot download files.
 - Tests use a throwaway data folder and made-up data, never real Nodexity data or an installed Nodexity. Visible test windows on this PC open on the 30-inch secondary monitor (1280x800 at Windows position 1600,-940), never the primary. No sound; never touch Windows audio devices. Close only processes you started.
 - WSL (Linux tests): run as `wsl -d Ubuntu -u root --exec /bin/bash <script>` from PowerShell. /tmp is wiped between runs. Use Xvfb, never a visible WSLg window.
+- After every change, commit and push. Every feature or fix is also released: small = next patch, big = next minor.
+- Never discard, reset or overwrite uncommitted local work. Say what it is and ask first.
+- Test windows are silent, medium size (1280x800), on the right side of the 30-inch monitor.
+- Give these rules to every sub-chat.
