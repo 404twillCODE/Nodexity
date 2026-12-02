@@ -46,6 +46,8 @@ const CFG = {
 const results = [];
 const screens = [];
 const pageErrors = [];
+const appOutput = []; // last lines of the app's own stdout/stderr + exit info
+const keepLine = (tag, chunk) => String(chunk).split(/\r?\n/).filter(Boolean).forEach((l) => { appOutput.push(`${tag} ${l.slice(0, 300)}`); if (appOutput.length > 80) appOutput.shift(); });
 const meta = { platform: `${process.platform}-${process.arch}`, startedAt: new Date().toISOString() };
 let electronApp = null;
 let page = null;
@@ -312,7 +314,13 @@ async function launch(label) {
       });
     }, CFG.bounds);
   }
+  const proc = electronApp.process();
+  proc.stdout?.on('data', (d) => keepLine('out>', d));
+  proc.stderr?.on('data', (d) => keepLine('err>', d));
+  proc.once('exit', (code, signal) => keepLine('exit>', `${label}: code=${code} signal=${signal} at ${new Date().toISOString().slice(11, 19)}`));
   page = await electronApp.firstWindow({ timeout: 90000 });
+  page.on('crash', () => keepLine('page>', 'renderer crashed'));
+  page.on('close', () => keepLine('page>', `window closed at ${new Date().toISOString().slice(11, 19)}`));
   page.on('pageerror', (e) => pageErrors.push(String(e.message || e).slice(0, 300)));
   page.on('console', (m) => {
     if (m.type() === 'error') pageErrors.push(`console: ${m.text().slice(0, 300)}`);
@@ -621,7 +629,13 @@ async function main() {
   await step('Start server and reach "Done"', async () => {
     if (!created) throw new Skip('no server');
     const seeded = await startServer('first start');
-    await byText(UI.detail.statusRunning).first().waitFor({ timeout: 15000 });
+    try {
+      await byText(UI.detail.statusRunning).first().waitFor({ timeout: 15000 });
+    } catch (e) {
+      const st = await findServer().catch(() => null);
+      const tail = (await pageText()).split('\n').slice(-6).join(' | ').slice(0, 300);
+      throw new Error(`console reached "Done" but the app does not show RUNNING (app status=${st && st.status}). Console tail: ${tail}`);
+    }
     await screen('server-running-console');
     return `runtime cache: ${seeded}`;
   });
@@ -830,7 +844,7 @@ function writeReport(fatal) {
   const failed = results.filter((r) => r.status === 'FAIL');
   if (!meta.realDataUntouched) failed.push({ name: 'Real data untouched', status: 'FAIL', detail: 'servers.json in the real data folder changed during the run' });
   if (fatal) failed.push({ name: 'Run', status: 'FAIL', detail: fatal });
-  const report = { ok: failed.length === 0, meta, results, pageErrors: pageErrors.slice(0, 50), screens };
+  const report = { ok: failed.length === 0, meta, results, pageErrors: pageErrors.slice(0, 50), appOutput, screens };
   fs.writeFileSync(path.join(CFG.outDir, 'report.json'), JSON.stringify(report, null, 2));
 
   const lines = [];
@@ -844,6 +858,10 @@ function writeReport(fatal) {
     lines.push('', `Page errors (${pageErrors.length}, first 10):`);
     pageErrors.slice(0, 10).forEach((e) => lines.push(`  ${e}`));
   }
+  if (appOutput.length) {
+    lines.push('', `App output / exit events (last ${Math.min(appOutput.length, 40)}):`);
+    appOutput.slice(-40).forEach((l) => lines.push(`  ${l}`));
+  }
   lines.push('', 'Key screens (text):');
   for (const s of screens) {
     lines.push(`--- ${s.name} [${s.how}]`);
@@ -853,6 +871,10 @@ function writeReport(fatal) {
   fs.writeFileSync(path.join(CFG.outDir, 'report.txt'), text);
   console.log(`\n${text}\n`);
   if (process.env.GITHUB_ACTIONS) {
+    const tail = appOutput.slice(-8).join(' || ').replace(/%/g, '%25').replace(/\r?\n/g, ' ');
+    if (failed.length && tail) console.log(`::error title=App output ${meta.platform}::${tail}`);
+    const gone = appOutput.filter((l) => l.startsWith('exit>') || l.startsWith('page>'));
+    if (failed.length && gone.length) console.log(`::error title=App exit events ${meta.platform}::${gone.join(' || ')}`);
     for (const f of failed) console.log(`::error title=Self-test ${meta.platform}::${f.name}: ${String(f.detail).replace(/\r?\n/g, ' ')}`);
     if (process.env.GITHUB_STEP_SUMMARY) {
       const md = [`### Self-test ${meta.platform}: ${report.ok ? 'passed' : 'FAILED'}`, '', '| Result | Step | Detail |', '|---|---|---|'];
