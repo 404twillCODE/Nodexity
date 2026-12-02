@@ -3,7 +3,7 @@
 import { motion, useInView } from "framer-motion";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import DonateBeforeDownloadModal, { GITHUB_RELEASES_URL } from "@/components/DonateBeforeDownloadModal";
+import DonateBeforeDownloadModal, { DOWNLOADS, GITHUB_RELEASES_URL } from "@/components/DonateBeforeDownloadModal";
 
 const features = [
   {
@@ -231,14 +231,15 @@ function ImagePlaceholder({ placeholder, index }: { placeholder: typeof imagePla
 export default function SoftwarePage() {
   const heroImageRef = useRef(null);
   const heroImageInView = useInView(heroImageRef, { once: true, margin: "-100px" });
-  const [donateModalOpen, setDonateModalOpen] = useState(false);
+  // The chosen download; the donation note is shown before it starts.
+  const [download, setDownload] = useState<string | null>(null);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
       <DonateBeforeDownloadModal
-        open={donateModalOpen}
-        onClose={() => setDonateModalOpen(false)}
-        onContinueToDownload={() => window.open(GITHUB_RELEASES_URL, "_blank", "noopener,noreferrer")}
+        open={download !== null}
+        onClose={() => setDownload(null)}
+        onContinueToDownload={() => window.open(download ?? GITHUB_RELEASES_URL, "_blank", "noopener,noreferrer")}
       />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -275,17 +276,21 @@ export default function SoftwarePage() {
           control. All data stored locally on host machine.
         </p>
         <div className="flex flex-wrap items-center gap-4">
+          {DOWNLOADS.map((d) => (
           <motion.button
+            key={d.file}
             type="button"
-            onClick={() => setDonateModalOpen(true)}
+            onClick={() => setDownload(d.url)}
             className="inline-flex items-center gap-2 rounded-lg border border-accent bg-accent/10 px-6 py-3 text-sm font-mono uppercase tracking-wider text-accent transition-colors hover:bg-accent/20 hover:border-accent/80"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
-            Download for Windows
+            Download for {d.label}
           </motion.button>
-          <span className="text-xs font-mono uppercase tracking-wider text-text-muted">
-            Early access · .exe on GitHub
+          ))}
+          <span className="w-full text-xs font-mono uppercase tracking-wider text-text-muted">
+            Early access · newest release from GitHub ·{" "}
+            <a href={GITHUB_RELEASES_URL} className="underline hover:text-accent">all files and patch notes</a>
           </span>
         </div>
       </motion.div>

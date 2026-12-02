@@ -5,6 +5,14 @@ import Link from "next/link";
 
 const GITHUB_RELEASES_URL = "https://github.com/404twillCODE/Nodexity/releases/latest";
 
+// "latest/download" always serves the newest release. The file names are fixed by the release workflow.
+const DOWNLOADS = [
+  { label: "Windows", file: "Nodexity.exe" },
+  { label: "macOS (Apple silicon)", file: "Nodexity-mac-arm64.dmg" },
+  { label: "macOS (Intel)", file: "Nodexity-mac-x64.dmg" },
+  { label: "Linux", file: "Nodexity-linux-x86_64.AppImage" },
+].map((d) => ({ ...d, url: `${GITHUB_RELEASES_URL}/download/${d.file}` }));
+
 interface DonateBeforeDownloadModalProps {
   open: boolean;
   onClose: () => void;
@@ -74,4 +82,4 @@ export default function DonateBeforeDownloadModal({
   );
 }
 
-export { GITHUB_RELEASES_URL };
+export { DOWNLOADS, GITHUB_RELEASES_URL };
