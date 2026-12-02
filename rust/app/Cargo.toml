@@ -1,0 +1,16 @@
+[package]
+name = "nodexity"
+version = "0.2.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[dependencies]
+nodexity-core = { path = "../crates/core" }
+serde_json = { version = "1", features = ["preserve_order"] }
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

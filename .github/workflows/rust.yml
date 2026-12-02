@@ -1,0 +1,59 @@
+name: Rust port
+
+on:
+  push:
+    branches: [main]
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: Windows x64, os: windows-latest }
+          - { label: macOS arm64, os: macos-latest }
+          - { label: macOS x86_64, os: macos-15-intel }
+          - { label: Linux x64, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: App/Minecraft/package-lock.json
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb
+      - name: Build the current UI
+        working-directory: App/Minecraft
+        run: npm ci --no-audit --no-fund && npm run build
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: rust-${{ matrix.os }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Core tests
+        working-directory: rust
+        run: cargo test -p nodexity-core
+      - name: Build app
+        working-directory: rust
+        run: cargo build --release --features custom-protocol -p nodexity
+      - name: Start check (opens the app on throwaway data)
+        shell: bash
+        env:
+          NODEXITY_DATA_DIR: ${{ runner.temp }}/smoke-data
+          NODEXITY_SMOKE_FILE: ${{ runner.temp }}/smoke.json
+        run: |
+          run=""; [ "$RUNNER_OS" = "Linux" ] && run="xvfb-run -a"
+          $run rust/target/release/nodexity || { echo "::error::The Rust app did not start and report"; exit 1; }
+          cat "$NODEXITY_SMOKE_FILE"; echo
+          grep -qi "nodexity" "$NODEXITY_SMOKE_FILE" || { echo "::error::The page rendered no Nodexity text"; exit 1; }

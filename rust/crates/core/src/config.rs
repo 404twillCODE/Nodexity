@@ -1,0 +1,176 @@
+//! Same files and formats as the Electron app's `config.js`: both can share one data folder.
+use serde_json::{json, Map, Value};
+use std::{env, fs, io, path::PathBuf};
+
+pub struct Store {
+    pub dir: PathBuf,
+}
+
+impl Store {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
+    /// `NODEXITY_DATA_DIR` (or the old `HEXNODE_DATA_DIR`), else the per-OS default.
+    pub fn from_env() -> Self {
+        let set = |k: &str| env::var_os(k).filter(|v| !v.is_empty());
+        if let Some(d) = set("NODEXITY_DATA_DIR").or_else(|| set("HEXNODE_DATA_DIR")) {
+            let d = PathBuf::from(d);
+            return Self::new(std::path::absolute(&d).unwrap_or(d));
+        }
+        let home = PathBuf::from(
+            set(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default(),
+        );
+        Self::new(if cfg!(windows) {
+            home.join("AppData").join("Roaming").join(".nodexity")
+        } else if cfg!(target_os = "macos") {
+            home.join("Library").join("Application Support").join(".nodexity")
+        } else {
+            home.join(".nodexity")
+        })
+    }
+
+    pub fn config_file(&self) -> PathBuf {
+        self.dir.join("servers.json")
+    }
+
+    /// A missing file is an empty config. A damaged one is an error, so a later save cannot wipe it.
+    pub fn load(&self) -> io::Result<Map<String, Value>> {
+        match fs::read_to_string(self.config_file()) {
+            Ok(text) => serde_json::from_str(&text).map_err(io::Error::other),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub fn save(&self, configs: &Map<String, Value>) -> io::Result<()> {
+        fs::create_dir_all(&self.dir)?;
+        let tmp = self.dir.join("servers.json.tmp");
+        fs::write(&tmp, serde_json::to_string_pretty(configs)?)?;
+        fs::rename(tmp, self.config_file())
+    }
+
+    pub fn default_settings(&self) -> Value {
+        json!({
+            "serversDirectory": self.dir.join("servers"),
+            "backupsDirectory": self.dir.join("backups"),
+            "sidebarCollapsed": false, "showBootSequence": true, "minimizeToTray": false,
+            "startWithWindows": false, "autoBackup": true, "backupInterval": 24, "maxBackups": 10,
+            "notifications": { "statusChanges": true, "crashes": true, "updates": true },
+            "defaultRAM": 4, "defaultPort": 25565, "devMode": false, "consoleAutoScroll": true,
+            "maxConsoleLines": 1000, "showTimestamps": true, "statusRefreshRate": 2,
+            "reduceAnimations": false, "autoUpdateCheck": true, "consoleWordWrap": false,
+            "consoleFontSize": 12, "debugLogging": false, "showPerformanceMetrics": false,
+            "logLevel": "info"
+        })
+    }
+
+    pub fn app_settings(&self) -> io::Result<Value> {
+        Ok(self.load()?.get("_appSettings").cloned().unwrap_or_else(|| self.default_settings()))
+    }
+
+    /// Merges a partial update into the stored settings and returns the result.
+    pub fn save_app_settings(&self, update: &Map<String, Value>) -> io::Result<Value> {
+        let mut configs = self.load()?;
+        let mut merged = configs
+            .get("_appSettings")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for (k, v) in update {
+            merged.insert(k.clone(), v.clone());
+        }
+        for (key, folder) in [("serversDirectory", "servers"), ("backupsDirectory", "backups")] {
+            if merged.get(key).is_none_or(Value::is_null) {
+                merged.insert(key.into(), json!(self.dir.join(folder)));
+            }
+        }
+        let merged = Value::Object(merged);
+        configs.insert("_appSettings".into(), merged.clone());
+        self.save(&configs)?;
+        fs::create_dir_all(self.servers_dir()?)?;
+        if merged["autoBackup"].as_bool() == Some(true) {
+            if let Some(d) = merged["backupsDirectory"].as_str().filter(|d| !d.is_empty()) {
+                fs::create_dir_all(d)?;
+            }
+        }
+        Ok(merged)
+    }
+
+    pub fn servers_dir(&self) -> io::Result<PathBuf> {
+        Ok(self.app_settings()?["serversDirectory"]
+            .as_str()
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| self.dir.join("servers")))
+    }
+
+    /// Older installs have settings or servers but no flag; they count as set up.
+    pub fn is_setup_complete(&self) -> bool {
+        let Ok(mut configs) = self.load() else { return false };
+        if configs.get("_setupComplete") == Some(&Value::Bool(true)) {
+            return true;
+        }
+        let used = configs.contains_key("_appSettings") || configs.keys().any(|k| !k.starts_with('_'));
+        if used {
+            configs.insert("_setupComplete".into(), Value::Bool(true));
+            let _ = self.save(&configs);
+        }
+        used
+    }
+
+    pub fn complete_setup(&self, settings: Option<&Map<String, Value>>) -> io::Result<()> {
+        if let Some(s) = settings {
+            self.save_app_settings(s)?;
+        }
+        let mut configs = self.load()?;
+        configs.insert("_setupComplete".into(), Value::Bool(true));
+        self.save(&configs)
+    }
+
+    pub fn reset_setup(&self) -> io::Result<()> {
+        let mut configs = self.load()?;
+        configs.remove("_setupComplete");
+        self.save(&configs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store() -> (tempfile::TempDir, Store) {
+        let t = tempfile::tempdir().unwrap();
+        let s = Store::new(t.path());
+        (t, s)
+    }
+
+    #[test]
+    fn fresh_folder_needs_setup_then_keeps_it() {
+        let (_t, s) = store();
+        assert!(!s.is_setup_complete());
+        s.complete_setup(None).unwrap();
+        assert!(s.is_setup_complete());
+        s.reset_setup().unwrap();
+        assert!(!s.is_setup_complete());
+    }
+
+    #[test]
+    fn saving_settings_keeps_unknown_keys_and_servers() {
+        let (_t, s) = store();
+        fs::write(s.config_file(), r#"{"alpha":{"pid":1,"extra":"x"},"_appSettings":{"future":7}}"#).unwrap();
+        let out = s.save_app_settings(json!({"defaultRAM": 6}).as_object().unwrap()).unwrap();
+        assert_eq!(out["future"], 7);
+        assert_eq!(out["defaultRAM"], 6);
+        assert_eq!(s.load().unwrap()["alpha"]["extra"], "x");
+        assert!(s.is_setup_complete());
+    }
+
+    #[test]
+    fn damaged_config_is_never_overwritten() {
+        let (_t, s) = store();
+        fs::write(s.config_file(), "{not json").unwrap();
+        assert!(s.complete_setup(None).is_err());
+        assert_eq!(fs::read_to_string(s.config_file()).unwrap(), "{not json");
+    }
+}

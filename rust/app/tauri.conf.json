@@ -1,0 +1,8 @@
+{
+  "productName": "Nodexity",
+  "version": "0.2.0",
+  "identifier": "com.nodexity.desktop",
+  "build": { "frontendDist": "../../App/Minecraft/dist" },
+  "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null } },
+  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+}
