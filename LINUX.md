@@ -131,7 +131,7 @@ Harmless log noise under Xvfb/WSL (the app still works):
 
 ## Self-test result on Linux (WSL Ubuntu 26.04, Xvfb, commit 8555631)
 
-`tests/linux/selftest.sh`: 15 PASS, 4 FAIL, 4 NOT-IN-APP/SKIP-by-design, 5 SKIP.
+`tests/linux/selftest.sh`: before the harness fix: 15 PASS, 4 FAIL, 4 NOT-IN-APP, 5 SKIP. After it, only 6 steps still fail for the app bug below.
 Passing: Java found, launch on fresh data folder, boot sequence, first-run system
 detection and setup options, empty server list, settings (update checks off), error
 state for version list, plugins (empty state, no-results search, install of LuckPerms,
@@ -141,13 +141,15 @@ Failing:
 
 1. "Create Paper 1.21.11 server through the app": `Failed to load versions`. Known app
    bug (the app calls PaperMC's retired v2 API).
-2. "Start server and reach Done": the server stops at once, the console shows
-   `Failed to load eula.txt` / `You need to agree to the EULA`. A server created through
-   the Manual jar path gets no `eula.txt` (the app only writes it for the download
-   types), so the self-test's fallback server cannot start. Running the same Paper jar by
-   hand on this Ubuntu with `eula=true` starts and stops normally, so this is not a
-   Linux or Java problem. Probably affects every platform.
-3. "Plugins: load on next start" and 4. "Worlds: list" fail as consequences of 2.
+2. Start server / plugins load / worlds / clean stop and the steps after them. First cause
+   (fixed in the self-test, `374fe34`): the harness quit the app right after the server
+   folder appeared, before the app had written `eula.txt`, so Paper stopped with
+   `You need to agree to the EULA`. Now the harness waits for `eula.txt`. With that fixed,
+   the server reaches "Done" on Linux, but the app then shows STOPPED a few seconds after
+   start while the server keeps running (`isProcessAlive` in `server-lifecycle.js` calls
+   `process.kill(0)` on the child process object, which sets its `killed` flag). That app
+   bug (also on macOS) breaks the later steps: console command, close-with-running-server
+   prompt, clean stop, plugins, worlds, and clean quit (the server keeps the app from exiting).
 
 ## Not tested yet on Linux
 
