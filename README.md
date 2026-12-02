@@ -23,7 +23,8 @@ Nodexity is a local-first Minecraft server management system. It provides a desk
 
 ## Project Structure
 
-- `/App/Minecraft` - Minecraft desktop application (Electron + React)
+- `/App/Minecraft` - Minecraft desktop application: the screens (React). The app itself is Rust, in `/rust`
+- `/rust` - Rust backend and desktop shell (Tauri)
 - `/App/ARK` - ARK desktop application
 - `/archive` - Retained website and tunnel-integration prototypes
 - `/docs` - Project documentation
@@ -36,43 +37,22 @@ This project is still in active development. Check back later for installation a
 
 ### Running the App Locally (Development)
 
-If you want to check out the desktop application in its current development stage:
+To just use the app, download it from [the latest release](https://github.com/404twillCODE/Nodexity/releases/latest).
 
-**Prerequisites:**
-- Node.js (v20 or higher recommended)
-- npm or yarn
-- Java (required for running Minecraft servers)
+To build it you need Node.js 20 or newer, Rust, and Java (to run Minecraft servers). Linux and Mac also need the tools listed in [LINUX.md](LINUX.md) and [MAC.md](MAC.md).
 
-**Steps:**
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/404twillCODE/Nodexity.git
-   cd Nodexity
-   ```
-
-2. **Navigate to the Minecraft app directory:**
-   ```bash
-   cd App/Minecraft
-   ```
-
-3. **Install dependencies:**
-   ```bash
-   npm ci
-   ```
-
-4. **Run the application in development mode:**
-   ```bash
-   npm run dev
-   ```
-
-   This will start the React development server and launch the Electron app. The app will automatically reload when you make changes to the code.
-
-**Note:** The application is in early development and many features may be incomplete or non-functional. Expect bugs and missing functionality.
+```bash
+git clone https://github.com/404twillCODE/Nodexity.git
+cd Nodexity/App/Minecraft
+npm ci
+npm run build
+cd ../../rust
+cargo run --release --features custom-protocol -p nodexity
+```
 
 ## Website
 
-🌐 Live Website: [https://404twillCODE.github.io/Nodexity/](https://404twillCODE.github.io/Nodexity/)
+🌐 Live Website: [nodexity.com](https://nodexity.com)
 
 > **Note:** The website is also in active development and may have incomplete features or styling issues.
 
