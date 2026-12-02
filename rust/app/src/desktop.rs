@@ -60,7 +60,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let mut tray = TrayIconBuilder::with_id(TRAY)
         .tooltip("Nodexity")
         .menu(&Menu::with_items(app, &[&open, &quit])?)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(cfg!(target_os = "linux")) // Linux reports no clicks.
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => show(app),
             "quit" => {

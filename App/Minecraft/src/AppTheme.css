@@ -138,6 +138,8 @@
 .app-server-detail tr:hover { background-color: #2ef2a204; }
 .app-server-detail pre, .app-server-detail textarea, .app-console, .app-console pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 .app-confirm-dialog { background: #121212e6; }
+/* `.nodexity-app` is relative, which would push these dialogs below the window. */
+.nodexity-app.app-confirm-dialog { position: fixed; z-index: 9999; }
 .app-create-progress { border-radius: 12px; background: #151515f2; padding: 24px; }
 .nodexity-app.app-modal-layer { position: fixed; inset: 0; z-index: 1000; background: transparent; isolation: isolate; }
 .app-modal-layer > .system-card { border-radius: 15px; padding: 28px; }
