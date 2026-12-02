@@ -17,7 +17,7 @@ const TRAY: &str = "nodexity";
 
 /// Set once the user has chosen to quit, so closing no longer asks or hides.
 #[derive(Default)]
-pub struct Quitting(AtomicBool);
+pub struct Quitting(pub AtomicBool);
 
 fn test_run() -> bool {
     std::env::var_os("NODEXITY_DATA_DIR").is_some()

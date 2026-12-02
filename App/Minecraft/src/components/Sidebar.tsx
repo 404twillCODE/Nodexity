@@ -113,7 +113,7 @@ export default function Sidebar({ currentView, onViewChange, collapsed: controll
         <div className={`py-2 bg-background/30 flex items-center gap-1.5 flex-wrap ${collapsed ? "justify-center px-1" : "px-3 justify-between"}`}>
           {!collapsed && (
             <div className="text-[10px] text-text-muted font-mono uppercase tracking-wider leading-tight">
-              <span>v0.2.0</span>
+              <span>v{__APP_VERSION__}</span>
               <span className="opacity-50 mx-1">·</span>
               <a href="https://modrinth.com" target="_blank" rel="noopener noreferrer" className="hover:text-accent transition-colors">Modrinth</a>
             </div>

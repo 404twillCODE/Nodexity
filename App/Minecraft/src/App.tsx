@@ -11,6 +11,7 @@ import ConnectTunnelsView from "./components/ConnectTunnelsView";
 import DiscordView from "./components/DiscordView";
 import TitleBar from "./components/TitleBar";
 import SetupProgress from "./components/SetupProgress";
+import UpdateCenter from "./components/UpdateCenter";
 import { ToastProvider, useToast } from "./components/ToastProvider";
 
 type View = "servers" | "settings" | "discord" | "playit" | "server-detail";
@@ -297,6 +298,7 @@ function App() {
     <MotionConfig reducedMotion={appSettings?.reduceAnimations ? "always" : "user"}>
       <ToastProvider>
         <UpdateNotifier />
+        <UpdateCenter />
         <div className="nodexity-app h-screen w-screen flex flex-col bg-background overflow-hidden">
           {shouldShowBootSequence && <BootSequence onComplete={handleBootComplete} />}
           <AnimatePresence>

@@ -148,6 +148,12 @@
   const windowAction = (action) => invoke('window_action', { action });
   window.electronAPI = {
     platform,
+    updates: {
+      info: () => invoke('get_app_info'),
+      check: () => invoke('check_for_update'),
+      install: () => invoke('install_update'),
+      openDownloadPage: () => invoke('open_download_page'),
+    },
     windowControls: {
       minimize: () => windowAction('minimize'),
       maximize: () => windowAction('maximize'),
@@ -182,6 +188,7 @@
     if (!(await invoke('smoke_enabled'))) return;
     setTimeout(async () => {
       await invoke('smoke_report', { report: {
+        update: await window.electronAPI.updates.check(),
         text: document.body.innerText.slice(0, 2000),
         java: await server.checkJava(),
         setupComplete: await server.isSetupComplete(),

@@ -21,8 +21,8 @@ Set `NODEXITY_DATA_DIR` to a throwaway folder when testing: without it the app u
 4. Packaging: keep the current download names; decide whether Windows can stay a single portable exe (needs WebView2).
 
 ## State
-Ported: setup and settings, server list, create, import, delete, start/stop/restart/kill, console and logs, player count, RAM, version lists, files, NBT, worlds, properties, plugins, mods, system info, usage, disk usage, automatic backups, folder and jar dialogs, tray, minimize to tray, close prompt, stop servers on quit, start with the computer, web links, Discord bot.
+Ported: setup and settings, server list, create, import, delete, start/stop/restart/kill, console and logs, player count, RAM, version lists, files, NBT, worlds, properties, plugins, mods, system info, usage, disk usage, automatic backups, folder and jar dialogs, tray, minimize to tray, close prompt, stop servers on quit, start with the computer, web links, Discord bot, update check, in-app update, "What's new" and Patch notes.
 
-Not ported: update check and in-app updates, "What's new" and Patch notes. Every screen is still React.
+Not ported: the screens (every screen is still React).
 
-Seen working in the Rust app: the dashboard with a throwaway server, system info, usage, disk usage and an automatic backup, all on Windows. Core tests cover the file, server, backup and Discord command logic. The Discord bot has never connected with a real token. Not tried by hand on any system: tray, minimize to tray, close prompt, dialogs, start with the computer, web links, and most screens.
+Seen working in the Rust app: the dashboard with a throwaway server, system info, usage, disk usage and an automatic backup, all on Windows. Core tests cover the file, server, backup and Discord command logic. The Discord bot has never connected with a real token. Not tried by hand on any system: tray, minimize to tray, close prompt, dialogs, start with the computer, web links, and most screens. An in-app update was run end to end on Windows against a local stand-in for GitHub.
