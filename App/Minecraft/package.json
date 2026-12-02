@@ -1,6 +1,6 @@
 {
   "name": "nodexity-desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Nodexity Desktop Application",
   "main": "electron/main.js",
   "scripts": {

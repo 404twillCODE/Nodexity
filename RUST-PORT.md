@@ -1,6 +1,6 @@
 # Rust port
 
-Nodexity is being rewritten in Rust (Tauri 2, then a Leptos UI). The Electron app in `App/Minecraft` stays the released app until the Rust one matches it. No version bump or patch note for Rust-only work until then.
+Nodexity is being rewritten in Rust (Tauri 2, then a Leptos UI). Since 0.3.0 the Rust app is the released app (`.github/workflows/rust.yml`). `App/Minecraft` still holds the React screens it loads, and the old Electron code until it is removed.
 
 ## Layout
 - `rust/crates/core`: backend with no UI toolkit. `cargo test -p nodexity-core`.
