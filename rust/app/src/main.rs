@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod commands;
+
 use nodexity_core::{config::Store, download, java, process::Manager, servers};
 use serde_json::{json, Map, Value};
 use std::{env, fs, sync::Arc};
@@ -190,7 +192,30 @@ fn main() {
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
             find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,
-            import_server, update_server_ram, window_action, smoke_enabled, smoke_report
+            import_server, update_server_ram, window_action,
+            commands::get_server_files,
+            commands::read_server_file,
+            commands::write_server_file,
+            commands::read_server_file_binary,
+            commands::write_server_file_binary,
+            commands::read_server_file_nbt,
+            commands::write_server_file_nbt,
+            commands::list_worlds,
+            commands::delete_world,
+            commands::get_server_properties,
+            commands::update_server_properties,
+            commands::list_plugins,
+            commands::list_mods,
+            commands::delete_plugin,
+            commands::delete_mod,
+            commands::check_jar_supports_plugins,
+            commands::check_jar_supports_mods,
+            commands::install_modrinth_plugin,
+            commands::install_modrinth_mod,
+            commands::install_essentials,
+            commands::install_geyser_floodgate,
+            commands::get_modrinth_plugins,
+            commands::get_modrinth_mods, smoke_enabled, smoke_report
         ])
         .setup(|app| {
             let store = Arc::new(Store::from_env());

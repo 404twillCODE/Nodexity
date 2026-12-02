@@ -6,6 +6,10 @@ license = "AGPL-3.0-only"
 
 [dependencies]
 ureq = "3"
+base64 = "0.22"
+cesu8 = "1"
+flate2 = "1"
+humantime = "2"
 sysinfo = "0.33"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
