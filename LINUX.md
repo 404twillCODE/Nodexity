@@ -109,7 +109,32 @@ Build inside the Linux filesystem (the scripts use `/opt`), not on `/mnt/c`:
 Under WSL the Windows `PATH` is appended, so `npm` may resolve to the Windows one;
 the scripts reset `PATH` to Linux directories only.
 
-## Known problems
+## Rust port (`rust/`, see `RUST-PORT.md`)
+
+After `setup-ubuntu.sh`, run:
+
+```bash
+sudo bash tests/linux/rust-check.sh "$PWD"
+```
+
+It installs the Tauri 2 packages (`libwebkit2gtk-4.1-dev libxdo-dev libssl-dev
+libayatana-appindicator3-dev librsvg2-dev rustup`) and `openbox`, builds the React UI,
+runs `cargo test -p nodexity-core`, builds the release app, runs the smoke check, and
+takes screenshots on Xvfb with throwaway data. With openbox it also checks title bar
+drag, the maximize button and the close button. Output: `/opt/nodexity-rust-test/out`.
+
+Checked at commit `b8ee327` on Ubuntu 26.04: 5 core tests pass, build has no warnings
+(10 MB binary), smoke check, drag, maximize and close pass. Compared with Electron:
+
+- Dashboard layout, colours and text look the same, except the CPU/RAM/disk/players
+  cards are missing (usage commands not ported).
+- The first-run screen stops at "Let's try that again" (`getSystemInfo` not ported).
+- The boot terminal uses a Courier-style serif monospace; Electron shows a sans monospace
+  (the CSS asks for `"Courier New", Courier, monospace`).
+- Animation smoothness, minimize, double-click on the title bar, the tray and bundling
+  (AppImage/deb) are not tested.
+
+
 
 App and packaging issues seen on Linux (not fixed; app code was left unchanged):
 
