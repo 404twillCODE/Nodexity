@@ -1,9 +1,13 @@
-name: Rust port
+name: Rust app
+
+# Tests, builds, start-checks and packages the Rust app on Windows, macOS (arm64 + Intel)
+# and Linux. Publishes a GitHub release when a push changes the version in
+# rust/app/tauri.conf.json. The download names must never change: installed apps look for them.
 
 on:
   push:
     branches: [main]
-    paths: ["rust/**", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "App/Minecraft/src/**", "App/Minecraft/package.json", "App/Minecraft/package-lock.json", "PATCH-NOTES.md", ".github/workflows/rust.yml"]
   workflow_dispatch:
 
 permissions:
@@ -13,15 +17,15 @@ jobs:
   build:
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { label: Windows x64, os: windows-latest }
-          - { label: macOS arm64, os: macos-latest }
-          - { label: macOS x86_64, os: macos-15-intel }
-          - { label: Linux x64, os: ubuntu-22.04 }
+          - { label: Windows x64, os: windows-latest, id: windows }
+          - { label: macOS arm64, os: macos-latest, id: mac-arm64 }
+          - { label: macOS x86_64, os: macos-15-intel, id: mac-x64 }
+          - { label: Linux x64, os: ubuntu-22.04, id: linux }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,29 +39,112 @@ jobs:
           java-version: "21"
       - name: Linux packages
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb
-      - name: Build the current UI
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf file xvfb
+      - name: Build the UI
         working-directory: App/Minecraft
-        run: npm ci --no-audit --no-fund && npm run build
+        run: npm ci --no-audit --no-fund && npm test && npm run build
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             rust/target
-          key: rust-${{ matrix.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: rust-${{ matrix.id }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Core tests
         working-directory: rust
         run: cargo test -p nodexity-core
-      - name: Build app
+
+      - name: Build (Windows, one self-contained exe)
+        if: runner.os == 'Windows'
         working-directory: rust
-        run: cargo build --release --features custom-protocol -p nodexity
-      - name: Start check (opens the app on throwaway data)
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        shell: bash
+        run: |
+          cargo build --release --features custom-protocol -p nodexity
+          mkdir -p ../dist-release && cp target/release/nodexity.exe ../dist-release/Nodexity.exe
+      - name: Build and package (macOS)
+        if: runner.os == 'macOS'
+        working-directory: rust/app
+        env:
+          ARCH: ${{ matrix.id == 'mac-arm64' && 'arm64' || 'x64' }}
+        run: |
+          npx --yes @tauri-apps/cli@2 build --bundles app,dmg
+          mkdir -p ../../dist-release
+          bundle=../target/release/bundle
+          ditto -c -k --sequesterRsrc --keepParent "$bundle/macos/Nodexity.app" "../../dist-release/Nodexity-mac-$ARCH.zip"
+          cp "$bundle"/dmg/*.dmg "../../dist-release/Nodexity-mac-$ARCH.dmg"
+      - name: Build and package (Linux)
+        if: runner.os == 'Linux'
+        working-directory: rust/app
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          npx --yes @tauri-apps/cli@2 build --bundles appimage
+          mkdir -p ../../dist-release
+          cp ../target/release/bundle/appimage/*.AppImage ../../dist-release/Nodexity-linux-x86_64.AppImage
+
+      - name: Start check (opens the packaged app on throwaway data)
         shell: bash
         env:
           NODEXITY_DATA_DIR: ${{ runner.temp }}/smoke-data
           NODEXITY_SMOKE_FILE: ${{ runner.temp }}/smoke.json
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
-          run=""; [ "$RUNNER_OS" = "Linux" ] && run="xvfb-run -a"
-          $run rust/target/release/nodexity || { echo "::error::The Rust app did not start and report"; exit 1; }
+          case "$RUNNER_OS" in
+            Windows) dist-release/Nodexity.exe || true ;;
+            macOS)
+              mkdir -p "$RUNNER_TEMP/unzipped" && ditto -x -k dist-release/*.zip "$RUNNER_TEMP/unzipped"
+              codesign --verify --deep --strict "$RUNNER_TEMP/unzipped/Nodexity.app"
+              "$RUNNER_TEMP/unzipped/Nodexity.app/Contents/MacOS/nodexity" || true ;;
+            Linux) chmod +x dist-release/*.AppImage && xvfb-run -a dist-release/*.AppImage || true ;;
+          esac
+          [ -f "$NODEXITY_SMOKE_FILE" ] || { echo "::error::The packaged app did not start and report"; exit 1; }
           cat "$NODEXITY_SMOKE_FILE"; echo
           grep -qi "nodexity" "$NODEXITY_SMOKE_FILE" || { echo "::error::The page rendered no Nodexity text"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.id }}
+          path: dist-release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is this version new?
+        id: decide
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./rust/app/tauri.conf.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # Versions up to 0.2.0 were the Electron app.
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION already exists: nothing to publish."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.decide.outputs.release == 'true'
+        with:
+          path: dl
+          pattern: installers-*
+      - name: Create release
+        if: steps.decide.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.decide.outputs.version }}
+        shell: bash
+        run: |
+          awk -v v="## $VERSION" '/^## /{ if(f) exit; f = ($0 == v) } f' PATCH-NOTES.md > notes.md
+          [ -s notes.md ] || { echo "::error::PATCH-NOTES.md has no section for $VERSION"; exit 1; }
+          count=$(find dl -type f | wc -l)
+          [ "$count" = "6" ] || { echo "::error::Expected 6 downloads, found $count"; exit 1; }
+          find dl -type f -print0 | xargs -0 gh release create "v$VERSION" --title "Nodexity $VERSION" --notes-file notes.md --target "$GITHUB_SHA"

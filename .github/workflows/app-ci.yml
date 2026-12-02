@@ -1,8 +1,8 @@
 name: App CI
 
 # Builds Nodexity (App/Minecraft) on Windows, macOS (arm64 + Intel) and Linux,
-# runs unit tests and the automated UI self-test (see SELFTEST.md), and
-# publishes a GitHub release when a push bumps the app version.
+# runs unit tests and the automated UI self-test (see SELFTEST.md).
+# Releases come from the Rust app (rust.yml); this app is being retired.
 
 on:
   push:
@@ -16,16 +16,9 @@ on:
       - "App/Minecraft/**"
       - ".github/workflows/app-ci.yml"
   workflow_dispatch:
-    inputs:
-      publish:
-        description: "Publish a release for the version in package.json (if its tag does not exist)"
-        type: boolean
-        default: false
 
 env:
-  # THE SWITCH: set to "true" once the self-test has been green on all four
-  # platforms over several runs. While "false", a failing self-test is shown
-  # (red annotations, report, screenshots) but does not stop a release.
+  # A failing self-test is shown (annotations, report, screenshots) without failing the run.
   SELFTEST_BLOCKS_RELEASE: "false"
   PAPER_VERSION: "1.21.11"
 
@@ -165,68 +158,3 @@ jobs:
         with:
           name: outcome-${{ matrix.platform }}-${{ runner.arch }}
           path: ${{ runner.temp }}/outcome
-
-  release:
-    name: Publish release
-    needs: build-test
-    if: >-
-      always() && needs.build-test.result == 'success' &&
-      (github.event_name == 'workflow_dispatch' && inputs.publish ||
-       github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-
-      - name: Decide whether this push is a release
-        id: decide
-        shell: bash
-        run: |
-          VERSION=$(node -p "require('./App/Minecraft/package.json').version")
-          PREV=$(git show HEAD^:App/Minecraft/package.json 2>/dev/null | node -p "try{JSON.parse(require('fs').readFileSync(0,'utf8')).version}catch(e){''}" || true)
-          TAG="v$VERSION"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          RELEASE=true
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists: nothing to publish."; RELEASE=false
-          elif [ "${{ github.event_name }}" = "push" ] && [ "$VERSION" = "$PREV" ]; then
-            echo "Version is still $VERSION (no bump in this push): not a release."; RELEASE=false
-          fi
-          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
-
-      - name: Download installers and self-test outcomes
-        if: steps.decide.outputs.release == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          path: dl
-
-      - name: Check self-test gate
-        if: steps.decide.outputs.release == 'true'
-        id: gate
-        shell: bash
-        run: |
-          FAILED=$(grep -L '^success$' dl/outcome-*/*.txt 2>/dev/null || true)
-          if [ -n "$FAILED" ] && [ "$SELFTEST_BLOCKS_RELEASE" = "true" ]; then
-            echo "::error::Self-test failed on: $FAILED (SELFTEST_BLOCKS_RELEASE=true)"; exit 1
-          fi
-          [ -n "$FAILED" ] && echo "::warning::Self-test did not pass on: $FAILED (not blocking the release)"
-          exit 0
-
-      - name: Create release
-        if: steps.decide.outputs.release == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          TAG="${{ steps.decide.outputs.tag }}"
-          VERSION="${{ steps.decide.outputs.version }}"
-          if [ -f PATCH-NOTES.md ]; then
-            awk -v v="$VERSION" 'BEGIN{f=0} /^## /{ if(f) exit; if(index($0,v)) f=1 } f' PATCH-NOTES.md > notes.md || true
-          fi
-          [ -s notes.md ] || echo "Nodexity $VERSION" > notes.md
-          FILES=$(find dl/installers-* -type f)
-          gh release create "$TAG" $FILES --title "Nodexity $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
