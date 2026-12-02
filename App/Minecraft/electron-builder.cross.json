@@ -1,0 +1,19 @@
+{
+  "extends": "./electron-builder.json",
+  "mac": {
+    "category": "public.app-category.developer-tools",
+    "icon": "logo/icon.png",
+    "identity": null,
+    "hardenedRuntime": false,
+    "gatekeeperAssess": false,
+    "target": ["dmg", "zip"],
+    "artifactName": "Nodexity-mac-${arch}.${ext}"
+  },
+  "linux": {
+    "category": "Utility",
+    "icon": "logo/icon.png",
+    "executableName": "nodexity",
+    "target": ["AppImage"],
+    "artifactName": "Nodexity-linux-${arch}.${ext}"
+  }
+}

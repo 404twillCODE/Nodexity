@@ -17,7 +17,7 @@ export default defineConfig({
     outDir: 'dist',
   },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'electron/**/*.test.{mjs,js}'],
+    include: ['src/**/*.test.{ts,tsx}', 'electron/**/*.test.{mjs,js}', 'selftest/**/*.test.mjs'],
   },
 });
 

@@ -1,0 +1,232 @@
+name: App CI
+
+# Builds Nodexity (App/Minecraft) on Windows, macOS (arm64 + Intel) and Linux,
+# runs unit tests and the automated UI self-test (see SELFTEST.md), and
+# publishes a GitHub release when a push bumps the app version.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "App/Minecraft/**"
+      - ".github/workflows/app-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "App/Minecraft/**"
+      - ".github/workflows/app-ci.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a release for the version in package.json (if its tag does not exist)"
+        type: boolean
+        default: false
+
+env:
+  # THE SWITCH: set to "true" once the self-test has been green on all four
+  # platforms over several runs. While "false", a failing self-test is shown
+  # (red annotations, report, screenshots) but does not stop a release.
+  SELFTEST_BLOCKS_RELEASE: "false"
+  PAPER_VERSION: "1.21.11"
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            platform: win
+            builder: npx electron-builder --win --x64 --publish never
+            unpacked: release/win-unpacked
+            installers: |
+              App/Minecraft/release/Nodexity.exe
+          - label: macOS arm64
+            os: macos-14
+            platform: mac
+            builder: npx electron-builder --config electron-builder.cross.json --mac --arm64 --publish never
+            unpacked: release/mac-arm64
+            installers: |
+              App/Minecraft/release/Nodexity-mac-arm64.dmg
+              App/Minecraft/release/Nodexity-mac-arm64.zip
+          - label: macOS x86_64
+            os: macos-15-intel
+            platform: mac
+            builder: npx electron-builder --config electron-builder.cross.json --mac --x64 --publish never
+            unpacked: release/mac
+            installers: |
+              App/Minecraft/release/Nodexity-mac-x64.dmg
+              App/Minecraft/release/Nodexity-mac-x64.zip
+          - label: Linux x64
+            os: ubuntu-latest
+            platform: linux
+            builder: npx electron-builder --config electron-builder.cross.json --linux --x64 --publish never
+            unpacked: release/linux-unpacked
+            installers: |
+              App/Minecraft/release/Nodexity-linux-x86_64.AppImage
+    defaults:
+      run:
+        working-directory: App/Minecraft
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: App/Minecraft/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Unit tests (includes self-test safety tests)
+        run: npm test
+
+      - name: Build app
+        run: npm run build
+
+      - name: Package app
+        run: ${{ matrix.builder }}
+
+      - name: Linux test tools (virtual screen, screenshots)
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb imagemagick xdotool libgbm1 libasound2t64 libgtk-3-0t64
+
+      - name: Cache self-test downloads (Paper jar and its libraries)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/selftest-cache
+          key: selftest-paper-${{ env.PAPER_VERSION }}-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: Self-test (UI test of the real app)
+        id: selftest
+        continue-on-error: ${{ env.SELFTEST_BLOCKS_RELEASE != 'true' }}
+        env:
+          SELFTEST_CACHE: ${{ runner.temp }}/selftest-cache
+          SELFTEST_OUT: ${{ runner.temp }}/selftest-output
+          SELFTEST_PAPER_VERSION: ${{ env.PAPER_VERSION }}
+        shell: bash
+        run: |
+          if [ "${{ matrix.platform }}" = "linux" ]; then
+            xvfb-run -a --server-args="-screen 0 1600x1000x24" npm run selftest
+          else
+            npm run selftest
+          fi
+
+      - name: Self-test result summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/selftest-output/report.txt" ]; then
+            head -n 45 "$RUNNER_TEMP/selftest-output/report.txt"
+          else
+            echo "No self-test report was written."
+          fi
+
+      - name: Upload self-test report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-${{ matrix.platform }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/selftest-output
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}-${{ runner.arch }}
+          path: ${{ matrix.installers }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Record self-test outcome
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/outcome"
+          echo "${{ steps.selftest.outcome }}" > "$RUNNER_TEMP/outcome/${{ matrix.platform }}-${{ runner.arch }}.txt"
+
+      - name: Upload self-test outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: outcome-${{ matrix.platform }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/outcome
+
+  release:
+    name: Publish release
+    needs: build-test
+    if: >-
+      always() && needs.build-test.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' && inputs.publish ||
+       github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Decide whether this push is a release
+        id: decide
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./App/Minecraft/package.json').version")
+          PREV=$(git show HEAD^:App/Minecraft/package.json 2>/dev/null | node -p "try{JSON.parse(require('fs').readFileSync(0,'utf8')).version}catch(e){''}" || true)
+          TAG="v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          RELEASE=true
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists: nothing to publish."; RELEASE=false
+          elif [ "${{ github.event_name }}" = "push" ] && [ "$VERSION" = "$PREV" ]; then
+            echo "Version is still $VERSION (no bump in this push): not a release."; RELEASE=false
+          fi
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+
+      - name: Download installers and self-test outcomes
+        if: steps.decide.outputs.release == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          path: dl
+
+      - name: Check self-test gate
+        if: steps.decide.outputs.release == 'true'
+        id: gate
+        shell: bash
+        run: |
+          FAILED=$(grep -L '^success$' dl/outcome-*/*.txt 2>/dev/null || true)
+          if [ -n "$FAILED" ] && [ "$SELFTEST_BLOCKS_RELEASE" = "true" ]; then
+            echo "::error::Self-test failed on: $FAILED (SELFTEST_BLOCKS_RELEASE=true)"; exit 1
+          fi
+          [ -n "$FAILED" ] && echo "::warning::Self-test did not pass on: $FAILED (not blocking the release)"
+          exit 0
+
+      - name: Create release
+        if: steps.decide.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          TAG="${{ steps.decide.outputs.tag }}"
+          VERSION="${{ steps.decide.outputs.version }}"
+          if [ -f PATCH-NOTES.md ]; then
+            awk -v v="$VERSION" 'BEGIN{f=0} /^## /{ if(f) exit; if(index($0,v)) f=1 } f' PATCH-NOTES.md > notes.md || true
+          fi
+          [ -s notes.md ] || echo "Nodexity $VERSION" > notes.md
+          FILES=$(find dl/installers-* -type f)
+          gh release create "$TAG" $FILES --title "Nodexity $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
