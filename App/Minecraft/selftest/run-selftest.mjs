@@ -7,6 +7,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import https from 'node:https';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +31,7 @@ const CFG = {
   paperVersion: process.env.SELFTEST_PAPER_VERSION || '1.21.11',
   serverName: 'selftest-alpha',
   port: Number(process.env.SELFTEST_PORT || 25591),
-  plugins: ['LuckPerms', 'Chunky', 'ViaVersion', 'spark', 'TAB', 'Simple Voice Chat'],
+  plugins: ['LuckPerms', 'Chunky', 'ViaVersion', 'TAB', 'WorldEdit'],
   pluginTarget: 3,
   doneTimeoutMs: Number(process.env.SELFTEST_DONE_TIMEOUT_MS || 300000),
   outDir: path.resolve(args.out || process.env.SELFTEST_OUT || path.join(APP_DIR, 'selftest-output')),
@@ -126,7 +127,10 @@ async function screen(name) {
   const file = path.join(CFG.outDir, 'screens', `${safe}.png`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const bounds = await windowBounds();
-  const how = await osScreenshot(file, { bounds, page, wholeScreen: IS_CI });
+  // On a real desktop a screen picture can show other windows, so it is off unless asked for.
+  let how = 'page';
+  if (IS_CI || process.env.SELFTEST_OS_SCREENSHOTS === '1') how = await osScreenshot(file, { bounds, page, wholeScreen: IS_CI });
+  else await page.screenshot({ path: file, timeout: 10000 }).catch(() => { how = 'none'; });
   const text = (await pageText()).slice(0, 1500);
   screens.push({ name: safe, file: path.relative(CFG.outDir, file), how, text });
   return file;
@@ -460,7 +464,8 @@ async function main() {
   });
 
   await step('Empty state: server list with no servers', async () => {
-    await button(UI.serverList.createButton).first().waitFor({ timeout: 30000 });
+    await byText(UI.serverList.emptyHeading).waitFor({ timeout: 30000 });
+    await button(UI.serverList.createButton).first().waitFor({ timeout: 5000 });
     const list = await api('listServers');
     if (list.length) throw new Error(`expected no servers, found ${list.length}`);
     await screen('empty-server-list');
@@ -468,7 +473,7 @@ async function main() {
 
   await step('Settings: turn off automatic update checks', async () => {
     await button('SETTINGS').first().click();
-    await byText(UI.settings.heading).first().waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: UI.settings.heading, exact: true }).waitFor({ timeout: 10000 });
     await setToggle(UI.settings.autoUpdateToggle, false);
     if (await visible(button('SAVE'), 500)) await button('SAVE').click();
     await waitFor(async () => (await api('getAppSettings')).autoUpdateCheck === false, 10000, 'autoUpdateCheck=false saved');
@@ -476,12 +481,16 @@ async function main() {
   });
 
   // Error and slow states in the create dialog ------------------------
+  // The dialog is a layer over the dashboard, which has buttons with the same names.
+  const modal = () => page.locator('.app-modal-layer');
   const openCreate = async () => {
     await button(UI.serverList.createButton).first().click();
-    await byText(UI.create.heading).last().waitFor({ timeout: 10000 });
+    await modal().getByRole('heading', { name: UI.create.heading, exact: true }).waitFor({ timeout: 10000 });
+    for (const flow of UI.create.flows) await modal().getByRole('button', { name: flow, exact: true }).waitFor({ timeout: 3000 });
+    await modal().getByRole('button', { name: UI.create.customFlow, exact: true }).click();
   };
   const pickType = async (name) => {
-    await page.getByText(new RegExp(`^\\s*${esc(name)}\\b`)).first().click();
+    await modal().getByText(new RegExp(`^\\s*${esc(name)}\\b`)).first().click();
     await sleep(300);
     if (!(await visible(byText(UI.create.versionLabel), 800)) && !(await visible(button(UI.create.browse), 200))) {
       await button(UI.create.next).click();
@@ -618,14 +627,26 @@ async function main() {
   };
   const consoleHas = async (needle) => (await pageText()).includes(needle);
 
+  const portOpen = () =>
+    new Promise((resolve) => {
+      const s = net.connect({ port: CFG.port, host: '127.0.0.1', timeout: 3000 });
+      const end = (v) => (s.destroy(), resolve(v));
+      s.once('connect', () => end(true));
+      s.once('error', () => end(false));
+      s.once('timeout', () => end(false));
+    });
+
   let running = false;
   const startServer = async (label) => {
     const dir = await serverDir();
     const seeded = seedPaperRuntime(dir);
     await openDetail();
     await button(UI.detail.start).click();
-    await tab('CONSOLE');
+    await tab(UI.detail.tabs.console);
     await waitFor(async () => consoleHas('Done ('), CFG.doneTimeoutMs, `"Done (" in the console (${label})`, 2000);
+    // Old console lines may still show an earlier "Done", so the app's own status and the port count too.
+    await waitFor(async () => (await findServer())?.status === 'RUNNING', 60000, `app status RUNNING (${label})`);
+    if (!(await portOpen())) throw new Error(`app says RUNNING but nothing listens on port ${CFG.port}`);
     running = true;
     savePaperRuntime(dir);
     return seeded;
@@ -650,7 +671,7 @@ async function main() {
     const input = page.locator(`[placeholder^="${UI.console.inputPlaceholderStart}"]`).first();
     await input.fill('say selftest-hello');
     await input.press('Enter');
-    await waitFor(async () => consoleHas('selftest-hello'), 20000, 'echo of the say command');
+    await waitFor(async () => consoleHas('[Server] selftest-hello'), 20000, "the server's reply to the say command");
     await input.fill('list');
     await input.press('Enter');
     await waitFor(async () => /There are 0 of a max/i.test(await pageText()), 20000, 'reply to "list"');
@@ -659,6 +680,9 @@ async function main() {
 
   await step('Close with a running server asks first (cancel keeps app open)', async () => {
     if (!running) throw new Skip('server not running');
+    // Without a running server the app closes for real and every later step would fail.
+    const before = (await findServer())?.status;
+    if (before !== 'RUNNING') throw new Error(`server is up but the app status is ${before}; not pressing close`);
     await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
     await page.getByText('Close Nodexity').first().waitFor({ timeout: 10000 });
     await screen('close-prompt');
@@ -672,6 +696,7 @@ async function main() {
     await button(UI.detail.stop).first().click();
     await waitFor(async () => (await findServer())?.status === 'STOPPED', 90000, 'status STOPPED');
     await byText(UI.detail.statusStopped).first().waitFor({ timeout: 15000 });
+    await waitFor(async () => !(await portOpen()), 15000, `port ${CFG.port} to be free after stop`);
     running = false;
   };
 
@@ -689,13 +714,13 @@ async function main() {
   await step('Plugins: empty state', async () => {
     if (!created) throw new Skip('no server');
     await openDetail();
-    if (!(await visible(button('PLUGINS'), 2000))) {
+    if (!(await visible(button(UI.detail.tabs.plugins), 2000))) {
       const tabs = await page.locator('button').allInnerTexts();
       const chk = await api('checkJarSupportsPlugins', CFG.serverName);
       const cfg = await api('getServerConfig', CFG.serverName);
       throw new Error(`PLUGINS tab missing for a Paper server. api check=${JSON.stringify(chk)} type=${cfg && cfg.serverType} buttons=${tabs.map((t) => t.trim()).filter(Boolean).slice(0, 14).join('|')}`);
     }
-    await tab('PLUGINS');
+    await tab(UI.detail.tabs.plugins);
     await byText(UI.plugins.heading).first().waitFor({ timeout: 10000 });
     await page.getByText(UI.plugins.empty).first().waitFor({ timeout: 10000 });
     await screen('plugins-empty');
@@ -722,7 +747,8 @@ async function main() {
       await sleep(1200);
       const card = page
         .locator('div')
-        .filter({ hasText: new RegExp(`^${esc(name)}`, 'm') })
+        // The exact title: a prefix would match add-ons too (Chunky / ChunkyBorder).
+        .filter({ has: page.getByRole('heading', { name, exact: true }) })
         .filter({ has: page.getByRole('button', { name: UI.plugins.install, exact: true }) })
         .last();
       if (!(await visible(card, 3000))) continue;
@@ -748,18 +774,20 @@ async function main() {
     await input.fill('plugins');
     await input.press('Enter');
     await waitFor(async () => /Server Plugins|Bukkit Plugins|Paper Plugins/i.test(await pageText()), 20000, 'reply to "plugins"');
-    const t = await pageText();
-    const missing = installed.filter((n) => !t.toLowerCase().includes(n.split(' ')[0].toLowerCase()));
+    // The list also names plugins that failed to load, so go by the server's own log.
+    const logText = fs.readFileSync(path.join(await serverDir(), 'logs', 'latest.log'), 'utf8');
+    const missing = installed.filter((n) => !logText.includes(`Enabling ${n} v`));
     await screen('plugins-loaded');
     await stopServer();
-    if (missing.length) throw new Error(`not listed by the server: ${missing.join(', ')}`);
+    if (missing.length) throw new Error(`not enabled by the server: ${missing.join(', ')}`);
+    return `enabled: ${installed.join(', ')}`;
   });
 
   // Worlds ------------------------------------------------------------
   await step('Worlds: list', async () => {
     if (!created) throw new Skip('no server');
     await openDetail();
-    await tab('WORLDS');
+    await tab(UI.detail.tabs.worlds);
     await byText(UI.worlds.heading).first().waitFor({ timeout: 10000 });
     const worlds = await listArr('listWorlds', 'worlds');
     await screen('worlds-list');
@@ -799,8 +827,8 @@ async function main() {
     if (!created) throw new Skip('no server');
     await openDetail();
     const seen = [];
-    for (const t of ['DASHBOARD', 'FILES', 'PROPERTIES', 'SETTINGS']) {
-      if (!(await visible(button(t), 500))) continue;
+    for (const t of [UI.detail.tabs.overview, UI.detail.tabs.console, UI.detail.tabs.files, UI.detail.tabs.properties, UI.detail.tabs.advanced]) {
+      if (!(await visible(button(t), 2000))) throw new Error(`server tab ${t} missing`);
       await tab(t);
       await screen(`detail-${t.toLowerCase()}`);
       seen.push(t);

@@ -23,8 +23,11 @@ Marked **NOT-IN-APP** (neither pass nor fail): create world, rename world, back 
 
 ### Known limits of the harness
 
-- **Paper creation through the app currently fails** because the app calls PaperMC's old `v2` API, which PaperMC has shut down. This is a real app bug. So the test then builds the server from a Paper jar fetched from papermc.io (the "Manual" server type) and patches its config to type `paper`; the rest of the flow runs on that. The fallback step's detail says so.
-- The app's RUNNING badge is only a 2-second timer, so the test waits for `Done (` in the console text instead.
+- Paper is created through the app (Create server > Custom setup > Paper). Only if that fails does the test build the server from a Paper jar fetched from papermc.io (the "Manual" type) and patch its config to type `paper`, so later steps can still run. The create step stays FAIL in that case.
+- "Started" needs all three: `Done (` in the console, the app's status RUNNING, and the server's port answering. "Stopped" needs status STOPPED and the port free. Plugins count as loaded only when the server's own log says `Enabling <name> v`.
+- The close prompt is only tried while the app's status is RUNNING: otherwise the app would close for real and later steps would fail in a chain.
+- Not covered yet: easy presets, importing a server, server types other than Paper, mods, editing files, saving game settings, restart, force stop and deleting a server.
+- On Windows, the first run of a build may bring up a Windows Firewall prompt. The test never answers it.
 - Version 1.21.11 is pinned (`PAPER_VERSION` in the workflow, `SELFTEST_PAPER_VERSION` locally) so the download cache key is stable.
 - The test cannot cover: the menu-bar or tray icon, real desktop feel, native window behaviour (dragging, snapping, fullscreen), the first-open security prompt on Mac, real sound, or connecting machines over a network. Use [MAC-TEST.md](MAC-TEST.md) for the Mac ones.
 
@@ -48,7 +51,7 @@ npx electron-builder --win --dir     # makes release/win-unpacked (no installer)
 npm run selftest
 ```
 
-A visible window opens on the 30-inch secondary monitor, 1280x800 at Windows position 1600,-940, and its measured position is in the report. Set `SELFTEST_PLACE_WINDOW=0` to skip the placement. No sound. Output goes to `App/Minecraft/selftest-output/` (ignored by git); set `SELFTEST_OUT` to change it. Needs Java on PATH. Downloads are cached in `%TEMP%\nodexity-selftest-cache`. Other settings: `SELFTEST_PAPER_VERSION`, `SELFTEST_PORT`, `SELFTEST_DONE_TIMEOUT_MS`, `SELFTEST_KEEP=1` (keep the throwaway folder), `SELFTEST_APP` (path to the app binary).
+A visible window opens on the 30-inch secondary monitor, 1280x800 at Windows position 1600,-940, and its measured position is in the report. Set `SELFTEST_PLACE_WINDOW=0` to skip the placement. No sound. Output goes to `App/Minecraft/selftest-output/` (ignored by git); set `SELFTEST_OUT` to change it. Needs Java on PATH. Downloads are cached in `%TEMP%\nodexity-selftest-cache`. Local pictures show only the app's page, never other windows (`SELFTEST_OS_SCREENSHOTS=1` takes real screen pictures). Other settings: `SELFTEST_PAPER_VERSION`, `SELFTEST_PORT`, `SELFTEST_DONE_TIMEOUT_MS`, `SELFTEST_KEEP=1` (keep the throwaway folder), `SELFTEST_APP` (path to the app binary).
 
 Stop a stuck run by closing only the processes whose command line contains `nodexity-selftest-run-`.
 
