@@ -75,7 +75,21 @@
     'onUpdateAvailable',
   ].map((name) => [name, missing(name)]));
 
+  const versions = (kind) => () => invoke('get_versions', { kind });
   Object.assign(server, {
+    getPaperVersions: versions('paper'),
+    getSpigotVersions: versions('spigot'),
+    getVanillaVersions: versions('vanilla'),
+    getFabricVersions: versions('fabric'),
+    getForgeVersions: versions('forge'),
+    getPurpurVersions: versions('purpur'),
+    getVelocityVersions: versions('velocity'),
+    getWaterfallVersions: versions('waterfall'),
+    getBungeeCordVersions: versions('bungeecord'),
+    createServer: (serverName, serverType, version, ramGB, port, manualJarPath, displayName) =>
+      invoke('create_server', { serverName, serverType, version, ramGb: ramGB, port, manualJarPath, displayName }),
+    importServer: (sourceFolderPath, serverName) => invoke('import_server', { sourceFolderPath, serverName }),
+    updateServerRAM: (serverName, ramGB) => invoke('update_server_ram', { serverName, ramGb: ramGB }),
     checkJava: () => invoke('check_java'),
     isSetupComplete: () => invoke('is_setup_complete'),
     getAppSettings: () => invoke('get_app_settings'),

@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use nodexity_core::{config::Store, java, process::Manager, servers};
+use nodexity_core::{config::Store, download, java, process::Manager, servers};
 use serde_json::{json, Map, Value};
 use std::{env, fs, sync::Arc};
 use tauri::{Emitter, Manager as _, State, WebviewUrl, WebviewWindowBuilder};
@@ -124,6 +124,44 @@ fn window_action(window: tauri::WebviewWindow, action: String) -> Reply<()> {
     .map_err(text)
 }
 
+#[tauri::command(async)]
+fn get_versions(kind: String) -> Reply<Vec<String>> {
+    download::versions(&kind)
+}
+
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
+fn create_server(
+    store: State<Arc<Store>>,
+    server_name: String,
+    server_type: Option<String>,
+    version: Option<String>,
+    ram_gb: Option<f64>,
+    port: Option<u64>,
+    manual_jar_path: Option<String>,
+    display_name: Option<String>,
+) -> Value {
+    servers::create(&store, servers::NewServer {
+        name: &server_name,
+        kind: server_type.as_deref().unwrap_or("paper"),
+        version: version.as_deref(),
+        ram_gb,
+        port,
+        manual_jar: manual_jar_path.as_deref(),
+        display_name: display_name.as_deref(),
+    })
+}
+
+#[tauri::command(async)]
+fn import_server(store: State<Arc<Store>>, source_folder_path: String, server_name: String) -> Value {
+    servers::import(&store, &source_folder_path, &server_name)
+}
+
+#[tauri::command]
+fn update_server_ram(store: State<Arc<Store>>, server_name: String, ram_gb: f64) -> Value {
+    servers::update_ram(&store, &server_name, ram_gb)
+}
+
 /// CI start check: when `NODEXITY_SMOKE_FILE` is set, the page reports what it rendered and the app exits.
 #[tauri::command]
 fn smoke_enabled() -> bool {
@@ -151,7 +189,8 @@ fn main() {
             check_java, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
-            find_available_port, setup_log_streaming, get_server_config, window_action, smoke_enabled, smoke_report
+            find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,
+            import_server, update_server_ram, window_action, smoke_enabled, smoke_report
         ])
         .setup(|app| {
             let store = Arc::new(Store::from_env());

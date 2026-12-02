@@ -1,7 +1,11 @@
 //! Server listing, RAM changes and import.
-use crate::{config::Store, process::{java_alive, Manager}};
+use crate::{
+    config::Store,
+    download,
+    process::{java_alive, number, valid_name, Manager},
+};
 use serde_json::{json, Value};
-use std::{fs, io};
+use std::{fs, io, path::Path};
 
 pub fn list(store: &Store, manager: Option<&Manager>) -> io::Result<Vec<Value>> {
     let configs = store.load()?;
@@ -52,9 +56,198 @@ pub fn list(store: &Store, manager: Option<&Manager>) -> io::Result<Vec<Value>> 
     Ok(out)
 }
 
+const PROXIES: [&str; 3] = ["velocity", "waterfall", "bungeecord"];
+
+fn failure(message: impl Into<String>) -> Value {
+    json!({ "success": false, "error": message.into() })
+}
+
+fn jar_in(folder: &Path) -> Option<String> {
+    fs::read_dir(folder).ok()?.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).find(|f| f.ends_with(".jar"))
+}
+
+/// Replaces `server-port=` or appends it.
+fn set_port(folder: &Path, port: u64) -> io::Result<()> {
+    let path = folder.join("server.properties");
+    let old = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
+    let line = format!("server-port={port}");
+    let mut found = false;
+    let mut out: String = old.lines()
+        .map(|l| {
+            if l.starts_with("server-port=") {
+                found = true;
+                format!("{line}\n")
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect();
+    if !found {
+        out.push_str(&line);
+        out.push('\n');
+    }
+    fs::write(path, out)
+}
+
+pub struct NewServer<'a> {
+    pub name: &'a str,
+    pub kind: &'a str,
+    pub version: Option<&'a str>,
+    pub ram_gb: Option<f64>,
+    pub port: Option<u64>,
+    pub manual_jar: Option<&'a str>,
+    pub display_name: Option<&'a str>,
+}
+
+pub fn create(store: &Store, new: NewServer) -> Value {
+    create_inner(store, new).unwrap_or_else(failure)
+}
+
+fn create_inner(store: &Store, new: NewServer) -> Result<Value, String> {
+    let text = |e: io::Error| e.to_string();
+    if !valid_name(new.name) {
+        return Err("Invalid server name".into());
+    }
+    let settings = store.app_settings().map_err(text)?;
+    let folder = store.servers_dir().map_err(text)?.join(new.name);
+    fs::create_dir_all(&folder).map_err(text)?;
+    if store.server(new.name).is_some() {
+        if let Some(jar) = jar_in(&folder) {
+            return Ok(json!({ "success": true, "path": folder, "jarFile": jar, "message": "Server already exists" }));
+        }
+    }
+    let jar = match new.manual_jar.filter(|_| new.kind == "manual") {
+        Some(source) => {
+            let target = folder.join(Path::new(source).file_name().ok_or("Invalid jar file")?);
+            fs::copy(source, &target).map_err(text)?;
+            download::Jar { path: target, version: "manual".into(), build: None }
+        }
+        None => download::server_jar(new.kind, new.version, &folder)?,
+    };
+    let jar_file = jar.path.file_name().ok_or("Invalid jar file")?.to_string_lossy().into_owned();
+    let ram = new.ram_gb.filter(|r| r.is_finite() && *r > 0.0)
+        .or_else(|| settings["defaultRAM"].as_f64()).unwrap_or(4.0);
+    let port = new.port.filter(|p| (1024..=65535).contains(p))
+        .or_else(|| settings["defaultPort"].as_u64()).unwrap_or(25565);
+    if !PROXIES.contains(&new.kind) {
+        fs::write(folder.join("eula.txt"), "eula=true\n").map_err(text)?;
+        set_port(&folder, port).map_err(text)?;
+    }
+    let display = new.display_name.filter(|d| !d.is_empty()).unwrap_or(new.name);
+    store.patch_server(new.name, json!({
+        "name": display, "path": folder, "serverType": new.kind, "version": jar.version, "ramGB": number(ram),
+        "status": "STOPPED", "port": port, "displayName": display, "jarFile": jar_file,
+    })).map_err(text)?;
+    Ok(json!({ "success": true, "path": folder, "jarFile": jar_file, "version": jar.version, "build": jar.build }))
+}
+
+pub fn update_ram(store: &Store, name: &str, ram_gb: f64) -> Value {
+    if store.server(name).is_none() {
+        return failure("Server not found");
+    }
+    match store.patch_server(name, json!({ "ramGB": number(ram_gb) })) {
+        Ok(()) => json!({ "success": true }),
+        Err(e) => failure(e.to_string()),
+    }
+}
+
+fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+/// "paper-1.21.4-12.jar" gives "1.21.4".
+fn version_in(name: &str) -> Option<&str> {
+    name.split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .map(|p| p.trim_matches('.'))
+        .find(|p| p.contains('.'))
+}
+
+pub fn import(store: &Store, source: &str, name: &str) -> Value {
+    import_inner(store, Path::new(source), name).map_or_else(failure, |()| json!({ "success": true }))
+}
+
+fn import_inner(store: &Store, source: &Path, name: &str) -> Result<(), String> {
+    let text = |e: io::Error| e.to_string();
+    if !valid_name(name) {
+        return Err("Invalid server name".into());
+    }
+    let settings = store.app_settings().map_err(text)?;
+    let servers = store.servers_dir().map_err(text)?;
+    let target = servers.join(name);
+    if target.exists() {
+        return Err(format!("A server named \"{name}\" already exists."));
+    }
+    if !source.is_dir() {
+        return Err("Source folder does not exist.".into());
+    }
+    // Copying a folder into itself would never end.
+    fs::create_dir_all(&servers).map_err(text)?;
+    if servers.canonicalize().map_err(text)?.starts_with(source.canonicalize().map_err(text)?) {
+        return Err("Choose a server folder, not one that contains Nodexity's servers.".into());
+    }
+    copy_folder(source, &target).map_err(text)?;
+    let jar = jar_in(&target);
+    let lower = jar.as_deref().unwrap_or("").to_lowercase();
+    let kind = ["paper", "spigot", "purpur", "velocity", "waterfall", "bungeecord", "fabric", "forge"]
+        .into_iter().find(|k| lower.contains(k)).unwrap_or("manual");
+    let version = jar.as_deref().and_then(version_in).unwrap_or("unknown");
+    let port = fs::read_to_string(target.join("server.properties")).ok()
+        .and_then(|p| p.lines().find_map(|l| l.strip_prefix("server-port=")?.trim().parse::<u64>().ok()))
+        .or_else(|| settings["defaultPort"].as_u64()).unwrap_or(25565);
+    let ram = settings["defaultRAM"].as_f64().unwrap_or(4.0);
+    store.patch_server(name, json!({
+        "name": name, "path": target, "serverType": kind, "version": version, "ramGB": number(ram),
+        "status": "STOPPED", "port": port, "displayName": name,
+    })).map_err(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn creates_from_a_jar_and_imports_a_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let store = Store::new(t.path().join("data"));
+        let source = t.path().join("source");
+        fs::create_dir_all(source.join("world")).unwrap();
+        fs::write(source.join("paper-1.21.4-12.jar"), "jar").unwrap();
+        fs::write(source.join("server.properties"), "motd=x\nserver-port=25577\n").unwrap();
+        let jar = source.join("paper-1.21.4-12.jar");
+
+        let made = create(&store, NewServer {
+            name: "mine", kind: "manual", version: None, ram_gb: Some(2.0), port: Some(25591),
+            manual_jar: jar.to_str(), display_name: Some("Mine"),
+        });
+        assert_eq!(made["success"], true, "{made}");
+        let folder = store.servers_dir().unwrap().join("mine");
+        assert_eq!(fs::read_to_string(folder.join("eula.txt")).unwrap(), "eula=true\n");
+        assert!(fs::read_to_string(folder.join("server.properties")).unwrap().contains("server-port=25591"));
+        assert_eq!(store.server("mine").unwrap()["ramGB"], 2);
+
+        assert_eq!(import(&store, source.to_str().unwrap(), "copied")["success"], true);
+        let copied = store.server("copied").unwrap();
+        assert_eq!((&copied["serverType"], &copied["version"], &copied["port"]), (&json!("paper"), &json!("1.21.4"), &json!(25577)));
+        assert!(store.servers_dir().unwrap().join("copied/world").is_dir());
+        assert_eq!(import(&store, source.to_str().unwrap(), "copied")["success"], false);
+        assert_eq!(import(&store, t.path().to_str().unwrap(), "loop")["success"], false);
+        assert_eq!(update_ram(&store, "mine", 6.0)["success"], true);
+        assert_eq!(store.server("mine").unwrap()["ramGB"], 6);
+    }
 
     #[test]
     fn lists_only_folders_with_a_jar_in_the_electron_shape() {
