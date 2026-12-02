@@ -2,6 +2,7 @@
 
 mod commands;
 mod desktop;
+mod discord;
 
 use nodexity_core::{config::Store, download, java, process::Manager, servers, system};
 use serde_json::{json, Map, Value};
@@ -214,6 +215,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(system::Usage::default())
         .manage(desktop::Quitting::default())
+        .manage(discord::Bot::default())
         .on_window_event(desktop::window_event)
         .invoke_handler(tauri::generate_handler![
             check_java, is_setup_complete, get_app_settings, save_app_settings, complete_setup,

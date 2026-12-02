@@ -28,6 +28,7 @@ fn setting(app: &AppHandle, key: &str) -> bool {
 }
 
 pub fn apply_settings(app: &AppHandle, settings: &Value) {
+    crate::discord::apply(app, settings);
     if settings["minimizeToTray"] != true {
         app.remove_tray_by_id(TRAY);
     }
