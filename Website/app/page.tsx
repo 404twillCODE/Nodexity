@@ -546,7 +546,7 @@ export default function Home() {
                       ></motion.span>
                       <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent/60"></span>
                     </span>
-                    Early access · Windows .exe
+                    Early access · Windows, macOS and Linux
                   </motion.span>
                 </div>
               </motion.div>

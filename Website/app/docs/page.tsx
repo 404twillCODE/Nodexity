@@ -26,7 +26,7 @@ export default function DocsPage() {
               What’s available now
             </h2>
             <ul className="mt-2 list-inside list-disc space-y-1 leading-relaxed">
-              <li><span className="text-text-primary">Server Manager (desktop app)</span> — Create and manage Minecraft servers locally (Electron + React).</li>
+              <li><span className="text-text-primary">Server Manager (desktop app)</span> — Create and manage Minecraft servers locally (built in Rust).</li>
               <li><span className="text-text-primary">This website</span> — Docs, support (via Discord), and settings. No account required.</li>
             </ul>
           </section>
@@ -88,7 +88,7 @@ npm run dev`}
               Project structure
             </h2>
             <div className="mt-2 space-y-1">
-              <div><span className="text-text-primary">/App</span> — Desktop app (Electron + React)</div>
+              <div><span className="text-text-primary">/App</span> — Desktop app screens (the Rust backend is in /rust)</div>
               <div><span className="text-text-primary">/Website</span> — This site (Next.js)</div>
             </div>
           </section>

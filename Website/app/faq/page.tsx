@@ -29,7 +29,7 @@ const faqItems = [
   },
   {
     question: "What platforms are supported?",
-    answer: "The desktop app targets Windows first. We plan to support other platforms later."
+    answer: "The desktop app runs on Windows, macOS (Apple silicon and Intel) and Linux. Windows gets the most testing so far."
   },
   {
     question: "When is the release?",
