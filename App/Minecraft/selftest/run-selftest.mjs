@@ -450,7 +450,7 @@ async function main() {
       await button(UI.setupOptions.next).click();
       await sleep(250);
     }
-    if (!presetSeen) throw new Error('never saw the "Create a preset server now" toggle');
+    if (!presetSeen) throw new Error('never saw the "Create my first server" toggle');
     await screen('setup-options-last');
     await button(UI.setupOptions.finish).click();
     await waitFor(async () => (await api('isSetupComplete')) === true, 30000, 'setup to complete');
