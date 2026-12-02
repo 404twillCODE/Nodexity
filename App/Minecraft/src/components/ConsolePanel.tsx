@@ -224,12 +224,12 @@ export default function ConsolePanel({ selectedServer: propSelectedServer }: Con
   };
 
   // Common Minecraft server commands for autocomplete
-  const commonCommands = [
+  const commonCommands = useMemo(() => [
     'help', 'list', 'stop', 'kick', 'ban', 'pardon', 'ban-ip', 'pardon-ip',
     'whitelist', 'op', 'deop', 'tp', 'give', 'gamemode', 'time', 'weather',
     'difficulty', 'gamerule', 'say', 'tell', 'me', 'seed', 'save-all', 'save-on',
     'save-off', 'reload', 'plugins', 'version', 'tps', 'mspt'
-  ];
+  ], []);
 
   // Update command suggestions based on input (only in command mode)
   useEffect(() => {
@@ -242,7 +242,7 @@ export default function ConsolePanel({ selectedServer: propSelectedServer }: Con
     } else {
       setCommandSuggestions([]);
     }
-  }, [input, selectedServer, chatMode]);
+  }, [input, selectedServer, chatMode, commonCommands]);
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();

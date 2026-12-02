@@ -19,11 +19,11 @@ const config: Config = {
         text: {
           primary: "#ffffff",
           secondary: "#a0a0a0",
-          muted: "#666666",
+          muted: "#777777",
         },
         border: {
-          DEFAULT: "#1a1a1a",
-          hover: "#2a2a2a",
+          DEFAULT: "#252525",
+          hover: "#3a3a3a",
         },
         minecraft: {
           stone: "#8B8B8B",

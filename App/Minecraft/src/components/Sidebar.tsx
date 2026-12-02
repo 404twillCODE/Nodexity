@@ -53,7 +53,8 @@ export default function Sidebar({ currentView, onViewChange, collapsed: controll
       initial={false}
       animate={{ width: collapsed ? 56 : 256 }}
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="shrink-0 border-r border-border bg-background-secondary h-full flex flex-col overflow-hidden"
+      className="app-sidebar app-sidebar-classic shrink-0 border-r border-border bg-background-secondary h-full flex flex-col overflow-hidden"
+      role="complementary" aria-label="Main navigation"
     >
       <nav className="flex-1 p-2 pt-4 space-y-0.5">
         {menuItems.map((item) => (
@@ -67,15 +68,17 @@ export default function Sidebar({ currentView, onViewChange, collapsed: controll
               damping: 25,
             }}
             onClick={() => onViewChange(item.id)}
+            aria-label={item.label}
+            aria-current={currentView === item.id ? "page" : undefined}
             title={collapsed ? item.label : undefined}
-            className={`w-full text-left flex items-center gap-3 px-3 py-3 text-sm font-mono uppercase tracking-wider transition-all ${
+            className={`app-classic-nav-item w-full text-left flex items-center gap-3 px-3 py-3 text-sm font-mono uppercase tracking-wider transition-all ${
               collapsed ? "justify-center px-2" : ""
             } ${
               currentView === item.id
                 ? "text-accent bg-accent/10 border-l-2 border-accent"
                 : "text-text-secondary hover:text-text-primary hover:bg-background"
             }`}
-            whileHover={{ x: 4 }}
+            whileHover={{ x: 2 }}
             whileTap={{ scale: 0.98 }}
           >
             {item.icon}

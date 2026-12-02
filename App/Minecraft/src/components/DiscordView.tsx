@@ -52,14 +52,14 @@ export default function DiscordView() {
     try {
       const currentSettings: AppSettings =
         settings || (await window.electronAPI.server.getAppSettings()) || {};
-      const existingDiscord: DiscordBotSettings = (currentSettings as any).discordBot || {};
+      const existingDiscord: DiscordBotSettings = currentSettings.discordBot || {};
       const updatedDiscord: DiscordBotSettings = {
         ...existingDiscord,
         [key]: value,
       };
       const updated: AppSettings = {
         ...currentSettings,
-        discordBot: updatedDiscord as any,
+        discordBot: updatedDiscord,
       };
       const saved = await window.electronAPI.server.saveAppSettings(updated);
       setSettings((saved || updated) as AppSettings);
@@ -68,7 +68,7 @@ export default function DiscordView() {
     }
   };
 
-  const discord: DiscordBotSettings = (settings as any)?.discordBot || {};
+  const discord: DiscordBotSettings = settings?.discordBot || {};
   const features: DiscordBotFeatures = discord.features || {};
 
   const inviteUrl =
@@ -87,15 +87,15 @@ export default function DiscordView() {
   }
 
   return (
-    <div className="h-full overflow-y-auto p-8">
+    <div className="app-page app-discord h-full overflow-y-auto p-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 100, damping: 15 }}
-        className="mb-8"
+        className="app-page-header"
       >
         <h1 className="text-3xl font-semibold text-text-primary font-mono mb-2">
-          DISCORD BOT
+          Discord integration
         </h1>
         <p className="text-text-secondary font-mono text-sm">
           Configure your Discord bot to show Nodexity and Minecraft server information.

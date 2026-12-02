@@ -5,28 +5,11 @@
 const fs = require('fs').promises;
 const path = require('path');
 const https = require('https');
+const papermc = require('./papermc');
 
 // Get all Paper versions
 async function getPaperVersions() {
-  return new Promise((resolve, reject) => {
-    const url = 'https://api.papermc.io/v2/projects/paper';
-    
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => {
-        data += chunk;
-      });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          // Reverse to show newest first
-          resolve((json.versions || []).reverse());
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
+  return papermc.getVersions('paper');
 }
 
 // Get latest Paper version
@@ -37,25 +20,7 @@ async function getLatestPaperVersion() {
 
 // Get latest Paper build for a version
 async function getLatestPaperBuild(version) {
-  return new Promise((resolve, reject) => {
-    const url = `https://api.papermc.io/v2/projects/paper/versions/${version}`;
-    
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => {
-        data += chunk;
-      });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          const latestBuild = json.builds[json.builds.length - 1];
-          resolve(latestBuild);
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
+  return papermc.getBuild('paper', version);
 }
 
 // Generic download function
@@ -135,10 +100,8 @@ async function downloadFile(url, filepath) {
 
 // Download Paper server jar
 async function downloadPaper(serverPath, version, build) {
-  const filename = `paper-${version}-${build}.jar`;
-  const filepath = path.join(serverPath, filename);
-  const url = `https://api.papermc.io/v2/projects/paper/versions/${version}/builds/${build}/downloads/${filename}`;
-  return await downloadFile(url, filepath);
+  const download = await papermc.getDownload('paper', version, build);
+  return downloadFile(download.url, path.join(serverPath, path.basename(download.name)));
 }
 
 // Get Spigot versions (from BuildTools)
@@ -455,97 +418,23 @@ function mapVelocityToMinecraft(velocityVersion) {
   return versionMap[majorMinor] || '1.21'; // Default to latest if unknown
 }
 
-// Get Velocity versions (proxy) - returns Minecraft versions
+// Get Velocity's own release versions; these are distinct from Minecraft versions.
 async function getVelocityVersions() {
-  return new Promise((resolve, reject) => {
-    const url = 'https://api.papermc.io/v2/projects/velocity';
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          const velocityVersions = (json.versions || []).reverse(); // Newest first
-          
-          // Map Velocity versions to Minecraft versions and get unique MC versions
-          const mcVersionMap = new Map();
-          velocityVersions.forEach(vVersion => {
-            const mcVersion = mapVelocityToMinecraft(vVersion);
-            // Store the latest Velocity version for each MC version
-            if (!mcVersionMap.has(mcVersion) || velocityVersions.indexOf(vVersion) < velocityVersions.indexOf(mcVersionMap.get(mcVersion))) {
-              mcVersionMap.set(mcVersion, vVersion);
-            }
-          });
-          
-          // Return Minecraft versions sorted newest first
-          const mcVersions = Array.from(mcVersionMap.keys()).sort((a, b) => {
-            const aParts = a.split('.').map(Number);
-            const bParts = b.split('.').map(Number);
-            for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
-              const aVal = aParts[i] || 0;
-              const bVal = bParts[i] || 0;
-              if (bVal !== aVal) return bVal - aVal;
-            }
-            return 0;
-          });
-          
-          resolve(mcVersions);
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
+  return papermc.getVersions('velocity');
 }
 
 // Get Velocity version number from Minecraft version
 async function getVelocityVersionForMC(mcVersion) {
-  return new Promise((resolve, reject) => {
-    const url = 'https://api.papermc.io/v2/projects/velocity';
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          const velocityVersions = (json.versions || []).reverse();
-          
-          // Find the latest Velocity version that supports this MC version
-          for (const vVersion of velocityVersions) {
-            const supportedMC = mapVelocityToMinecraft(vVersion);
-            if (supportedMC === mcVersion) {
-              resolve(vVersion);
-              return;
-            }
-          }
-          
-          // Reject if no compatible Velocity version found for this MC version
-          reject(new Error(`No compatible Velocity version found for Minecraft ${mcVersion}. Please select a supported Minecraft version.`));
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
+  const versions = await papermc.getVersions('velocity');
+  if (versions.includes(mcVersion)) return mcVersion;
+  const compatible = versions.find((version) => mapVelocityToMinecraft(version) === mcVersion);
+  if (!compatible) throw new Error('No compatible Velocity version found for ' + mcVersion);
+  return compatible;
 }
 
 // Get Velocity build
 async function getVelocityBuild(version) {
-  return new Promise((resolve, reject) => {
-    const url = `https://api.papermc.io/v2/projects/velocity/versions/${version}`;
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          resolve(json.builds[json.builds.length - 1]);
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
+  return papermc.getBuild('velocity', version);
 }
 
 // Get Purpur versions (Paper fork with better performance)
@@ -597,58 +486,24 @@ async function downloadPurpur(serverPath, version, build) {
 
 // Download Velocity
 async function downloadVelocity(serverPath, version, build) {
-  const filename = `velocity-${version}-${build}.jar`;
-  const filepath = path.join(serverPath, filename);
-  const url = `https://api.papermc.io/v2/projects/velocity/versions/${version}/builds/${build}/downloads/${filename}`;
-  return await downloadFile(url, filepath);
+  const download = await papermc.getDownload('velocity', version, build);
+  return downloadFile(download.url, path.join(serverPath, path.basename(download.name)));
 }
 
 // Get Waterfall versions (proxy)
 async function getWaterfallVersions() {
-  return new Promise((resolve, reject) => {
-    const url = 'https://api.papermc.io/v2/projects/waterfall';
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          // Reverse to show newest first (versions are already Minecraft versions)
-          const versions = (json.versions || []).reverse();
-          resolve(versions);
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
+  return papermc.getVersions('waterfall');
 }
 
 // Get Waterfall build
 async function getWaterfallBuild(version) {
-  return new Promise((resolve, reject) => {
-    const url = `https://api.papermc.io/v2/projects/waterfall/versions/${version}`;
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          resolve(json.builds[json.builds.length - 1]);
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
+  return papermc.getBuild('waterfall', version);
 }
 
 // Download Waterfall
 async function downloadWaterfall(serverPath, version, build) {
-  const filename = `waterfall-${version}-${build}.jar`;
-  const filepath = path.join(serverPath, filename);
-  const url = `https://api.papermc.io/v2/projects/waterfall/versions/${version}/builds/${build}/downloads/${filename}`;
-  return await downloadFile(url, filepath);
+  const download = await papermc.getDownload('waterfall', version, build);
+  return downloadFile(download.url, path.join(serverPath, path.basename(download.name)));
 }
 
 // Get BungeeCord versions (proxy)

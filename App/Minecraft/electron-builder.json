@@ -7,10 +7,12 @@
   "files": [
     "dist/**/*",
     "electron/**/*",
+    "!electron/**/*.test.mjs",
     "logo/**/*",
     "package.json"
   ],
   "win": {
+    "icon": "logo/icon.png",
     "target": [
       {
         "target": "portable",

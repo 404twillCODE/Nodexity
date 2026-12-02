@@ -1,7 +1,7 @@
 export default function ConnectTunnelsView() {
   return (
-    <div className="h-full overflow-y-auto p-6 font-mono flex min-h-full items-center justify-center">
-      <div className="max-w-lg w-full mx-auto space-y-6 text-left">
+    <div className="app-page app-tunnels h-full overflow-y-auto p-6 font-mono">
+      <div className="w-full space-y-6 text-left">
         <h1 className="text-2xl font-semibold text-text-primary uppercase tracking-wider text-center">
           Connect tunnels
         </h1>

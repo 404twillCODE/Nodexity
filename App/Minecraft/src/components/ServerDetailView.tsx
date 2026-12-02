@@ -9,7 +9,9 @@ import PluginManager from "./PluginManager";
 import ModManager from "./ModManager";
 import WorldManager from "./WorldManager";
 import ServerPropertiesEditor from "./ServerPropertiesEditor";
-import { lineHasServerTimestamp } from "../utils/consoleUtils";
+import DashboardAreaGraph from "./DashboardAreaGraph";
+import ServerJoinGuide from "./ServerJoinGuide";
+import { getLogLevel, lineHasServerTimestamp } from "../utils/consoleUtils";
 
 interface ServerDetailViewProps {
   serverName: string;
@@ -32,102 +34,10 @@ const GRAPH_RANGE_OPTIONS = [
   { id: '1h', label: '1 hr', durationSeconds: 3600 },
 ] as const;
 
-function DashboardAreaGraph({
-  values,
-  timestamps,
-  timeRangeSeconds,
-  max,
-  label,
-  formatTick,
-  currentValue,
-}: {
-  values: number[];
-  timestamps: number[];
-  timeRangeSeconds: number;
-  max: number;
-  label: string;
-  formatTick: (v: number) => string;
-  currentValue?: string;
-}) {
-  const w = 800;
-  const h = 180;
-  const leftPad = 48;
-  const rightPad = 16;
-  const padY = 10;
-  const chartW = w - leftPad - rightPad;
-  const chartH = h - padY * 2;
-  const range = max > 0 ? max : 1;
-  const yTicks = [0, 0.25 * range, 0.5 * range, 0.75 * range, range];
-  if (values.length < 2 || timestamps.length !== values.length) {
-    return (
-      <div className="border border-border rounded-lg bg-background-secondary overflow-hidden flex flex-col min-h-[120px] h-full min-h-0">
-        <div className="px-3 py-1.5 border-b border-border text-xs font-mono uppercase tracking-wider text-text-muted flex-shrink-0 flex items-center justify-between gap-2">
-          <span className="truncate">{label}</span>
-          {currentValue !== undefined && (
-            <span className="text-text-muted/70 font-normal normal-case text-[11px] flex-shrink-0">{currentValue}</span>
-          )}
-        </div>
-        <div className="flex-1 min-h-[80px] flex items-center justify-center text-text-muted font-mono text-sm">
-          Collecting data…
-        </div>
-      </div>
-    );
-  }
-  const now = Date.now();
-  const windowMs = timeRangeSeconds * 1000;
-  const minTime = now - windowMs;
-  const maxTime = now;
-  const xScale = (t: number) => leftPad + ((t - minTime) / (maxTime - minTime || 1)) * chartW;
-  const yScale = (v: number) => padY + chartH - (Math.min(v, range) / range) * chartH;
-  const linePoints = values.map((v, i) => `${xScale(timestamps[i])},${yScale(v)}`).join(' ');
-  const firstX = xScale(timestamps[0]);
-  const lastX = xScale(timestamps[timestamps.length - 1]);
-  const baselineY = h - padY;
-  const areaPoints = `${firstX},${baselineY} ${linePoints} ${lastX},${baselineY}`;
-  return (
-    <div className="border border-border rounded-lg bg-background-secondary overflow-hidden flex flex-col min-h-[120px] h-full min-h-0">
-      <div className="px-3 py-1.5 border-b border-border text-xs font-mono uppercase tracking-wider text-text-muted flex-shrink-0 flex items-center justify-between gap-2">
-        <span className="truncate">{label}</span>
-        {currentValue !== undefined && (
-          <span className="text-text-muted/60 font-normal normal-case text-[11px] flex-shrink-0">{currentValue}</span>
-        )}
-      </div>
-      <div className="flex-1 min-h-[80px] min-w-0 w-full overflow-hidden flex">
-        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="block text-accent flex-1 min-w-0 min-h-0">
-          {yTicks.map((t, i) => (
-            <text
-              key={`y-${i}`}
-              x={leftPad - 6}
-              y={padY + chartH - (t / range) * chartH + 4}
-              textAnchor="end"
-              className="fill-current text-text-muted font-mono text-[10px]"
-              style={{ fontFamily: 'ui-monospace, monospace' }}
-            >
-              {formatTick(t)}
-            </text>
-          ))}
-          <polygon
-            fill="currentColor"
-            fillOpacity="0.2"
-            points={areaPoints}
-          />
-          <polyline
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            points={linePoints}
-          />
-        </svg>
-      </div>
-    </div>
-  );
-}
-
 export default function ServerDetailView({ serverName, onBack }: ServerDetailViewProps) {
   const { servers, sendCommand, startServer, stopServer, restartServer, killServer, deleteServer, getServerUsage, updateServerRAM, refreshServers, loading, getPlayerCount } = useServerManager();
   const { notify } = useToast();
+  const [isStartingRequest, setIsStartingRequest] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
   const [showKillConfirm, setShowKillConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -140,7 +50,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
   const [ramGB, setRamGB] = useState<number>(4);
   const [savingRAM, setSavingRAM] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterType, setFilterType] = useState<'all' | 'stdout' | 'stderr' | 'command'>('all');
+  const [filterType, setFilterType] = useState<'all' | 'stdout' | 'stderr' | 'warn' | 'command'>('all');
   const [commandHistory, setCommandHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [commandSuggestions, setCommandSuggestions] = useState<string[]>([]);
@@ -153,6 +63,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
   const [playerCountHistory, setPlayerCountHistory] = useState<{ timestamps: number[]; values: number[] }>({ timestamps: [], values: [] });
   const [graphRange, setGraphRange] = useState<(typeof GRAPH_RANGE_OPTIONS)[number]['id']>('5m');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sendingCommandRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout>();
   const lastScrollTopRef = useRef<number>(0);
@@ -195,14 +106,14 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
     };
     checkModSupport();
   }, [serverName, activeTab]);
-  
+
   // Define status variables early so they can be used in useEffect hooks
   const isRunning = server?.status === "RUNNING";
   const isStopped = server?.status === "STOPPED";
   const isStarting = server?.status === "STARTING";
   // Build usage history for graphs when on dashboard (keep up to 1 hr at 1 sample/sec)
   useEffect(() => {
-    if (activeTab !== 'dashboard' || !serverUsage) return;
+    if (!serverUsage || !isRunning) return;
     const now = Date.now();
     setUsageHistory((prev) => {
       const maxLen = 3600;
@@ -214,11 +125,10 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
       const ramMB = [...prevRam, serverUsage.ramMB].slice(-maxLen);
       return { timestamps, cpu, ramMB };
     });
-  }, [activeTab, serverUsage?.cpu, serverUsage?.ramMB]);
+  }, [serverUsage, isRunning]);
 
   // Load dashboard data when dashboard tab is active (system info, player count)
   useEffect(() => {
-    if (activeTab !== 'dashboard') return;
     let cancelled = false;
     const load = async () => {
       if (!window.electronAPI) return;
@@ -251,7 +161,12 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
       cancelled = true;
       clearInterval(interval);
     };
-  }, [activeTab, serverName, isRunning, getPlayerCount]);
+  }, [serverName, isRunning, getPlayerCount]);
+
+  useEffect(() => {
+    setUsageHistory({ timestamps: [], cpu: [], ramMB: [] });
+    setPlayerCountHistory({ timestamps: [], values: [] });
+  }, [serverName, isRunning]);
 
   // Initialize RAM from server
   useEffect(() => {
@@ -418,7 +333,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
 
     container.addEventListener('scroll', handleScroll, { passive: true });
     return () => container.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [activeTab]);
 
   // Scroll to bottom when lines change (after paint so scrollHeight is correct)
   const scrollToBottom = useCallback(() => {
@@ -486,13 +401,13 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
 
     // Filter by type
     if (filterType !== 'all') {
-      filtered = filtered.filter(line => line.type === filterType);
+      filtered = filtered.filter(line => filterType === 'stderr' ? getLogLevel(line.text) === 'error' : filterType === 'warn' ? getLogLevel(line.text) === 'warn' : line.type === filterType);
     }
 
     // Search filter (using debounced query)
     if (debouncedSearchQuery.trim()) {
       const query = debouncedSearchQuery.toLowerCase();
-      filtered = filtered.filter(line => 
+      filtered = filtered.filter(line =>
         line.text.toLowerCase().includes(query) ||
         line.timestamp.toLowerCase().includes(query)
       );
@@ -508,12 +423,12 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
   }, [lines, filterType, debouncedSearchQuery]);
 
   // Common Minecraft server commands for autocomplete
-  const commonCommands = [
+  const commonCommands = useMemo(() => [
     'help', 'list', 'stop', 'kick', 'ban', 'pardon', 'ban-ip', 'pardon-ip',
     'whitelist', 'op', 'deop', 'tp', 'give', 'gamemode', 'time', 'weather',
     'difficulty', 'gamerule', 'say', 'tell', 'me', 'seed', 'save-all', 'save-on',
     'save-off', 'reload', 'plugins', 'version', 'tps', 'mspt'
-  ];
+  ], []);
 
   // Update command suggestions based on input (only in command mode)
   useEffect(() => {
@@ -526,21 +441,22 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
     } else {
       setCommandSuggestions([]);
     }
-  }, [input, serverName, chatMode]);
+  }, [input, serverName, chatMode, commonCommands]);
 
   const handleSendCommand = useCallback(async () => {
-    if (!input.trim() || !serverName) return;
+    if (!input.trim() || !serverName || !isRunning || sendingCommandRef.current) return;
+    sendingCommandRef.current = true;
     const inputText = input.trim();
     // In chat mode, prepend "say " to send as chat message
     const command = chatMode ? `say ${inputText}` : inputText;
-    
+
     // Add to command history (avoid duplicates)
     setCommandHistory(prev => {
       const newHistory = prev.filter(c => c !== command);
       return [command, ...newHistory].slice(0, 50); // Keep last 50 commands
     });
     setHistoryIndex(-1);
-    
+
     setInput("");
 
     // Add command to console
@@ -556,7 +472,8 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
       return newLines.slice(-maxLines);
     });
 
-    const result = await sendCommand(serverName, command);
+    const result = await sendCommand(serverName, command).catch((error: unknown) => ({ success: false, error: error instanceof Error ? error.message : "Unable to send command" }));
+    sendingCommandRef.current = false;
     if (!result.success) {
       const errorLine: ConsoleLine = {
         id: Date.now().toString() + 'error',
@@ -572,7 +489,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
     }
     setCommandSuggestions([]);
     inputRef.current?.focus();
-  }, [input, serverName, chatMode, sendCommand, settings]);
+  }, [input, serverName, chatMode, sendCommand, settings, isRunning]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -609,8 +526,8 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
     if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (commandHistory.length > 0) {
-        const newIndex = historyIndex === -1 
-          ? commandHistory.length - 1 
+        const newIndex = historyIndex === -1
+          ? commandHistory.length - 1
           : Math.max(0, historyIndex - 1);
         setHistoryIndex(newIndex);
         setInput(commandHistory[newIndex]);
@@ -640,9 +557,10 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
   };
 
   const handleStart = async () => {
-    if (!server) return;
+    if (!server || isStartingRequest) return;
+    setIsStartingRequest(true);
     const ramGB = server.ramGB || 4;
-    const result = await startServer(serverName, ramGB);
+    const result = await startServer(serverName, ramGB).finally(() => setIsStartingRequest(false));
     if (!result.success) {
       notify({
         type: "error",
@@ -682,7 +600,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
       setShowKillConfirm(true);
       return;
     }
-    
+
     const result = await killServer(serverName);
     if (!result.success) {
       notify({
@@ -699,12 +617,12 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
       setShowDeleteConfirm(true);
       return;
     }
-    
+
     if (!confirm(`Are you sure you want to delete "${server?.name ?? serverName}"? This will permanently delete all server files and cannot be undone.`)) {
       setShowDeleteConfirm(false);
       return;
     }
-    
+
     const result = await deleteServer(serverName);
     if (result.success) {
       onBack(); // Go back to server list
@@ -737,7 +655,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
   }
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden bg-background">
+    <div className="app-server-detail h-full min-h-0 flex flex-col overflow-hidden bg-background">
       {/* Header */}
       <div className="border-b border-border bg-background-secondary p-4 sm:p-6 min-w-0">
         <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
@@ -790,11 +708,12 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
             {isStopped && (
               <motion.button
                 onClick={handleStart}
+                disabled={isStartingRequest}
                 className="btn-primary"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >
-                START
+                {isStartingRequest ? "Starting…" : "Start server"}
               </motion.button>
             )}
             {isRunning && (
@@ -822,7 +741,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
-                  {showKillConfirm ? "CONFIRM KILL" : "KILL"}
+                  {showKillConfirm ? "Confirm force stop" : "Force stop"}
                 </motion.button>
               </>
             )}
@@ -837,7 +756,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
-                  {showKillConfirm ? "CONFIRM KILL" : "KILL"}
+                  {showKillConfirm ? "Confirm force stop" : "Force stop"}
                 </motion.button>
               </>
             )}
@@ -856,6 +775,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
           .map((tab) => (
           <button
             key={tab}
+            aria-pressed={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={`px-4 py-2 text-sm font-mono uppercase tracking-wider transition-colors border-b-2 whitespace-nowrap ${
               activeTab === tab
@@ -863,13 +783,13 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                 : 'text-text-secondary border-transparent hover:text-text-primary'
             }`}
           >
-            {tab === 'dashboard' ? 'DASHBOARD' :
-             tab === 'console' ? 'CONSOLE' :
-             tab === 'files' ? 'FILES' :
-             tab === 'plugins' ? 'PLUGINS' :
-             tab === 'mods' ? 'MODS' :
-             tab === 'worlds' ? 'WORLDS' :
-             tab === 'properties' ? 'PROPERTIES' : 'SETTINGS'}
+            {tab === 'dashboard' ? 'Overview' :
+             tab === 'console' ? 'Console' :
+             tab === 'files' ? 'Files' :
+             tab === 'plugins' ? 'Plugins' :
+             tab === 'mods' ? 'Mods' :
+             tab === 'worlds' ? 'Worlds' :
+             tab === 'properties' ? 'Game settings' : 'Advanced'}
           </button>
         ))}
       </div>
@@ -877,14 +797,18 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
       {/* Content */}
       <div className="flex-1 min-h-0 overflow-hidden min-w-0 flex flex-col">
         {activeTab === "dashboard" && (
-          <div className="h-full flex flex-col bg-background p-3 font-mono min-h-0 min-w-0 overflow-hidden">
+          <div className="server-overview h-full overflow-y-auto custom-scrollbar">
+            <ServerJoinGuide port={server.port} version={server.version} localAddress={systemInfo?.localAddress} status={server.status} onConsole={() => setActiveTab('console')} onGameSettings={() => setActiveTab('properties')} />
+            {server.lastStartError && isStopped && <div className="app-server-start-error" role="alert"><strong>Let’s get your server running</strong><p>{server.lastStartError}</p><button onClick={() => setActiveTab('console')}>View startup logs</button></div>}
+            <div className="overview-section-heading"><div><h2>Server activity</h2><p>Live resource use while your server is running. History stays here as you switch tabs.</p></div></div>
             <div className="flex items-center justify-end gap-1 mb-1.5 flex-shrink-0 flex-wrap">
-              <span className="text-text-muted text-xs uppercase tracking-wider mr-1.5">Graph</span>
+              <span className="text-text-muted text-xs mr-1.5">Show last</span>
               {GRAPH_RANGE_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setGraphRange(opt.id)}
+                  aria-pressed={graphRange === opt.id}
                   className={`px-2 py-0.5 text-xs font-mono rounded transition-colors ${
                     graphRange === opt.id
                       ? 'bg-accent/20 text-accent border border-accent/40'
@@ -895,7 +819,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                 </button>
               ))}
             </div>
-            <div className="flex-1 flex flex-col gap-2 min-h-0 min-w-0 overflow-hidden">
+            <div className="overview-graphs">
               {!isRunning ? (
                 <div className="flex-1 min-h-0 flex items-center justify-center border border-border rounded-lg bg-background-secondary">
                   <div className="text-center">
@@ -922,7 +846,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                       })()}
                       timeRangeSeconds={GRAPH_RANGE_OPTIONS.find((o) => o.id === graphRange)?.durationSeconds ?? 300}
                       max={100}
-                      label="CPU %"
+                      label="Processor"
                       formatTick={(v) => `${Math.round(v)}%`}
                       currentValue={serverUsage ? `${serverUsage.cpu.toFixed(1)}%` : undefined}
                     />
@@ -944,8 +868,8 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                       })()}
                       timeRangeSeconds={GRAPH_RANGE_OPTIONS.find((o) => o.id === graphRange)?.durationSeconds ?? 300}
                       max={server?.ramGB ? server.ramGB * 1024 : (usageHistory.ramMB.length ? Math.max(...usageHistory.ramMB, 1) : 4096)}
-                      label="RAM (MB)"
-                      formatTick={(v) => `${Math.round(v)}`}
+                      label="Memory"
+                      formatTick={(v) => `${(v / 1024).toFixed(1)} GB`}
                       currentValue={serverUsage ? `${Math.round(serverUsage.ramMB)} MB` : undefined}
                     />
                   </div>
@@ -974,58 +898,18 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                 </>
               )}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 flex-shrink-0 mt-2 min-w-0">
-                <div className="border border-border rounded-lg p-2.5 bg-background-secondary min-w-0 overflow-hidden">
-                  <div className="text-xs text-text-muted uppercase tracking-wider mb-0.5 truncate">CPU</div>
-                  <div className="text-base text-accent font-mono truncate" title={serverUsage ? `${serverUsage.cpu.toFixed(1)}%` : ''}>
-                    {serverUsage ? `${serverUsage.cpu.toFixed(1)}%` : isRunning ? '—' : '0%'}
-                  </div>
-                </div>
-                <div className="border border-border rounded-lg p-2.5 bg-background-secondary min-w-0 overflow-hidden">
-                  <div className="text-xs text-text-muted uppercase tracking-wider mb-0.5 truncate">RAM (used)</div>
-                  <div className="text-base text-accent font-mono truncate" title={serverUsage ? `${Math.round(serverUsage.ramMB)} MB` : ''}>
-                    {serverUsage ? `${Math.round(serverUsage.ramMB)} MB` : isRunning ? '—' : '0 MB'}
-                  </div>
-                  {server?.ramGB != null && (
-                    <div className="text-xs text-text-muted mt-0.5 truncate">of {server.ramGB} GB</div>
-                  )}
-                </div>
-                <div className="border border-border rounded-lg p-2.5 bg-background-secondary min-w-0 overflow-hidden">
-                  <div className="text-xs text-text-muted uppercase tracking-wider mb-0.5 truncate">RAM %</div>
-                  <div className="text-base text-accent font-mono truncate">
-                    {serverUsage && server?.ramGB
-                      ? `${((serverUsage.ramMB / (server.ramGB * 1024)) * 100).toFixed(1)}%`
-                      : isRunning ? '—' : '0%'}
-                  </div>
-                </div>
-                <div className="border border-border rounded-lg p-2.5 bg-background-secondary min-w-0 overflow-hidden">
-                  <div className="text-xs text-text-muted uppercase tracking-wider mb-0.5 truncate">Players</div>
-                  <div className="text-base text-accent font-mono truncate">
-                    {playerCount != null ? `${playerCount.online} / ${playerCount.max}` : isRunning ? '—' : '0 / 0'}
-                  </div>
-                </div>
-                <div className="border border-border rounded-lg p-2.5 bg-background-secondary min-w-0 overflow-hidden">
-                  <div className="text-xs text-text-muted uppercase tracking-wider mb-0.5 truncate">System memory</div>
-                  <div className="text-base text-accent font-mono truncate" title={systemInfo ? `${systemInfo.memory.usedGB} / ${systemInfo.memory.totalGB} GB` : ''}>
-                    {systemInfo ? `${systemInfo.memory.usedGB} / ${systemInfo.memory.totalGB} GB` : '—'}
-                  </div>
-                </div>
-                <div className="border border-border rounded-lg p-2.5 bg-background-secondary min-w-0 overflow-hidden">
-                  <div className="text-xs text-text-muted uppercase tracking-wider mb-0.5 truncate">CPU temp</div>
-                  <div className="text-base text-accent font-mono truncate">
-                    {systemInfo?.cpu.tempCelsius != null ? `${systemInfo.cpu.tempCelsius} °C` : '—'}
-                  </div>
-                </div>
-              </div>
+            <p className="text-xs text-text-muted leading-relaxed">Processor shows how much CPU the server uses. Memory shows the server process against its configured allocation. Players shows who is connected; these graphs do not measure server tick rate.</p>
           </div>
         )}
         {activeTab === "console" && (
           <div className="grid grid-rows-[auto_1fr_auto] h-full min-h-0 bg-background overflow-hidden">
             {/* Search and Filter Bar */}
-            <div className="border-b border-border p-3 bg-background-secondary/50">
+            <div className="console-toolbar border-b border-border p-3 bg-background-secondary/50">
+              <div className="overview-section-heading"><div><h2>Server console</h2><p>Watch what your server is doing. Use the shortcuts below or type a command.</p></div><button type="button" className="btn-secondary" onClick={async () => { try { await navigator.clipboard.writeText(lines.map(line => line.text).join('\n')); notify({ type: 'success', title: 'Logs copied' }); } catch { notify({ type: 'error', title: 'Could not copy logs' }); } }}>Copy logs</button></div>
               <div className="flex items-center gap-3 mb-2">
                 <div className="flex-1 relative">
                   <input
+                    aria-label="Search console"
                     data-console-search={serverName}
                     type="text"
                     value={searchQuery}
@@ -1053,13 +937,15 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                   )}
                 </div>
                 <select
+                  aria-label="Filter log level"
                   value={filterType}
-                  onChange={(e) => setFilterType((e.target.value as 'all' | 'stdout' | 'stderr' | 'command') || 'all')}
+                  onChange={(e) => setFilterType((e.target.value as 'all' | 'stdout' | 'stderr' | 'warn' | 'command') || 'all')}
                   className="select-custom"
                 >
-                  <option value="all">All</option>
+                  <option value="all">All messages</option>
                   <option value="stdout">Output</option>
                   <option value="stderr">Errors</option>
+                  <option value="warn">Warnings</option>
                   <option value="command">Commands</option>
                 </select>
               </div>
@@ -1068,7 +954,8 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
             {/* Console Output - middle row takes all space */}
             <div
               ref={scrollRef}
-              className="min-h-0 overflow-y-auto overflow-x-hidden font-mono text-sm custom-scrollbar p-4"
+              className="console-output min-h-0 overflow-y-auto overflow-x-auto font-mono text-sm custom-scrollbar p-4"
+              aria-label="Server log output"
               style={{
                 fontSize: `${settings?.consoleFontSize || 13}px`,
                 fontFamily: 'Consolas, "Courier New", monospace',
@@ -1089,8 +976,10 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                     const lineText = line.text;
                     const hasSearch = debouncedSearchQuery && debouncedSearchQuery.trim();
                     const lineStyle =
-                      line.type === "stderr"
+                      getLogLevel(line.text) === "error"
                         ? "text-red-400 bg-red-400/10 hover:bg-red-400/15"
+                        : getLogLevel(line.text) === "warn"
+                        ? "text-yellow-200 bg-yellow-400/5"
                         : line.type === "command"
                         ? "text-accent bg-accent/10 hover:bg-accent/15"
                         : "text-text-primary hover:bg-background-secondary/50";
@@ -1100,10 +989,10 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                         className={`group py-1 px-2 rounded transition-colors ${lineStyle} ${isHighlighted ? "ring-1 ring-accent/50" : ""}`}
                       >
                           {hasSearch ? (
-                            <span 
+                            <span
                               className={`${
-                                settings?.consoleWordWrap 
-                                  ? 'whitespace-pre-wrap break-words' 
+                                settings?.consoleWordWrap !== false
+                                  ? 'whitespace-pre-wrap break-words'
                                   : 'whitespace-pre'
                               }`}
                               dangerouslySetInnerHTML={{
@@ -1118,10 +1007,10 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                               }}
                             />
                           ) : (
-                            <span 
+                            <span
                               className={`${
-                                settings?.consoleWordWrap 
-                                  ? 'whitespace-pre-wrap break-words' 
+                                settings?.consoleWordWrap !== false
+                                  ? 'whitespace-pre-wrap break-words'
                                   : 'whitespace-pre'
                               }`}
                             >
@@ -1138,6 +1027,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
             {/* Console Input - fixed at bottom */}
             <div className="border-t border-border p-4 bg-background-secondary/50">
               <form onSubmit={(e) => { e.preventDefault(); handleSendCommand(); }} className="space-y-2">
+                <div className="console-shortcuts" aria-label="Command shortcuts">{[{ label: 'Who’s online?', command: 'list' }, { label: 'Save world', command: 'save-all' }, { label: 'Command help', command: 'help' }].map(shortcut => <button key={shortcut.command} type="button" disabled={!isRunning} onClick={() => { setChatMode(false); setInput(shortcut.command); inputRef.current?.focus(); }}>{shortcut.label}</button>)}<span>{chatMode ? 'Message every player in the game.' : 'Commands run as the server. No / needed.'}</span></div>
                 {/* Command Suggestions */}
                 {commandSuggestions.length > 0 && (
                   <div className="flex gap-2 flex-wrap">
@@ -1162,16 +1052,18 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                     ))}
                   </div>
                 )}
-                
+
                 <div className="flex gap-2 items-center">
                   <div className="flex-1 relative">
                     <input
+                      aria-label={chatMode ? "Message players" : "Server command"}
                       ref={inputRef}
                       type="text"
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
+                          e.preventDefault();
                           handleSendCommand();
                         } else {
                           handleKeyDown(e);
@@ -1213,6 +1105,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                         checked={autoScroll}
                         onChange={(checked) => {
                           setAutoScroll(checked);
+                          if (checked) { userScrolledRef.current = false; scrollToBottom(); }
                           if (window.electronAPI && settings) {
                             window.electronAPI.server.saveAppSettings({
                               ...settings,
@@ -1229,12 +1122,13 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                       {filteredLines.length} / {lines.length} lines
                       {searchQuery && ` (filtered)`}
                     </span>
+                    <button type="button" className="text-xs text-accent font-mono" onClick={() => { userScrolledRef.current = false; setAutoScroll(true); scrollToBottom(); }}>Jump to latest</button>
                     <button
                       type="button"
                       onClick={() => setLines([])}
                       className="text-xs text-text-muted font-mono hover:text-text-primary transition-colors px-3 py-1 rounded border border-border hover:border-accent/30"
                     >
-                      Clear (Ctrl+K)
+                      Clear view (Ctrl+K)
                     </button>
                     <button
                       type="button"
@@ -1245,7 +1139,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                           : 'bg-background-secondary/50 border border-border text-text-secondary hover:border-accent/30'
                       }`}
                     >
-                      {chatMode ? '💬 Chat' : '⚙️ Command'}
+                      {chatMode ? 'Switch to commands' : 'Message players'}
                     </button>
                   </div>
                 </div>
@@ -1257,9 +1151,7 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
         {activeTab === "settings" && (
           <div className="h-full overflow-y-auto p-8 custom-scrollbar">
             <div className="max-w-2xl mx-auto">
-              <h2 className="text-xl font-semibold text-text-primary font-mono mb-6">
-                Server Settings
-              </h2>
+              <h2 className="text-xl font-semibold text-text-primary font-mono mb-2">Advanced server controls</h2><p className="text-sm text-text-secondary mb-6">Memory, server details, and maintenance. Change gameplay in Game settings.</p>
               <div className="space-y-6">
                 {/* Server Information */}
                 <div className="system-card p-6">
@@ -1319,8 +1211,8 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                         <span className="text-text-muted font-mono text-sm">GB</span>
                       </div>
                       <p className="text-xs text-text-muted font-mono mt-2">
-                        {isRunning 
-                          ? "Stop the server to change RAM allocation" 
+                        {isRunning
+                          ? "Stop the server to change RAM allocation"
                           : "This setting will be applied the next time you start the server"}
                       </p>
                     </div>
@@ -1406,8 +1298,8 @@ export default function ServerDetailView({ serverName, onBack }: ServerDetailVie
                       </p>
                       <motion.button
                         onClick={handleDelete}
-                        className={showDeleteConfirm 
-                          ? "bg-red-500 hover:bg-red-600 px-6 py-3 rounded font-mono text-sm uppercase tracking-wider transition-colors text-white w-full" 
+                        className={showDeleteConfirm
+                          ? "bg-red-500 hover:bg-red-600 px-6 py-3 rounded font-mono text-sm uppercase tracking-wider transition-colors text-white w-full"
                           : "bg-red-500/20 hover:bg-red-500/30 border-2 border-red-500/50 px-6 py-3 rounded font-mono text-sm uppercase tracking-wider transition-colors text-red-400 w-full"}
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}

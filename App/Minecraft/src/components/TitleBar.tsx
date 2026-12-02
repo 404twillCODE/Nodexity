@@ -14,15 +14,16 @@ export default function TitleBar() {
   };
 
   return (
-    <div className="h-10 bg-background-secondary border-b border-border flex items-center justify-between px-4 -webkit-app-region-drag">
+    <div className="app-titlebar h-10 bg-background-secondary border-b border-border flex items-center justify-between px-4 -webkit-app-region-drag">
       <div className="flex items-center gap-2.5 -webkit-app-region-drag">
-        <img src="/icon.png" alt="" className="h-5 w-5 shrink-0 object-contain" aria-hidden />
+        <span className="app-brand-mark" aria-hidden="true">N</span>
         <span className="text-xs font-mono text-text-secondary tracking-[0.2em]">NODEXITY</span>
       </div>
       <div className="flex items-center gap-2 -webkit-app-region-no-drag">
         {/* Minimize Button */}
         <motion.button
           onClick={handleMinimize}
+          aria-label="Minimize window"
           className="titlebar-btn titlebar-btn--minimize"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
@@ -41,6 +42,7 @@ export default function TitleBar() {
         {/* Maximize Button */}
         <motion.button
           onClick={handleMaximize}
+          aria-label="Maximize window"
           className="titlebar-btn titlebar-btn--maximize"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
@@ -59,6 +61,7 @@ export default function TitleBar() {
         {/* Close Button */}
         <motion.button
           onClick={handleClose}
+          aria-label="Close window"
           className="titlebar-btn titlebar-btn--close"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}

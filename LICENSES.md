@@ -6,6 +6,6 @@ This repository is multi-licensed by directory:
 - `Website/` (marketing site): **MIT License**
 
 See:
-- `App/LICENSE`
+- `App/Minecraft/LICENSE`
 - `Website/LICENSE`
 

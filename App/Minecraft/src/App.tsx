@@ -10,6 +10,7 @@ import SettingsView from "./components/SettingsView";
 import ConnectTunnelsView from "./components/ConnectTunnelsView";
 import DiscordView from "./components/DiscordView";
 import TitleBar from "./components/TitleBar";
+import SetupProgress from "./components/SetupProgress";
 import { ToastProvider, useToast } from "./components/ToastProvider";
 
 type View = "servers" | "settings" | "discord" | "playit" | "server-detail";
@@ -57,8 +58,6 @@ function App() {
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const setupFinalizedRef = useRef(false);
   const [showClosePrompt, setShowClosePrompt] = useState(false);
-  const [setupFinalizing, setSetupFinalizing] = useState(false);
-  const [setupFinalizingStatus, setSetupFinalizingStatus] = useState("Setting up your dashboard...");
 
   useEffect(() => {
     checkSetupStatus();
@@ -99,8 +98,6 @@ function App() {
     setBootComplete(true);
     setCurrentView("servers");
     setSelectedServer(null);
-    setSetupFinalizing(false);
-    setSetupFinalizingStatus("Setting up your dashboard...");
   }, [setupComplete]);
 
   useEffect(() => {
@@ -122,7 +119,7 @@ function App() {
   const renderClosePrompt = () => {
     if (!showClosePrompt) return null;
     return (
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/80 backdrop-blur-sm p-6">
+      <div className="nodexity-app app-confirm-dialog fixed inset-0 z-[9999] flex items-center justify-center bg-background/80 backdrop-blur-sm p-6">
         <div className="system-card w-full max-w-md p-6">
           <div className="text-lg font-semibold text-text-primary font-mono mb-3">
             Close Nodexity
@@ -162,7 +159,7 @@ function App() {
     const setupFinished = !!setupComplete || setupFinalizedRef.current;
     if (!shouldShowBoot) {
       if (!setupFinished) {
-        setSetupStep("detection");
+        setSetupStep((step) => step === "boot" ? "detection" : step);
       } else {
         setBootComplete(true);
       }
@@ -209,8 +206,6 @@ function App() {
     setSetupComplete(true);
     setSetupStep("complete");
     setBootComplete(true);
-    setSetupFinalizing(false);
-    setSetupFinalizingStatus("Setting up your dashboard...");
   };
 
   const handleServerClick = (serverName: string) => {
@@ -246,10 +241,8 @@ function App() {
   if (setupComplete === null || !settingsLoaded) {
     return (
       <>
-        <div className="h-screen w-screen flex items-center justify-center bg-background">
-          <div className="text-text-secondary font-mono text-sm">
-            Initializing...
-          </div>
+        <div className="app-startup-loading h-screen w-screen flex items-center justify-center bg-background">
+          <SetupProgress startup status="Loading your workspace…" title="Welcome to Nodexity" />
         </div>
         {renderClosePrompt()}
       </>
@@ -260,19 +253,6 @@ function App() {
 
   const setupFinished = !!setupComplete || setupFinalizedRef.current;
 
-  if (setupFinalizing && !setupFinished) {
-    return (
-      <>
-        <div className="h-screen w-screen flex items-center justify-center bg-background">
-          <div className="flex items-center gap-3 text-text-secondary font-mono text-sm">
-            <div className="h-4 w-4 rounded-full border-2 border-accent border-t-transparent animate-spin"></div>
-            {setupFinalizingStatus}
-          </div>
-        </div>
-        {renderClosePrompt()}
-      </>
-    );
-  }
 
   // Show boot sequence first if setup not complete
   if (!setupFinished && setupStep === "boot" && shouldShowBootSequence) {
@@ -305,8 +285,6 @@ function App() {
         <AnimatePresence>
           <SetupOptionsView
             onComplete={handleSetupComplete}
-            onFinalizing={() => setSetupFinalizing(true)}
-            onFinalizingStatus={setSetupFinalizingStatus}
           />
         </AnimatePresence>
         {renderClosePrompt()}
@@ -316,10 +294,10 @@ function App() {
 
   // Show boot sequence, then main app (for completed setup)
   return (
-    <MotionConfig reducedMotion={appSettings?.reduceAnimations ? "always" : "never"}>
+    <MotionConfig reducedMotion={appSettings?.reduceAnimations ? "always" : "user"}>
       <ToastProvider>
         <UpdateNotifier />
-        <div className="h-screen w-screen flex flex-col bg-background overflow-hidden">
+        <div className="nodexity-app h-screen w-screen flex flex-col bg-background overflow-hidden">
           {shouldShowBootSequence && <BootSequence onComplete={handleBootComplete} />}
           <AnimatePresence>
             {(!shouldShowBootSequence || bootComplete) && (
@@ -331,9 +309,8 @@ function App() {
                 className="flex flex-col h-full min-h-0"
               >
                 <TitleBar />
-                <div className="flex flex-1 min-h-0 overflow-hidden">
-                  {currentView !== "server-detail" && (
-                    <Sidebar
+                <div className="app-workspace flex flex-1 min-h-0 overflow-hidden">
+                  <Sidebar
                       currentView={sidebarView as "servers" | "settings" | "discord" | "playit"}
                       onViewChange={(v) => setCurrentView(v)}
                       collapsed={appSettings?.sidebarCollapsed ?? false}
@@ -342,7 +319,6 @@ function App() {
                         window.electronAPI?.server?.saveAppSettings?.({ sidebarCollapsed: collapsed });
                       }}
                     />
-                  )}
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.main
                       key={currentView + (selectedServer || '')}
@@ -350,7 +326,7 @@ function App() {
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -20 }}
                       transition={{ type: "spring", stiffness: 100, damping: 15 }}
-                      className="flex-1 min-h-0 overflow-hidden"
+                      className="flex-1 min-w-0 min-h-0 overflow-hidden"
                     >
                       {renderView()}
                     </motion.main>

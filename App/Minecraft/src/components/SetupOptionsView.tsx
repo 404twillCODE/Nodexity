@@ -1,6 +1,38 @@
-import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode } from "react";
 import ToggleSwitch from "./ToggleSwitch";
+import "./SetupOptionsView.css";
+import SetupProgress from "./SetupProgress";
+
+const setupSteps = [
+  { key: "storage", label: "Storage", title: "A home for your servers", description: "Choose where Nodexity keeps your server files, worlds, and plugins.", detail: "Folders & files" },
+  { key: "defaults", label: "Server defaults", title: "Start with the right defaults", description: "Set a starting point for new servers. You can fine-tune each one later.", detail: "Memory & backups" },
+  { key: "presets", label: "Your first server", title: "Make it yours", description: "Pick a ready-made setup, or start with an empty dashboard.", detail: "Optional quick start" },
+  { key: "behavior", label: "App preferences", title: "Settle into your workflow", description: "A few small choices to make Nodexity feel at home on your desktop.", detail: "Startup & background" },
+  { key: "notifications", label: "Notifications", title: "Stay in the loop", description: "Choose which updates matter to you. Then you’re ready to go.", detail: "Alerts & updates" },
+];
+
+function SetupIcon({ kind }: { kind: number }) {
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {kind === 0 ? <path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 1h18" />
+      : kind === 1 ? <><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="8" cy="6" r="2" fill="currentColor" /><circle cx="16" cy="12" r="2" fill="currentColor" /><circle cx="10" cy="18" r="2" fill="currentColor" /></>
+      : kind === 2 ? <><path d="m12 3 9 5v9l-9 5-9-5V8Zm0 10v9M3 8l9 5 9-5M7 5l10 6" /></>
+      : kind === 3 ? <><path d="M12 2v10M6 5a9 9 0 1 0 12 0" /></>
+      : <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6" /></>}
+  </svg>;
+}
+
+function FolderField({ id, label, value, onBrowse }: { id: string; label: string; value: string; onBrowse: () => void }) {
+  return <div className="wizard-folder-field"><label htmlFor={id}>{label}</label><div className="wizard-path-control"><span className="wizard-path-icon"><SetupIcon kind={0} /></span><input id={id} value={value} placeholder="Using Nodexity’s default folder" readOnly title={value || "Using the default folder"} /><button type="button" onClick={onBrowse}>Browse <span aria-hidden="true">↗</span></button></div></div>;
+}
+
+function PreferenceRow({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return <div className="wizard-preference"><div><h3>{title}</h3><p>{description}</p></div>{children}</div>;
+}
+
+function RamControl({ id, value, max, onChange }: { id: string; value: number; max: number; onChange: (value: number) => void }) {
+  return <div className="wizard-ram"><div className="wizard-field-heading"><label htmlFor={id}>Memory allocation</label><span><strong>{value}</strong> GB</span></div><input id={id} type="range" min={1} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} style={{ background: `linear-gradient(to right, #2ef2a2 ${((value - 1) / Math.max(1, max - 1)) * 100}%, #2a382f 0)` }} /><div className="wizard-range-labels"><span>1 GB</span><span>{max} GB available to allocate</span></div></div>;
+}
 
 interface SetupOptionsViewProps {
   onComplete: () => void;
@@ -13,6 +45,11 @@ export default function SetupOptionsView({
   onFinalizing,
   onFinalizingStatus
 }: SetupOptionsViewProps) {
+  const reduceMotion = useReducedMotion();
+  const [direction, setDirection] = useState(1);
+  const stepScrollRef = useRef<HTMLDivElement>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completingStatus, setCompletingStatus] = useState("Saving setup...");
   const [serversPath, setServersPath] = useState("");
@@ -27,6 +64,9 @@ export default function SetupOptionsView({
   const [defaultPort, setDefaultPort] = useState(25565);
   const [maxRAM, setMaxRAM] = useState(32); // Default, will be updated from system
   const [stepIndex, setStepIndex] = useState(0);
+  useLayoutEffect(() => {
+    if (stepScrollRef.current) stepScrollRef.current.scrollTop = 0;
+  }, [stepIndex]);
   type PresetType = "paper_plugins" | "vanilla" | "java_bedrock";
   const [presetEnabled, setPresetEnabled] = useState(true);
   const [presetType, setPresetType] = useState<PresetType>("paper_plugins");
@@ -50,8 +90,10 @@ export default function SetupOptionsView({
   }, []);
 
   useEffect(() => {
-    if (defaultRAM > maxRAM && maxRAM > 0) setDefaultRAM(maxRAM);
-    if (presetRAM > maxRAM && maxRAM > 0) setPresetRAM(maxRAM);
+    if (maxRAM > 0) {
+      setDefaultRAM((value) => Math.min(value, maxRAM));
+      setPresetRAM((value) => Math.min(value, maxRAM));
+    }
   }, [maxRAM]);
 
   useEffect(() => {
@@ -62,12 +104,6 @@ export default function SetupOptionsView({
     }
     if (!presetRamTouched) setPresetRAM(defaultRAM);
   }, [defaultRAM, presetEnabled, presetRamTouched]);
-
-  useEffect(() => {
-    if (presetEnabled && (presetType === "paper_plugins" || presetType === "java_bedrock" || presetType === "vanilla")) {
-      loadPresetVersions();
-    }
-  }, [presetEnabled, presetType]);
 
   const loadSystemRAM = async () => {
     if (!window.electronAPI) return;
@@ -247,7 +283,7 @@ export default function SetupOptionsView({
       onComplete();
     } catch (error) {
       console.error('Failed to complete setup:', error);
-      onComplete();
+      setPresetError(error instanceof Error ? error.message : "Setup couldn’t finish. Please try again.");
     } finally {
       setCompleting(false);
     }
@@ -257,7 +293,7 @@ export default function SetupOptionsView({
     setNotifications(prev => ({ ...prev, [key]: value }));
   };
 
-  const loadPresetVersions = async () => {
+  const loadPresetVersions = useCallback(async () => {
     if (!window.electronAPI) return;
     setPresetLoading(true);
     setPresetError(null);
@@ -277,481 +313,103 @@ export default function SetupOptionsView({
     } finally {
       setPresetLoading(false);
     }
-  };
+  }, [presetType]);
 
-  const steps = [
-    { key: "storage", title: "Storage Locations" },
-    { key: "defaults", title: "Default Server Settings" },
-    { key: "presets", title: "Preset Server" },
-    { key: "behavior", title: "Application Behavior" },
-    { key: "notifications", title: "Notifications" }
-  ];
+  useEffect(() => {
+    if (presetEnabled) void loadPresetVersions();
+  }, [presetEnabled, loadPresetVersions]);
+
+  const steps = setupSteps;
 
   const handleNextStep = () => {
+    if (stepIndex === 1 && (!Number.isInteger(defaultPort) || defaultPort < 1024 || defaultPort > 65535)) {
+      setValidationError("Choose a port between 1024 and 65535.");
+      return;
+    }
+    setValidationError(null);
+    setDirection(1);
     setStepIndex((prev) => Math.min(prev + 1, steps.length - 1));
   };
 
   const handlePrevStep = () => {
+    setValidationError(null);
+    setDirection(-1);
     setStepIndex((prev) => Math.max(prev - 1, 0));
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="h-screen w-screen flex items-center justify-center bg-background p-8 overflow-hidden"
-    >
-      {completing && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm">
-          <div className="flex items-center gap-3 text-text-primary font-mono text-sm">
-            <div className="h-5 w-5 rounded-full border-2 border-accent border-t-transparent animate-spin"></div>
-            {completingStatus}
+    <motion.main className="setup-wizard" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <section className="wizard-shell" aria-label="Configure Nodexity" aria-busy={completing}>
+        <aside className="wizard-sidebar">
+          <div className="wizard-brand"><span className="wizard-brand-symbol">N</span> NODEXITY</div>
+          <div className="wizard-sidebar-intro"><span className="wizard-eyebrow">MAKE YOURSELF AT HOME</span><h2>Your setup.<br />Your way.</h2><p>A few choices now.<br />More time playing later.</p></div>
+          <nav aria-label="Setup steps"><ol>{steps.map((step, index) => <li key={step.key} className={`${index === stepIndex ? "is-current" : ""} ${index < stepIndex ? "is-finished" : ""}`}>
+            <button type="button" disabled={index > stepIndex || completing} aria-current={index === stepIndex ? "step" : undefined} onClick={() => { if (index < stepIndex) { setDirection(-1); setValidationError(null); setStepIndex(index); } }}>
+              <span className="wizard-step-number">{index < stepIndex ? "✓" : `0${index + 1}`}</span><span><strong>{step.label}</strong><small>{step.detail}</small></span>{index === stepIndex && <span className="wizard-current-dot" />}
+            </button>
+          </li>)}</ol></nav>
+          <div className="wizard-sidebar-note"><span aria-hidden="true">↺</span><p>Nothing is set in stone.<br />Change these anytime in Settings.</p></div>
+        </aside>
+
+        <div className="wizard-main">
+          <header className="wizard-topbar"><span className="wizard-eyebrow">FIRST-TIME SETUP</span><span>Step <strong>{stepIndex + 1}</strong> / {steps.length}</span></header>
+          <div className="wizard-progress" aria-hidden="true"><motion.div animate={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }} transition={{ duration: reduceMotion ? 0 : 0.4 }} /></div>
+          <div ref={stepScrollRef} className="wizard-content custom-scrollbar">
+            <AnimatePresence mode="wait" initial={false} custom={direction} onExitComplete={() => { if (stepScrollRef.current) stepScrollRef.current.scrollTop = 0; }}>
+              <motion.div key={stepIndex} custom={direction} onAnimationComplete={() => { if (stepScrollRef.current) stepScrollRef.current.scrollTop = 0; stepHeadingRef.current?.focus({ preventScroll: true }); }} variants={{ enter: (value: number) => ({ opacity: 0, x: reduceMotion ? 0 : value * 18 }), visible: { opacity: 1, x: 0 }, leave: (value: number) => ({ opacity: 0, x: reduceMotion ? 0 : value * -12 }) }} initial="enter" animate="visible" exit="leave" transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}>
+                <div className="wizard-page-heading"><span className="wizard-page-icon"><SetupIcon kind={stepIndex} /></span><span className="wizard-eyebrow">{steps[stepIndex].label}</span><h1 ref={stepHeadingRef} tabIndex={-1}>{steps[stepIndex].title}</h1><p>{steps[stepIndex].description}</p></div>
+
+                {stepIndex === 0 && <>
+                  <div className="wizard-storage-preview" aria-hidden="true"><div className="wizard-folder-art"><SetupIcon kind={0} /></div><div className="wizard-folder-tree"><span><i />Servers</span><span>Worlds <b>·</b> Plugins <b>·</b> Configuration</span></div><span className="wizard-local-badge">LOCAL STORAGE</span></div>
+                  <div className="wizard-section"><FolderField id="setup-servers-folder" label="Server folder" value={serversPath} onBrowse={() => void handleSelectFolder('servers')} /><p className="wizard-field-help">All your Minecraft server files live here. The default folder works well for most setups.</p></div>
+                  <div className="wizard-tip"><span aria-hidden="true">i</span><p><strong>A little room to grow</strong><br />An SSD with free space is a great home for your worlds. You’ll choose your backup location in the next step.</p></div>
+                </>}
+
+                {stepIndex === 1 && <>
+                  <div className="wizard-section"><RamControl id="setup-default-ram" value={defaultRAM} max={maxRAM} onChange={setDefaultRAM} /><p className="wizard-field-help">A starting allocation for new servers. Each server can have its own setting.</p><div className="wizard-field wizard-port"><label htmlFor="setup-default-port">Default port</label><input id="setup-default-port" type="number" min={1024} max={65535} value={defaultPort} aria-invalid={!!validationError} aria-describedby="setup-port-help" onChange={(event) => { setDefaultPort(parseInt(event.target.value) || 0); setValidationError(null); }} /><p id="setup-port-help" className="wizard-field-help">25565 is the standard Minecraft Java port.</p></div></div>
+                  <div className="wizard-section"><PreferenceRow title="Automatic backups" description="Keep a safety net for your worlds and server files."><ToggleSwitch checked={autoBackup} onChange={setAutoBackup} ariaLabel="Automatic backups" /></PreferenceRow>
+                    {autoBackup && <div className="wizard-backup-options"><FolderField id="setup-backups-folder" label="Backup folder" value={backupsPath} onBrowse={() => void handleSelectFolder('backups')} /><div className="wizard-field-grid"><div className="wizard-field"><label htmlFor="setup-backup-interval">Back up every <span>(hours)</span></label><input id="setup-backup-interval" type="number" min={1} max={168} value={backupInterval} onChange={(event) => setBackupInterval(Math.max(1, Math.min(168, parseInt(event.target.value) || 24)))} /></div><div className="wizard-field"><label htmlFor="setup-backup-limit">Backups to keep</label><input id="setup-backup-limit" type="number" min={1} max={100} value={maxBackups} onChange={(event) => setMaxBackups(Math.max(1, Math.min(100, parseInt(event.target.value) || 10)))} /></div></div><p className="wizard-field-help">Older backups are removed when this limit is reached.</p></div>}
+                  </div>
+                </>}
+
+                {stepIndex === 2 && <>
+                  <div className="wizard-section"><PreferenceRow title="Create my first server" description="We’ll download and prepare it when you finish setup."><ToggleSwitch checked={presetEnabled} onChange={setPresetEnabled} ariaLabel="Create my first server" /></PreferenceRow></div>
+                  {presetEnabled ? <>
+                    <div className="wizard-presets" role="group" aria-label="Server preset">{([
+                      { value: "paper_plugins", label: "Paper + Plugins", description: "EssentialsX, LuckPerms, WorldEdit & Chunky", badge: "POPULAR" },
+                      { value: "vanilla", label: "Vanilla", description: "The original Minecraft experience", badge: "" },
+                      { value: "java_bedrock", label: "Java + Bedrock", description: "Play together with Geyser & Floodgate", badge: "CROSSPLAY" },
+                    ] as const).map((preset) => <button type="button" key={preset.value} aria-pressed={presetType === preset.value} className={presetType === preset.value ? "is-selected" : ""} onClick={() => setPresetType(preset.value)}><span className="wizard-preset-top"><span className="wizard-radio-dot" />{preset.badge && <small>{preset.badge}</small>}</span><strong>{preset.label}</strong><p>{preset.description}</p></button>)}</div>
+                    <div className="wizard-section"><div className="wizard-field-grid"><div className="wizard-field"><label htmlFor="setup-server-name">Server name</label><input id="setup-server-name" type="text" value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="My First Server" /></div><div className="wizard-field"><label htmlFor="setup-server-version">Minecraft version</label><select id="setup-server-version" value={presetVersion || ""} onChange={(event) => setPresetVersion(event.target.value || null)} disabled={presetLoading || !presetVersions.length}><option value="" disabled>{presetLoading ? "Loading versions…" : "Choose a version"}</option>{presetVersions.map((version) => <option key={version} value={version}>{version}</option>)}</select></div></div><RamControl id="setup-preset-ram" value={presetRAM} max={maxRAM} onChange={(value) => { setPresetRAM(value); setPresetRamTouched(true); }} /><PreferenceRow title="Start after setup" description="Launch your server as soon as everything is ready."><ToggleSwitch checked={presetStartNow} onChange={setPresetStartNow} ariaLabel="Start server after setup" /></PreferenceRow></div>
+                    {presetError && <div className="wizard-error" role="alert">{presetError} <button type="button" onClick={() => void loadPresetVersions()}>Try again</button></div>}
+                  </> : <div className="wizard-tip"><span aria-hidden="true">✓</span><p><strong>A fresh start</strong><br />Your dashboard will be ready for you. Create or import a server whenever you like.</p></div>}
+                </>}
+
+                {stepIndex === 3 && <div className="wizard-section wizard-preferences">
+                  <PreferenceRow title="Startup animation" description="A short Nodexity boot sequence when you open the app."><ToggleSwitch checked={showBootSequence} onChange={setShowBootSequence} ariaLabel="Show boot sequence" /></PreferenceRow>
+                  <PreferenceRow title="Keep running in the tray" description="Minimize to the system tray so Nodexity stays in the background."><ToggleSwitch checked={minimizeToTray} onChange={setMinimizeToTray} ariaLabel="Minimize to system tray" /></PreferenceRow>
+                  <PreferenceRow title="Launch with Windows" description="Have Nodexity ready when you sign in to your computer."><ToggleSwitch checked={startWithWindows} onChange={setStartWithWindows} ariaLabel="Start with Windows" /></PreferenceRow>
+                </div>}
+
+                {stepIndex === 4 && <>
+                  <div className="wizard-section wizard-preferences">
+                    <PreferenceRow title="Server activity" description="Know when a server starts or stops."><ToggleSwitch checked={notifications.statusChanges} onChange={(value) => updateNotification('statusChanges', value)} ariaLabel="Server status changes notifications" /></PreferenceRow>
+                    <PreferenceRow title="Unexpected crashes" description="Get a heads-up if a server needs your attention."><ToggleSwitch checked={notifications.crashes} onChange={(value) => updateNotification('crashes', value)} ariaLabel="Server crashes notifications" /></PreferenceRow>
+                    <PreferenceRow title="Nodexity updates" description="Find out when a new app version is available."><ToggleSwitch checked={notifications.updates} onChange={(value) => updateNotification('updates', value)} ariaLabel="Update available notifications" /></PreferenceRow>
+                  </div>
+                  <div className="wizard-tip"><span aria-hidden="true">✓</span><p><strong>You’re all set</strong><br />{presetEnabled ? `We’ll save your choices and prepare ${presetName.trim() || "My First Server"}. Downloads can take a few minutes.` : "We’ll save your choices and take you to your dashboard."}</p></div>
+                </>}
+                {presetError && stepIndex !== 2 && <div className="wizard-error" role="alert">{presetError}</div>}
+              </motion.div>
+            </AnimatePresence>
           </div>
+          <footer className="wizard-footer">
+            <div>{stepIndex > 0 ? <button type="button" className="wizard-back" onClick={handlePrevStep} disabled={completing}><span aria-hidden="true">←</span> Back</button> : <span className="wizard-footer-note">Let’s make room for great worlds.</span>}</div>
+            <div className="wizard-footer-action">{validationError && <span className="wizard-validation" role="alert">{validationError}</span>}<button type="button" className="wizard-next" onClick={stepIndex < steps.length - 1 ? handleNextStep : () => void handleComplete()} disabled={completing || (presetEnabled && stepIndex >= 2 && (presetLoading || !presetVersion))}>{completing ? "Setting up…" : stepIndex === steps.length - 1 ? "Finish setup" : "Continue"}<span aria-hidden="true">→</span></button></div>
+          </footer>
         </div>
-      )}
-      <motion.div
-        className="relative border border-border bg-background-secondary p-8 max-w-2xl w-full max-h-[90vh] flex flex-col rounded"
-        whileHover={{ 
-          borderColor: 'rgba(46, 242, 162, 0.2)',
-          transition: { duration: 0.3 }
-        }}
-        style={{ 
-          borderColor: 'rgba(26, 26, 26, 1)',
-          backgroundColor: 'rgba(17, 17, 17, 1)',
-        }}
-      >
-        <div className="mb-6 flex-shrink-0">
-          <h1 className="text-3xl font-semibold text-text-primary font-mono mb-2">
-            SETUP OPTIONS
-          </h1>
-          <p className="text-text-secondary font-mono text-sm">
-            Configure your Nodexity experience
-          </p>
-        </div>
-
-        <div className="mb-6 border border-border rounded p-4">
-          <div className="text-xs font-mono uppercase tracking-wider text-text-muted mb-3">
-            Step {stepIndex + 1} of {steps.length}
-          </div>
-          <div className="text-sm font-mono text-text-primary">
-            {steps[stepIndex].title}
-          </div>
-        </div>
-
-        <div 
-          className="flex-1 mb-6 space-y-6 custom-scrollbar"
-          style={{ 
-            overflowY: 'auto',
-            overflowX: 'hidden',
-            minHeight: 0
-          }}
-        >
-
-          {/* Storage Locations */}
-          {stepIndex === 0 && (
-          <div className="border border-border rounded p-4">
-            <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-              Storage Locations
-            </h3>
-            <div className="space-y-4 text-text-secondary font-mono text-sm">
-              <div>
-                <label className="block mb-2 text-text-primary">Servers Directory</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={serversPath || "(Using default: AppData\\Roaming\\.nodexity\\servers)"}
-                    readOnly
-                    className="flex-1 bg-background border border-border px-3 py-2 text-text-primary font-mono text-xs focus:outline-none focus:border-accent/50 rounded"
-                    style={{ color: serversPath ? undefined : 'rgba(102, 102, 102, 1)' }}
-                  />
-                  <motion.button
-                    onClick={() => handleSelectFolder('servers')}
-                    className="btn-secondary text-xs"
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    BROWSE
-                  </motion.button>
-                </div>
-                <p className="text-xs text-text-muted mt-1">Where server files will be stored (default: AppData\Roaming\.nodexity\servers)</p>
-              </div>
-            </div>
-          </div>
-          )}
-
-          {/* Default Server Settings */}
-          {stepIndex === 1 && (
-          <div className="border border-border rounded p-4">
-            <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-              Default Server Settings
-            </h3>
-            <div className="space-y-4 text-text-secondary font-mono text-sm">
-              <div>
-                <label className="block mb-2 text-text-primary">Default RAM Allocation: {defaultRAM} GB</label>
-                <div className="flex items-center gap-4 relative">
-                  <div className="flex-1 relative h-2">
-                    {/* Filled portion - stops just before thumb */}
-                    <div 
-                      className="absolute inset-y-0 left-0 h-2 bg-accent rounded-l-lg pointer-events-none"
-                      style={{ 
-                        width: `min(calc(${(defaultRAM / maxRAM) * 100}% - 9px), calc(100% - 18px))`, 
-                        zIndex: 1
-                      }}
-                    ></div>
-                    {/* Slider input */}
-                    <input
-                      type="range"
-                      min="1"
-                      max={maxRAM}
-                      value={defaultRAM}
-                      onChange={(e) => setDefaultRAM(parseInt(e.target.value))}
-                      className="absolute inset-0 w-full h-2 appearance-none cursor-pointer slider-custom bg-transparent"
-                      style={{ zIndex: 5 }}
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-between text-xs text-text-muted font-mono mt-1">
-                  <span>1GB</span>
-                  <span>{maxRAM}GB</span>
-                </div>
-                <p className="text-xs text-text-muted mt-1">Default RAM for new servers</p>
-              </div>
-              <div>
-                <label className="block mb-2 text-text-primary">Default Port</label>
-                <input
-                  type="number"
-                  min="1024"
-                  max="65535"
-                  value={defaultPort}
-                  onChange={(e) => setDefaultPort(parseInt(e.target.value) || 0)}
-                  className="w-full bg-background border border-border px-3 py-2 text-text-primary font-mono text-sm focus:outline-none focus:border-accent/50 rounded"
-                />
-                <p className="text-xs text-text-muted mt-1">Default port for new servers (1024-65535)</p>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Auto-backup enabled</span>
-                  <p className="text-xs text-text-muted">Automatically backup servers</p>
-                </div>
-                <ToggleSwitch
-                  checked={autoBackup}
-                  onChange={(checked) => setAutoBackup(checked)}
-                  ariaLabel="Auto-backup enabled"
-                />
-              </div>
-              {autoBackup && (
-                <div className="pl-4 space-y-3 border-l-2 border-border">
-                  <div>
-                    <label className="block mb-2 text-text-primary">Backups Directory</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={backupsPath || "(Using default: AppData\\Roaming\\.nodexity\\backups)"}
-                        readOnly
-                        className="flex-1 bg-background border border-border px-3 py-2 text-text-primary font-mono text-xs focus:outline-none focus:border-accent/50 rounded"
-                        style={{ color: backupsPath ? undefined : 'rgba(102, 102, 102, 1)' }}
-                      />
-                      <motion.button
-                        onClick={() => handleSelectFolder('backups')}
-                        className="btn-secondary text-xs"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                      >
-                        BROWSE
-                      </motion.button>
-                    </div>
-                    <p className="text-xs text-text-muted mt-1">Where server backups will be stored (default: AppData\Roaming\.nodexity\backups)</p>
-                  </div>
-                  <div>
-                    <label className="block mb-2 text-text-primary">Backup Interval (hours)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="168"
-                      value={backupInterval}
-                      onChange={(e) => setBackupInterval(parseInt(e.target.value) || 24)}
-                      className="w-full bg-background border border-border px-3 py-2 text-text-primary font-mono text-sm focus:outline-none focus:border-accent/50 rounded"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-2 text-text-primary">Maximum Backups</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={maxBackups}
-                      onChange={(e) => setMaxBackups(parseInt(e.target.value) || 10)}
-                      className="w-full bg-background border border-border px-3 py-2 text-text-primary font-mono text-sm focus:outline-none focus:border-accent/50 rounded"
-                    />
-                    <p className="text-xs text-text-muted mt-1">Old backups will be deleted when limit is reached</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-          )}
-
-          {/* Preset Server */}
-          {stepIndex === 2 && (
-          <div className="border border-border rounded p-4">
-            <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-              Preset Server (Recommended)
-            </h3>
-            <div className="space-y-4 text-text-secondary font-mono text-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Create a preset server now</span>
-                  <p className="text-xs text-text-muted">Skip the empty dashboard and launch instantly</p>
-                </div>
-                <ToggleSwitch
-                  checked={presetEnabled}
-                  onChange={(checked) => setPresetEnabled(checked)}
-                  ariaLabel="Create a preset server now"
-                />
-              </div>
-
-              {presetEnabled && (
-                <div className="space-y-3 border-t border-border pt-4">
-                  <div>
-                    <label className="block mb-2 text-text-primary">Preset</label>
-                    <div className="grid grid-cols-1 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPresetType("paper_plugins")}
-                        className={`p-3 text-left rounded border transition-colors ${
-                          presetType === "paper_plugins"
-                            ? "border-accent bg-accent/10"
-                            : "border-border hover:border-accent/50"
-                        }`}
-                      >
-                        <span className="font-mono font-medium text-text-primary">Paper + Plugins</span>
-                        <p className="text-xs text-text-muted mt-0.5">Paper with EssentialsX, LuckPerms, WorldEdit, Chunky</p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPresetType("vanilla")}
-                        className={`p-3 text-left rounded border transition-colors ${
-                          presetType === "vanilla"
-                            ? "border-accent bg-accent/10"
-                            : "border-border hover:border-accent/50"
-                        }`}
-                      >
-                        <span className="font-mono font-medium text-text-primary">Vanilla</span>
-                        <p className="text-xs text-text-muted mt-0.5">Clean vanilla Minecraft server</p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPresetType("java_bedrock")}
-                        className={`p-3 text-left rounded border transition-colors ${
-                          presetType === "java_bedrock"
-                            ? "border-accent bg-accent/10"
-                            : "border-border hover:border-accent/50"
-                        }`}
-                      >
-                        <span className="font-mono font-medium text-text-primary">Java + Bedrock</span>
-                        <p className="text-xs text-text-muted mt-0.5">Geyser &amp; Floodgate — Bedrock players can join</p>
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block mb-2 text-text-primary">Server Name</label>
-                    <input
-                      type="text"
-                      value={presetName}
-                      onChange={(e) => setPresetName(e.target.value)}
-                      className="w-full bg-background border border-border px-3 py-2 text-text-primary font-mono text-sm focus:outline-none focus:border-accent/50 rounded"
-                      placeholder="My First Server"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-2 text-text-primary">Version</label>
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={presetVersion || ""}
-                        onChange={(e) => setPresetVersion(e.target.value || null)}
-                        className="select-custom flex-1"
-                        disabled={presetLoading || presetVersions.length === 0}
-                      >
-                        {presetVersions.length === 0 && <option value="">Latest</option>}
-                        {presetVersions.map((v) => (
-                          <option key={v} value={v}>{v}</option>
-                        ))}
-                      </select>
-                      {presetLoading && <span className="text-xs text-text-muted">Loading...</span>}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block mb-2 text-text-primary">Server RAM: {presetRAM} GB</label>
-                    <div className="flex items-center gap-4 relative">
-                      <div className="flex-1 relative h-2">
-                        <div
-                          className="absolute inset-y-0 left-0 h-2 bg-accent rounded-l-lg pointer-events-none"
-                          style={{ width: `min(calc(${(presetRAM / maxRAM) * 100}% - 9px), calc(100% - 18px))`, zIndex: 1 }}
-                        />
-                        <input
-                          type="range"
-                          min="1"
-                          max={maxRAM}
-                          value={presetRAM}
-                          onChange={(e) => {
-                            setPresetRAM(parseInt(e.target.value));
-                            setPresetRamTouched(true);
-                          }}
-                          className="absolute inset-0 w-full h-2 appearance-none cursor-pointer slider-custom bg-transparent"
-                          style={{ zIndex: 5 }}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex justify-between text-xs text-text-muted font-mono mt-1">
-                      <span>1GB</span>
-                      <span>{maxRAM}GB</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span>Start server after setup</span>
-                      <p className="text-xs text-text-muted">Launch immediately with the RAM set above</p>
-                    </div>
-                    <ToggleSwitch
-                      checked={presetStartNow}
-                      onChange={(checked) => setPresetStartNow(checked)}
-                      ariaLabel="Start server after setup"
-                    />
-                  </div>
-                  {presetError && (
-                    <div className="text-xs text-red-400 border border-red-500/30 bg-red-500/10 px-3 py-2 rounded">
-                      {presetError}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-          )}
-
-          {/* Application Behavior */}
-          {stepIndex === 3 && (
-          <div className="border border-border rounded p-4">
-            <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-              Application Behavior
-            </h3>
-            <div className="space-y-3 text-text-secondary font-mono text-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Show boot sequence</span>
-                  <p className="text-xs text-text-muted">Display boot animation on launch</p>
-                </div>
-                <ToggleSwitch
-                  checked={showBootSequence}
-                  onChange={(checked) => setShowBootSequence(checked)}
-                  ariaLabel="Show boot sequence"
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Minimize to system tray</span>
-                  <p className="text-xs text-text-muted">Keep app running in background</p>
-                </div>
-                <ToggleSwitch
-                  checked={minimizeToTray}
-                  onChange={(checked) => setMinimizeToTray(checked)}
-                  ariaLabel="Minimize to system tray"
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Start with Windows</span>
-                  <p className="text-xs text-text-muted">Launch automatically on system startup</p>
-                </div>
-                <ToggleSwitch
-                  checked={startWithWindows}
-                  onChange={(checked) => setStartWithWindows(checked)}
-                  ariaLabel="Start with Windows"
-                />
-              </div>
-            </div>
-          </div>
-          )}
-
-          {/* Notifications */}
-          {stepIndex === 4 && (
-          <div className="border border-border rounded p-4">
-            <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-              Notifications
-            </h3>
-            <div className="space-y-3 text-text-secondary font-mono text-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Server status changes</span>
-                  <p className="text-xs text-text-muted">Notify when servers start or stop</p>
-                </div>
-                <ToggleSwitch
-                  checked={notifications.statusChanges}
-                  onChange={(checked) => updateNotification('statusChanges', checked)}
-                  ariaLabel="Server status changes notifications"
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Server crashes</span>
-                  <p className="text-xs text-text-muted">Alert when servers crash unexpectedly</p>
-                </div>
-                <ToggleSwitch
-                  checked={notifications.crashes}
-                  onChange={(checked) => updateNotification('crashes', checked)}
-                  ariaLabel="Server crashes notifications"
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <span>Update available</span>
-                  <p className="text-xs text-text-muted">Notify when app updates are available</p>
-                </div>
-                <ToggleSwitch
-                  checked={notifications.updates}
-                  onChange={(checked) => updateNotification('updates', checked)}
-                  ariaLabel="Update available notifications"
-                />
-              </div>
-            </div>
-          </div>
-          )}
-        </div>
-
-        <div className="flex justify-between flex-shrink-0 pt-4 border-t border-border">
-          <motion.button
-            onClick={handlePrevStep}
-            disabled={stepIndex === 0 || completing}
-            className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-            whileHover={{ scale: stepIndex === 0 || completing ? 1 : 1.02 }}
-            whileTap={{ scale: stepIndex === 0 || completing ? 1 : 0.98 }}
-          >
-            BACK
-          </motion.button>
-          {stepIndex < steps.length - 1 ? (
-            <motion.button
-              onClick={handleNextStep}
-              disabled={completing}
-              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-              whileHover={{ scale: completing ? 1 : 1.02 }}
-              whileTap={{ scale: completing ? 1 : 0.98 }}
-            >
-              NEXT
-            </motion.button>
-          ) : (
-            <motion.button
-              onClick={handleComplete}
-              disabled={completing}
-              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-              whileHover={{ scale: completing ? 1 : 1.02 }}
-              whileTap={{ scale: completing ? 1 : 0.98 }}
-            >
-              {completing ? "COMPLETING..." : "FINISH SETUP"}
-            </motion.button>
-          )}
-        </div>
-      </motion.div>
-    </motion.div>
+        {completing && <div className="wizard-saving"><SetupProgress status={completingStatus} /></div>}
+      </section>
+    </motion.main>
   );
 }

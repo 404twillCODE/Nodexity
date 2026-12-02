@@ -30,7 +30,7 @@ export default function StatusBadge({ status }: StatusBadgeProps) {
       initial={{ opacity: 0, scale: 0.8 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 200, damping: 20 }}
-      className="flex items-center gap-2"
+      className={`app-status app-status-${status.toLowerCase()} flex items-center gap-2`}
     >
       <motion.div
         className={`h-1.5 w-1.5 rounded-full ${getStatusColor()}`}
@@ -43,7 +43,7 @@ export default function StatusBadge({ status }: StatusBadgeProps) {
         }}
       />
       <span className="text-xs font-mono uppercase tracking-wider text-text-secondary">
-        {getStatusText()}
+        {getStatusText().toLowerCase()}
       </span>
     </motion.div>
   );

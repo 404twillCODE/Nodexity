@@ -6,3 +6,7 @@ out/
 .env.local
 App/release/
 release/
+.vite/
+*.tsbuildinfo
+*.log
+archive/local-builds/

@@ -1,537 +1,179 @@
-import { motion } from "framer-motion";
-import { useState, useEffect, useRef } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useState } from "react";
+import "./SetupView.css";
 
-interface Drive {
-  letter: string;
-  label: string;
-  totalGB: number;
-  freeGB: number;
-  usedGB: number;
+type SystemInfo = Awaited<ReturnType<NonNullable<Window["electronAPI"]>["server"]["getSystemInfo"]>>;
+type JavaStatus = { installed: boolean; version: string | null };
+
+const stages = [
+  { name: "CPU", title: "Detecting CPU", description: "Getting to know the processor behind your servers." },
+  { name: "Memory", title: "Detecting memory", description: "Checking how much room your servers have to run." },
+  { name: "Storage", title: "Detecting storage", description: "Finding a home for your servers, worlds, and backups." },
+  { name: "Java", title: "Checking Java", description: "Looking for the runtime that powers Minecraft." },
+];
+
+function ScanIcon({ kind, className = "" }: { kind: number; className?: string }) {
+  return (
+    <svg className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {kind === 0 ? <><rect x="6" y="6" width="12" height="12" rx="2" /><rect x="9" y="9" width="6" height="6" rx="1" /><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3" /></>
+        : kind === 1 ? <><rect x="3" y="6" width="18" height="11" rx="2" /><path d="M7 10v3m5-3v3m5-3v3M6 17v3m4-3v3m4-3v3m4-3v3" /></>
+        : kind === 2 ? <><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="4" /><path d="m12 10 4 4M8 18h.01M11 18h5" /></>
+        : kind === 3 ? <><path d="M5 10h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5Zm12 1h1a3 3 0 0 1 0 6h-1M9 3c-3 2 3 2 0 5m5-5c-3 2 3 2 0 5M4 22h15" /></>
+        : <path d="m5 12 4 4L19 6" />}
+    </svg>
+  );
 }
 
-interface SystemInfo {
-  cpu: {
-    model: string;
-    cores: number;
-    threads: number;
-  };
-  memory: {
-    totalGB: number;
-    freeGB: number;
-    usedGB: number;
-  };
-  drives: Drive[];
-  platform: string;
-  arch: string;
-  hostname: string;
-  java?: {
-    installed: boolean;
-    version: string | null;
-  };
+function UsageBar({ used, total, label, animate }: { used: number; total: number; label: string; animate: boolean }) {
+  const percentage = total > 0 ? Math.max(0, Math.min(100, used / total * 100)) : 0;
+  return (
+    <div className="scan-usage" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percentage)}>
+      <motion.div initial={{ width: animate ? 0 : `${percentage}%` }} animate={{ width: `${percentage}%` }} transition={{ duration: animate ? 0.8 : 0, ease: "easeOut" }} />
+    </div>
+  );
 }
 
-interface SetupViewProps {
-  onNext: () => void;
-}
-
-export default function SetupView({ onNext }: SetupViewProps) {
+export default function SetupView({ onNext }: { onNext: () => void }) {
+  const reduceMotion = useReducedMotion();
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [javaStatus, setJavaStatus] = useState<{ installed: boolean; version: string | null } | null>(null);
-  const [showJavaWarning, setShowJavaWarning] = useState(false);
-  const [scanStepIndex, setScanStepIndex] = useState(0);
-  const [scanComplete, setScanComplete] = useState(false);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const isScrollingRef = useRef(false);
-  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const updateIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const pendingUpdateRef = useRef<SystemInfo | null>(null);
+  const [java, setJava] = useState<JavaStatus | null>(null);
+  const [javaError, setJavaError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [activeStage, setActiveStage] = useState(0);
+  const [revealedCount, setRevealedCount] = useState(0);
+  const [rechecking, setRechecking] = useState(false);
+  const complete = activeStage === stages.length;
+  const ready = complete && !!java?.installed;
 
   useEffect(() => {
-    loadSystemInfo();
-    
-    // Set up real-time updates every 10 seconds (much less frequent to reduce stutter)
-    const startUpdates = () => {
-      if (updateIntervalRef.current) clearInterval(updateIntervalRef.current);
-      updateIntervalRef.current = setInterval(async () => {
-        // Don't run updates at all if scrolling
-        if (isScrollingRef.current || !window.electronAPI) return;
-        
-        try {
-          const info = await window.electronAPI.server.getSystemInfo();
-          // Use requestAnimationFrame for smoother updates
-          requestAnimationFrame(() => {
-            if (!isScrollingRef.current) {
-              setSystemInfo(info);
-            }
-          });
-        } catch (error) {
-          console.error('Failed to load system info:', error);
-        }
-      }, 10000); // 10 seconds - much less frequent
-    };
-
-    startUpdates();
-
-    // Handle scroll events - completely pause updates while scrolling
-    const handleScrollStart = () => {
-      if (!isScrollingRef.current) {
-        isScrollingRef.current = true;
-        // Pause updates completely
-        if (updateIntervalRef.current) {
-          clearInterval(updateIntervalRef.current);
-          updateIntervalRef.current = null;
-        }
+    let cancelled = false;
+    const detect = async () => {
+      const api = window.electronAPI?.server;
+      if (!api) {
+        setError("Open Nodexity on your desktop to scan this computer.");
+        return;
       }
-      
-      // Clear existing timeout
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
+      const [hardware, runtime] = await Promise.allSettled([api.getSystemInfo(), api.checkJava()]);
+      if (cancelled) return;
+      if (hardware.status === "rejected") {
+        setError("We couldn’t read your system information. Try the scan again.");
+        return;
       }
-      
-      // Resume updates after scroll stops
-      scrollTimeoutRef.current = setTimeout(async () => {
-        isScrollingRef.current = false;
-        // Resume updates
-        startUpdates();
-        // Apply any pending updates
-        if (pendingUpdateRef.current) {
-          setSystemInfo(pendingUpdateRef.current);
-          pendingUpdateRef.current = null;
-        }
-        // Re-check Java status when scrolling stops (in case user installed it)
-        if (window.electronAPI) {
-          try {
-            const java = await window.electronAPI.server.checkJava();
-            setJavaStatus(java);
-          } catch (error) {
-            // Silent fail
-          }
-        }
-      }, 500); // Longer delay to ensure scroll is truly stopped
-    };
-
-    const scrollElement = scrollContainerRef.current;
-    if (scrollElement) {
-      scrollElement.addEventListener('scroll', handleScrollStart, { passive: true });
-      // Also listen for wheel events for better detection
-      scrollElement.addEventListener('wheel', handleScrollStart, { passive: true });
-    }
-
-    return () => {
-      if (updateIntervalRef.current) clearInterval(updateIntervalRef.current);
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-      if (scrollElement) {
-        scrollElement.removeEventListener('scroll', handleScrollStart);
-        scrollElement.removeEventListener('wheel', handleScrollStart);
+      setSystemInfo(hardware.value);
+      if (runtime.status === "fulfilled") setJava(runtime.value);
+      else {
+        setJava({ installed: false, version: null });
+        setJavaError(true);
       }
     };
-  }, []);
+    void detect();
+    return () => { cancelled = true; };
+  }, [attempt]);
 
   useEffect(() => {
-    if (!systemInfo) return;
-    if (scanComplete) return;
+    if (!systemInfo || error || complete) return;
+    // Introduce the component first, reveal its real result, then give it time to be read.
+    const reveal = setTimeout(() => setRevealedCount(activeStage + 1), reduceMotion ? 100 : 1000);
+    const advance = setTimeout(() => setActiveStage((stage) => stage + 1), reduceMotion ? 900 : 3100);
+    return () => { clearTimeout(reveal); clearTimeout(advance); };
+  }, [activeStage, systemInfo, error, complete, reduceMotion]);
 
-    const steps = [
-      "Detecting CPU",
-      "Detecting Memory",
-      "Detecting Storage",
-      "Checking Java Runtime",
-      "Finalizing"
-    ];
+  const retry = () => {
+    setError(null);
+    setJavaError(false);
+    setSystemInfo(null);
+    setJava(null);
+    setActiveStage(0);
+    setRevealedCount(0);
+    setAttempt((value) => value + 1);
+  };
 
-    // Pause on Java step if Java is missing
-    const isJavaStep = scanStepIndex >= 3;
-    if (isJavaStep && !javaStatus?.installed) {
-      return;
-    }
-
-    if (scanStepIndex >= steps.length - 1) {
-      setScanComplete(true);
-      return;
-    }
-
-    const timeout = setTimeout(() => {
-      setScanStepIndex((prev) => Math.min(prev + 1, steps.length - 1));
-    }, 900);
-
-    return () => clearTimeout(timeout);
-  }, [systemInfo, javaStatus, scanStepIndex, scanComplete]);
-
-  const loadSystemInfo = async () => {
-    if (!window.electronAPI) {
-      setLoading(false);
-      return;
-    }
-
+  const recheckJava = async () => {
+    const api = window.electronAPI?.server;
+    if (!api) return;
+    setRechecking(true);
     try {
-      const info = await window.electronAPI.server.getSystemInfo();
-      // Check Java status
-      const java = await window.electronAPI.server.checkJava();
-      setJavaStatus(java);
-      
-      // Add Java info to system info
-      const infoWithJava = { ...info, java };
-      
-      // Only update if not scrolling to prevent stutter
-      if (!isScrollingRef.current) {
-        setSystemInfo(infoWithJava);
-      } else {
-        // Queue update for when scrolling stops
-        pendingUpdateRef.current = infoWithJava;
-      }
-    } catch (error) {
-      console.error('Failed to load system info:', error);
+      setJava(await api.checkJava());
+      setJavaError(false);
+    } catch {
+      setJavaError(true);
     } finally {
-      setLoading(false);
+      setRechecking(false);
     }
   };
 
-  const handleNext = () => {
-    // Check if Java is installed
-    if (!javaStatus?.installed) {
-      setShowJavaWarning(true);
-      return;
-    }
-    onNext();
-  };
-
-  const handleDownloadJava = () => {
-    // Open Java download page
-    window.open('https://adoptium.net/', '_blank');
-  };
-
-  if (loading) {
-    return (
-      <div className="h-screen w-screen flex items-center justify-center bg-background">
-        <div className="text-text-secondary font-mono text-sm">
-          Detecting system specifications...
-        </div>
-      </div>
-    );
-  }
-
-  const scanSteps = [
-    { key: "cpu", label: "Detecting CPU" },
-    { key: "memory", label: "Detecting Memory" },
-    { key: "storage", label: "Detecting Storage" },
-    { key: "java", label: "Checking Java Runtime" },
-    { key: "final", label: "Finalizing" }
-  ];
+  const title = error ? "Let’s try that again" : complete ? (ready ? "System scan complete" : "One more thing: Java") : stages[activeStage].title;
+  const description = error || (complete
+    ? ready ? "Your system is detected. Next, choose how you want to set up Nodexity." : "Your hardware is ready. Install Java, then check again to continue."
+    : stages[activeStage].description);
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="h-screen w-screen flex items-center justify-center bg-background p-8 overflow-hidden"
-    >
-      <motion.div
-        className="relative border border-border bg-background-secondary p-8 max-w-2xl w-full max-h-[90vh] flex flex-col rounded"
-        whileHover={{ 
-          borderColor: 'rgba(46, 242, 162, 0.2)',
-          transition: { duration: 0.3 }
-        }}
-        style={{ 
-          borderColor: 'rgba(26, 26, 26, 1)',
-          backgroundColor: 'rgba(17, 17, 17, 1)',
-        }}
-      >
-        <div className="mb-6 flex-shrink-0">
-          <h1 className="text-3xl font-semibold text-text-primary font-mono mb-2">
-            WELCOME TO NODEXITY
-          </h1>
-          <p className="text-text-secondary font-mono text-sm">
-            First-time setup - System detection
-          </p>
-        </div>
+    <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="setup-scan">
+      <section className="scan-shell" aria-label="First-time system setup">
+        <header className="scan-header">
+          <div className="scan-brand"><span className="scan-brand-mark"><ScanIcon kind={0} /></span> NODEXITY</div>
+          <span className="scan-eyebrow">FIRST-TIME SETUP <span>/</span> 01</span>
+        </header>
 
-        <div className="mb-6 border border-border rounded p-4">
-          <div className="text-xs font-mono uppercase tracking-wider text-text-muted mb-3">
-            System Scan
+        <div className="scan-body custom-scrollbar">
+          <div className="scan-intro"><span className="scan-eyebrow">WELCOME TO NODEXITY</span><span className="scan-private">Local scan · stays on this computer</span></div>
+          <div className="scan-hero">
+            <div className={`scan-emblem ${!complete && !error && !reduceMotion ? "is-scanning" : ""} ${complete && !ready ? "needs-java" : ""}`}>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={complete ? "complete" : activeStage} initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.8 }} transition={{ duration: reduceMotion ? 0 : 0.25 }}>
+                  <ScanIcon kind={complete && ready ? 4 : Math.min(activeStage, 3)} />
+                </motion.span>
+              </AnimatePresence>
+            </div>
+            <div className="scan-heading-area" aria-live="polite" aria-atomic="true">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div key={title} initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }} transition={{ duration: reduceMotion ? 0 : 0.25 }}>
+                  <h1>{title}</h1>
+                  <p>{description}</p>
+                </motion.div>
+              </AnimatePresence>
+            </div>
           </div>
-          <div className="space-y-2">
-            {scanSteps.map((step, index) => {
-              const isActive = index === scanStepIndex;
-              const isDone = index < scanStepIndex || scanComplete;
-              const isJavaBlocked = step.key === "java" && !javaStatus?.installed && index <= scanStepIndex;
 
-              return (
-                <div
-                  key={step.key}
-                  className={`flex items-center justify-between text-sm font-mono ${
-                    isJavaBlocked ? "text-red-300" : isDone ? "text-accent" : isActive ? "text-text-primary" : "text-text-muted"
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${
-                      isJavaBlocked ? "bg-red-400" : isDone ? "bg-accent" : isActive ? "bg-text-primary" : "bg-border"
-                    }`} />
-                    {step.label}
-                  </span>
-                  <span className="text-xs">
-                    {isJavaBlocked ? "Action needed" : isDone ? "Done" : isActive ? "Running..." : "Queued"}
-                  </span>
-                </div>
-              );
+          <ol className="scan-stages" aria-label="System scan progress">
+            {stages.map((stage, index) => {
+              const done = revealedCount > index;
+              const active = !complete && activeStage === index;
+              const warning = done && index === 3 && !java?.installed;
+              return <li key={stage.name} className={`${done ? "is-done" : ""} ${active ? "is-active" : ""} ${warning ? "has-warning" : ""}`} aria-current={active ? "step" : undefined}>
+                <span className="scan-stage-track"><motion.span initial={false} animate={{ scaleX: done ? 1 : active ? 0.35 : 0 }} transition={{ duration: reduceMotion ? 0 : 0.6 }} /></span>
+                <span className="scan-stage-label"><span>{done ? (warning ? "!" : "✓") : `0${index + 1}`} <span>{stage.name}</span></span><span>{done ? warning ? "Needs Java" : "Detected" : active ? "Scanning" : "Up next"}</span></span>
+              </li>;
+            })}
+          </ol>
+
+          <div className="scan-results" aria-label="Detected system specifications">
+            {stages.map((stage, index) => {
+              const revealed = revealedCount > index && !!systemInfo;
+              return <div key={stage.name} className={`scan-result-slot ${revealed ? "is-revealed" : ""}`}>
+                <AnimatePresence mode="wait">
+                  {revealed && systemInfo ? <motion.article key="result" className={`scan-result ${activeStage === index ? "just-detected" : ""}`} initial={{ opacity: 0, y: reduceMotion ? 0 : 18, filter: reduceMotion ? "none" : "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: reduceMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}>
+                    <div className="scan-result-header"><span><ScanIcon kind={index} />{index === 0 ? "Processor" : index === 3 ? "Java runtime" : stage.name}</span><span className={index === 3 && !java?.installed ? "scan-warning-text" : "scan-detected-mark"}>{index === 3 && !java?.installed ? "ACTION NEEDED" : "DETECTED"}</span></div>
+                    {index === 0 && <><h2 className="scan-cpu-name">{systemInfo.cpu.model}</h2><div className="scan-facts"><span><strong>{systemInfo.cpu.cores}</strong> cores</span><span><strong>{systemInfo.cpu.threads}</strong> threads</span><span>{systemInfo.arch}</span></div></>}
+                    {index === 1 && <><h2 className="scan-big-value">{systemInfo.memory.totalGB}<span>GB RAM</span></h2><div className="scan-stat-row"><span><strong>{systemInfo.memory.freeGB} GB</strong> available</span><span>{systemInfo.memory.usedGB} GB in use</span></div><UsageBar used={systemInfo.memory.usedGB} total={systemInfo.memory.totalGB} label="Memory in use" animate={!reduceMotion} /></>}
+                    {index === 2 && (systemInfo.drives.length ? <div className="scan-drives custom-scrollbar">{systemInfo.drives.map((drive, driveIndex) => <div className="scan-drive" key={`${drive.letter}-${driveIndex}`}><div className="scan-stat-row"><strong title={drive.label}>{drive.letter} {drive.label !== drive.letter ? drive.label : "Local drive"}</strong><span>{drive.totalGB} GB</span></div><UsageBar used={drive.usedGB} total={drive.totalGB} label={`${drive.letter} storage in use`} animate={!reduceMotion} /><div className="scan-drive-free">{drive.freeGB} GB available</div></div>)}</div> : <p className="scan-empty-note">No local drives reported. You can choose a storage folder in the next step.</p>)}
+                    {index === 3 && (java?.installed ? <><h2 className="scan-big-value"><span className="scan-java-check">✓</span> Java <span>{java.version || "Installed"}</span></h2><p className="scan-empty-note">Runtime found. The Java version needed depends on your Minecraft version.</p></> : <><h2 className="scan-cpu-name">{javaError ? "Couldn’t check Java" : "Java isn’t installed yet"}</h2><p className="scan-empty-note">Minecraft needs Java to start a server.</p><div className="scan-java-actions"><button className="scan-small-button" onClick={() => window.open("https://adoptium.net/", "_blank", "noopener,noreferrer")}>Get Java ↗</button><button className="scan-small-button" onClick={() => void recheckJava()} disabled={rechecking}>{rechecking ? "Checking…" : "Check again"}</button></div></>)}
+                  </motion.article> : <motion.div key="placeholder" className="scan-placeholder" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.15 }} aria-hidden="true"><ScanIcon kind={index} /><span>{index === 0 ? "Your processor" : index === 1 ? "Your memory" : index === 2 ? "Your storage" : "Java runtime"}</span><span className="scan-placeholder-line" /></motion.div>}
+                </AnimatePresence>
+              </div>;
             })}
           </div>
         </div>
 
-        {systemInfo && (
-          <div 
-            ref={scrollContainerRef}
-            className="space-y-6 mb-6 flex-1 custom-scrollbar"
-            style={{ 
-              overflowY: 'auto',
-              overflowX: 'hidden',
-              minHeight: 0,
-              paddingRight: '8px'
-            }}
-          >
-            {/* CPU Info */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: scanStepIndex > 0 || scanComplete ? 1 : 0, y: scanStepIndex > 0 || scanComplete ? 0 : 12 }}
-              transition={{ type: "spring", stiffness: 120, damping: 18 }}
-              className="border border-border rounded p-4"
-            >
-              <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-                Processor
-              </h3>
-              <div className="space-y-2 text-text-secondary font-mono text-sm">
-                <div className="flex justify-between">
-                  <span>Model:</span>
-                  <span className="text-text-primary">{systemInfo.cpu.model}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Cores:</span>
-                  <span className="text-text-primary">{systemInfo.cpu.cores}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Threads:</span>
-                  <span className="text-text-primary">{systemInfo.cpu.threads}</span>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Memory Info */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: scanStepIndex > 1 || scanComplete ? 1 : 0, y: scanStepIndex > 1 || scanComplete ? 0 : 12 }}
-              transition={{ type: "spring", stiffness: 120, damping: 18 }}
-              className="border border-border rounded p-4"
-            >
-              <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-                Memory
-              </h3>
-              <div className="space-y-2 text-text-secondary font-mono text-sm">
-                <div className="flex justify-between">
-                  <span>Total:</span>
-                  <span className="text-text-primary">
-                    {systemInfo.memory.totalGB} GB
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Available:</span>
-                  <span className="text-text-primary">
-                    {systemInfo.memory.freeGB} GB
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Used:</span>
-                  <span className="text-text-primary">
-                    {systemInfo.memory.usedGB} GB
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <div className="w-full bg-background-secondary h-2 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-accent transition-all duration-300 ease-out"
-                      style={{ width: `${(systemInfo.memory.usedGB / systemInfo.memory.totalGB) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Storage Info - Individual Drives */}
-            {systemInfo.drives && systemInfo.drives.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: scanStepIndex > 2 || scanComplete ? 1 : 0, y: scanStepIndex > 2 || scanComplete ? 0 : 12 }}
-                transition={{ type: "spring", stiffness: 120, damping: 18 }}
-                className="border border-border rounded p-4"
-              >
-                <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-                  Storage
-                </h3>
-                <div className="space-y-4">
-                  {systemInfo.drives.map((drive, index) => (
-                    <div key={`${drive.letter}-${index}`} className="space-y-2">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-text-primary font-mono font-semibold text-sm">
-                          {drive.letter} {drive.label !== drive.letter && `(${drive.label})`}
-                        </span>
-                      </div>
-                      <div className="space-y-1.5 text-text-secondary font-mono text-xs">
-                        <div className="flex justify-between">
-                          <span>Total:</span>
-                          <span className="text-text-primary">
-                            {drive.totalGB} GB
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Available:</span>
-                          <span className="text-text-primary">
-                            {drive.freeGB} GB
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Used:</span>
-                          <span className="text-text-primary">
-                            {drive.usedGB} GB
-                          </span>
-                        </div>
-                        <div className="mt-2">
-                          <div className="w-full bg-background-secondary h-2 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-accent transition-all duration-300 ease-out"
-                              style={{ width: `${(drive.usedGB / drive.totalGB) * 100}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      {index < systemInfo.drives.length - 1 && (
-                        <div className="border-t border-border my-3"></div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-
-            {/* Java Info */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: scanStepIndex >= 3 ? 1 : 0, y: scanStepIndex >= 3 ? 0 : 12 }}
-              transition={{ type: "spring", stiffness: 120, damping: 18 }}
-              className="border border-border rounded p-4"
-            >
-              <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-                Java Runtime
-              </h3>
-              <div className="space-y-2 text-text-secondary font-mono text-sm">
-                <div className="flex justify-between items-center">
-                  <span>Status:</span>
-                  {javaStatus?.installed ? (
-                    <span className="text-green-400 font-semibold">INSTALLED</span>
-                  ) : (
-                    <span className="text-red-400 font-semibold">NOT INSTALLED</span>
-                  )}
-                </div>
-                {javaStatus?.installed && javaStatus?.version && (
-                  <div className="flex justify-between">
-                    <span>Version:</span>
-                    <span className="text-text-primary">{javaStatus.version}</span>
-                  </div>
-                )}
-                {!javaStatus?.installed && (
-                  <div className="mt-3 pt-3 border-t border-border">
-                    <p className="text-xs text-text-muted mb-2">
-                      Java is required to run Minecraft servers. Download Java to continue.
-                    </p>
-                    <motion.button
-                      onClick={handleDownloadJava}
-                      className="btn-primary text-xs"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      DOWNLOAD JAVA
-                    </motion.button>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-
-            {/* System Info */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: scanComplete ? 1 : 0, y: scanComplete ? 0 : 12 }}
-              transition={{ type: "spring", stiffness: 120, damping: 18 }}
-              className="border border-border rounded p-4"
-            >
-              <h3 className="text-sm font-semibold text-text-primary font-mono mb-3 uppercase tracking-wider">
-                System
-              </h3>
-              <div className="space-y-2 text-text-secondary font-mono text-sm">
-                <div className="flex justify-between">
-                  <span>Platform:</span>
-                  <span className="text-text-primary">{systemInfo.platform}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Architecture:</span>
-                  <span className="text-text-primary">{systemInfo.arch}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Hostname:</span>
-                  <span className="text-text-primary">{systemInfo.hostname}</span>
-                </div>
-              </div>
-            </motion.div>
+        <footer className="scan-footer">
+          <span role="status" className={ready ? "scan-ready" : ""}><span className="scan-status-dot" />{error ? "Scan paused" : complete ? ready ? "All checks complete" : "Java needs your attention" : `${revealedCount} of 4 checks complete`}</span>
+          <div className="scan-footer-actions">
+            {complete && <button className="scan-replay" onClick={() => { setRevealedCount(0); setActiveStage(0); }}>Replay scan</button>}
+            {error ? <button className="scan-continue" onClick={retry}>Try again <span aria-hidden="true">↻</span></button> : <button className="scan-continue" disabled={!ready} onClick={onNext}>Continue <span aria-hidden="true">→</span></button>}
           </div>
-        )}
-
-        <div className="flex justify-end flex-shrink-0 pt-4 border-t border-border">
-          <motion.button
-            onClick={handleNext}
-            disabled={!scanComplete || !javaStatus?.installed}
-            className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-          >
-            CONTINUE
-          </motion.button>
-        </div>
-
-        {/* Java Warning Modal */}
-        {showJavaWarning && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="border border-border bg-background-secondary p-6 rounded max-w-md w-full mx-4"
-            >
-              <h3 className="text-xl font-semibold text-text-primary font-mono mb-4">
-                Java Required
-              </h3>
-              <p className="text-text-secondary font-mono text-sm mb-6">
-                Java is not installed on your system. Java is required to run Minecraft servers.
-                Please download and install Java before continuing.
-              </p>
-              <div className="flex gap-3 justify-end">
-                <motion.button
-                  onClick={() => setShowJavaWarning(false)}
-                  className="btn-secondary"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  CANCEL
-                </motion.button>
-                <motion.button
-                  onClick={handleDownloadJava}
-                  className="btn-primary"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  DOWNLOAD JAVA
-                </motion.button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </motion.div>
-    </motion.div>
+        </footer>
+      </section>
+    </motion.main>
   );
 }
-

@@ -188,10 +188,10 @@ const AggregateStatsPanel = memo(function AggregateStatsPanel({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="border border-border bg-background-secondary/40 rounded p-6 mb-6"
+      className="app-metrics"
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded border border-border bg-background-secondary/60 px-5 py-4">
+      <div className="app-metrics-grid">
+        <div className="app-metric">
           <div className="flex items-center gap-2 text-xs text-text-muted font-mono uppercase tracking-wider mb-2">
             <svg className="h-4 w-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <rect x="7" y="7" width="10" height="10" rx="2" />
@@ -209,7 +209,7 @@ const AggregateStatsPanel = memo(function AggregateStatsPanel({
             />
           </div>
         </div>
-        <div className="rounded border border-border bg-background-secondary/60 px-5 py-4">
+        <div className="app-metric">
           <div className="flex items-center gap-2 text-xs text-text-muted font-mono uppercase tracking-wider mb-2">
             <svg className="h-4 w-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <rect x="3" y="7" width="18" height="10" rx="2" />
@@ -230,7 +230,7 @@ const AggregateStatsPanel = memo(function AggregateStatsPanel({
             />
           </div>
         </div>
-        <div className="rounded border border-border bg-background-secondary/60 px-5 py-4">
+        <div className="app-metric">
           <div className="flex items-center gap-2 text-xs text-text-muted font-mono uppercase tracking-wider mb-2">
             <svg className="h-4 w-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -254,7 +254,7 @@ const AggregateStatsPanel = memo(function AggregateStatsPanel({
             />
           </div>
         </div>
-        <div className="rounded border border-border bg-background-secondary/60 px-5 py-4">
+        <div className="app-metric">
           <div className="flex items-center gap-2 text-xs text-text-muted font-mono uppercase tracking-wider mb-2">
             <svg className="h-4 w-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -264,7 +264,7 @@ const AggregateStatsPanel = memo(function AggregateStatsPanel({
             Players
           </div>
           <div className="text-2xl font-semibold text-text-primary font-mono">
-            {aggregateStats.totalPlayersOnline} / {aggregateStats.totalPlayersMax}
+            {aggregateStats.totalPlayersOnline}{aggregateStats.totalPlayersMax > 0 ? ` / ${aggregateStats.totalPlayersMax}` : ""}
           </div>
           <div className="mt-3 h-1.5 w-full rounded-full bg-background-secondary">
             <div
@@ -298,11 +298,12 @@ export default function ServerList({ onServerClick }: ServerListProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const isScrollingRef = useRef(false);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const [statsReady, setStatsReady] = useState(false);
   const [refreshMs, setRefreshMs] = useState(2000);
+  const [search, setSearch] = useState("");
+  const filteredServers = servers.filter((server) => `${server.name} ${server.version} ${server.status}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   const handleStart = async (serverName: string) => {
-    const server = servers.find(s => s.name === serverName);
+    const server = servers.find(s => s.id === serverName);
     const ramGB = server?.ramGB || 4;
     const result = await startServer(serverName, ramGB);
     if (!result.success) {
@@ -324,10 +325,6 @@ export default function ServerList({ onServerClick }: ServerListProps) {
       });
     }
   };
-
-  useEffect(() => {
-    setStatsReady(false);
-  }, [servers.length]);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -381,20 +378,21 @@ export default function ServerList({ onServerClick }: ServerListProps) {
   }, []);
 
   return (
-    <div ref={scrollRef} className="h-full overflow-y-auto p-8 custom-scrollbar">
+    <div ref={scrollRef} className="app-page app-dashboard h-full overflow-y-auto p-8 custom-scrollbar">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 100, damping: 15 }}
-        className="mb-8"
+        className="app-page-header"
       >
         <div className="flex items-center justify-between mb-4">
           <div>
+            <span className="app-eyebrow">WORKSPACE OVERVIEW</span>
             <h1 className="text-3xl font-semibold text-text-primary font-mono mb-2">
-              SERVERS
+              Your servers
             </h1>
             <p className="text-text-secondary font-mono text-sm">
-              Manage your Minecraft server instances
+              Start a server, open its overview, and find everything you need to join and manage your world.
             </p>
           </div>
           <div className="flex items-center gap-4">
@@ -414,9 +412,10 @@ export default function ServerList({ onServerClick }: ServerListProps) {
           getSystemContext={getSystemContext}
           isScrollingRef={isScrollingRef}
           refreshMs={refreshMs}
-          onReady={() => setStatsReady(true)}
         />
       )}
+
+      {!loading && servers.length > 0 && <div className="app-library-toolbar"><div><span className="app-eyebrow">SERVER LIBRARY</span><p>{servers.length} {servers.length === 1 ? "server" : "servers"}<span>·</span>{servers.filter((server) => server.status === "RUNNING").length} running</p></div><label className="app-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg><input type="search" aria-label="Find a server" placeholder="Find a server…" value={search} onChange={(event) => setSearch(event.target.value)} /></label></div>}
 
       {loading ? (
         <motion.div
@@ -431,30 +430,22 @@ export default function ServerList({ onServerClick }: ServerListProps) {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: "spring", stiffness: 100, damping: 15 }}
-          className="system-card p-12 text-center"
+          className="system-card app-empty-state p-12 text-center"
         >
           <div className="mb-6">
-            <div className="text-6xl mb-4 opacity-20">⚡</div>
+            <div className="app-empty-icon" aria-hidden="true">◇</div>
             <h2 className="text-xl font-semibold text-text-primary font-mono mb-2">
-              NO SERVERS FOUND
+              Your next world starts here
             </h2>
             <p className="text-text-muted font-mono text-sm mb-6">
-              Create your first server to get started with Nodexity
+              Choose Create server for guided setup. Nodexity prepares the files, then shows you how to join Minecraft.
             </p>
           </div>
           <CreateServerButton />
         </motion.div>
-      ) : !statsReady ? (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="system-card p-6 text-center"
-        >
-          <div className="text-text-muted font-mono text-sm">Loading server stats...</div>
-        </motion.div>
-      ) : (
-        <div className="space-y-4">
-          {servers.map((server, index) => (
+      ) : filteredServers.length === 0 ? <div className="system-card app-empty-state"><h2>No matching servers</h2><p>Try a different name, version, or status.</p><button className="btn-secondary" onClick={() => setSearch("")}>Clear search</button></div> : (
+        <div className="app-server-grid">
+          {filteredServers.map((server, index) => (
             <motion.div
               key={server.id}
               initial={{ opacity: 0, x: -20 }}

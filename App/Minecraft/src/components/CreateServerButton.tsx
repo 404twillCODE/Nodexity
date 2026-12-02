@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
+import { createPortal } from "react-dom";
 import { useState, useEffect, useRef, useCallback } from "react";
 import ToggleSwitch from "./ToggleSwitch";
+import SetupProgress from "./SetupProgress";
 import { useServerManager } from "../hooks/useServerManager";
 
 type ServerType = 'paper' | 'spigot' | 'vanilla' | 'fabric' | 'forge' | 'purpur' | 'velocity' | 'waterfall' | 'bungeecord' | 'manual';
@@ -538,8 +540,8 @@ export default function CreateServerButton() {
     const stepNumber = isPreset || isImport ? 1 : (createStep + 1);
     const stepTotal = isPreset || isImport ? 1 : 3;
 
-    return (
-      <div className="fixed inset-0 flex items-center justify-center z-50 p-8" style={{ pointerEvents: 'auto' }}>
+    return createPortal(
+      <div className="nodexity-app app-modal-layer fixed inset-0 flex items-center justify-center z-50 p-8" style={{ pointerEvents: 'auto' }}>
         <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={handleCancel}></div>
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
@@ -549,15 +551,12 @@ export default function CreateServerButton() {
           onClick={(e) => e.stopPropagation()}
         >
         {isCreating && (
-          <div className="absolute inset-0 z-20 bg-background/70 backdrop-blur-sm flex items-center justify-center">
-            <div className="flex items-center gap-3 text-text-primary font-mono text-sm">
-              <div className="h-5 w-5 rounded-full border-2 border-accent border-t-transparent animate-spin"></div>
-              {creatingStatus}
-            </div>
+          <div className="app-create-progress absolute inset-0 z-20 bg-background/70 backdrop-blur-sm flex items-center justify-center">
+            <SetupProgress status={creatingStatus} title="Preparing your next world" />
           </div>
         )}
         <h3 className="text-lg font-semibold text-text-primary font-mono">
-          CREATE SERVER
+          Create server
         </h3>
         <div className="flex items-center justify-between text-xs text-text-muted font-mono mt-2 mb-6">
           <span>Step {stepNumber} of {stepTotal}</span>
@@ -565,6 +564,7 @@ export default function CreateServerButton() {
         </div>
         
         <div className="space-y-6 relative z-10">
+          {createStep === 0 && !isCreating && <div className="create-flow-picker" aria-label="Server setup method">{[{ label: 'Easy setup', preset: true, imported: false }, { label: 'Custom setup', preset: false, imported: false }, { label: 'Import a server', preset: false, imported: true }].map(flow => <button key={flow.label} type="button" aria-pressed={showPresetFlow === flow.preset && showImportFlow === flow.imported} onClick={() => { setShowPresetFlow(flow.preset); setShowImportFlow(flow.imported); setErrorMessage(null); setPresetError(null); }}>{flow.label}</button>)}</div>}
           {/* Warning/Error Messages */}
           {(warningMessage || errorMessage || presetError) && (
             <div className={`p-4 rounded-lg border ${
@@ -716,10 +716,10 @@ export default function CreateServerButton() {
           {createStep === 0 && showPresetFlow && !showImportFlow && (
             <div>
               <label className="block text-sm text-text-secondary font-mono mb-3">
-                Preset Server
+                Let’s make your first server
               </label>
               <p className="text-xs text-text-muted font-mono mb-4">
-                Create a server with a recommended configuration (plugins or cross-play) in one go.
+                Pick how you want to play, name your server, and create it. Nodexity downloads and prepares the files for you. Use Custom setup if you need a specific server type.
               </p>
 
               <div className="space-y-4">
@@ -737,7 +737,7 @@ export default function CreateServerButton() {
                       disabled={isCreating}
                     >
                       <span className="font-mono font-medium text-text-primary">Paper + Plugins</span>
-                      <p className="text-xs text-text-muted mt-0.5">EssentialsX, LuckPerms, WorldEdit, Chunky</p>
+                      <p className="text-xs text-text-muted mt-0.5">Tools for permissions, building, and world preparation. Includes EssentialsX, LuckPerms, WorldEdit, and Chunky.</p>
                     </button>
                     <button
                       type="button"
@@ -750,7 +750,7 @@ export default function CreateServerButton() {
                       disabled={isCreating}
                     >
                       <span className="font-mono font-medium text-text-primary">Vanilla</span>
-                      <p className="text-xs text-text-muted mt-0.5">Clean vanilla Minecraft server</p>
+                      <p className="text-xs text-text-muted mt-0.5">The original Minecraft experience. A simple choice for a first server.</p>
                     </button>
                     <button
                       type="button"
@@ -812,7 +812,7 @@ export default function CreateServerButton() {
 
                 {/* RAM Allocation */}
                 <div className="text-text-secondary font-mono text-sm">
-                  <label className="block mb-2 text-text-primary">RAM Allocation: {ramGB}GB</label>
+                  <label className="block mb-2 text-text-primary">Server memory: {ramGB} GB</label>
                   <div className="flex items-center gap-4 relative">
                     <div className="flex-1 relative h-2">
                       {/* Filled portion - stops just before thumb */}
@@ -844,7 +844,7 @@ export default function CreateServerButton() {
 
                 {/* Server Port */}
                 <div className="text-text-secondary font-mono text-sm">
-                  <label className="block mb-2 text-text-primary">Server Port</label>
+                  <label className="block mb-2 text-text-primary">Connection port</label>
                   <input
                     type="number"
                     min="1024"
@@ -1221,7 +1221,7 @@ export default function CreateServerButton() {
 
               {/* RAM Allocation */}
               <div className="text-text-secondary font-mono text-sm">
-                <label className="block mb-2 text-text-primary">RAM Allocation: {ramGB}GB</label>
+                <label className="block mb-2 text-text-primary">Server memory: {ramGB} GB</label>
                 <div className="flex items-center gap-4 relative">
                   <div className="flex-1 relative h-2">
                     {/* Filled portion - calculated dynamically to stop at thumb */}
@@ -1253,7 +1253,7 @@ export default function CreateServerButton() {
 
               {/* Server Port */}
               <div className="text-text-secondary font-mono text-sm">
-                <label className="block mb-2 text-text-primary">Server Port</label>
+                <label className="block mb-2 text-text-primary">Connection port</label>
                 <input
                   type="number"
                   min="1024"
@@ -1330,7 +1330,7 @@ export default function CreateServerButton() {
               whileTap={{ scale: (isCreating || !serverName.trim() || (presetVersions.length > 0 && !presetVersion)) ? 1 : 0.98 }}
               style={{ pointerEvents: 'auto' }}
             >
-              {isCreating ? "CREATING..." : "CREATE PRESET"}
+              {isCreating ? "CREATING..." : "Create server"}
             </motion.button>
           ) : createStep < 2 ? (
             <motion.button
@@ -1369,7 +1369,8 @@ export default function CreateServerButton() {
           </motion.button>
         </div>
       </motion.div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
@@ -1377,6 +1378,8 @@ export default function CreateServerButton() {
     <motion.button
       onClick={() => {
         setShowInput(true);
+        setShowPresetFlow(true);
+        setShowImportFlow(false);
         setCreateStep(0);
         setErrorMessage(null);
         setWarningMessage(null);
@@ -1387,7 +1390,7 @@ export default function CreateServerButton() {
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
     >
-      CREATE SERVER
+      Create server
     </motion.button>
   );
 }

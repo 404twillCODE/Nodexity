@@ -3,12 +3,15 @@
  */
 const { spawn, execSync, execFile } = require('child_process');
 const fs = require('fs').promises;
+const fsSync = require('fs');
 const path = require('path');
 const os = require('os');
 const net = require('net');
 
 const config = require('./config');
 const downloads = require('./downloads');
+const javaRuntime = require('./java-runtime');
+const pendingStarts = new Set();
 
 const serverProcesses = new Map();
 const cpuUsageTracking = new Map();
@@ -116,35 +119,8 @@ async function findAvailablePort(startPort, maxAttempts = 50) {
 
 // Java detection
 async function checkJava() {
-  return new Promise((resolve) => {
-    const javaProcess = spawn('java', ['-version']);
-    let output = '';
-    let errorOutput = '';
-
-    javaProcess.stdout.on('data', (data) => {
-      output += data.toString();
-    });
-
-    javaProcess.stderr.on('data', (data) => {
-      errorOutput += data.toString();
-    });
-
-    javaProcess.on('close', (code) => {
-      const fullOutput = output + errorOutput;
-      if (code === 0 || fullOutput.includes('version')) {
-        // Parse version from output
-        const versionMatch = fullOutput.match(/version\s+"?(\d+\.\d+\.\d+)/i);
-        const version = versionMatch ? versionMatch[1] : 'unknown';
-        resolve({ installed: true, version });
-      } else {
-        resolve({ installed: false, version: null });
-      }
-    });
-
-    javaProcess.on('error', () => {
-      resolve({ installed: false, version: null });
-    });
-  });
+  const { selected } = await javaRuntime.findJava(0, true);
+  return { installed: !!selected, version: selected?.version || null };
 }
 
 async function waitForProcessExit(proc, timeoutMs = 10000) {
@@ -409,140 +385,113 @@ async function createServer(serverName = 'default', serverType = 'paper', versio
 
 // Start server
 async function startServer(serverName, ramGB = null) {
+  if (pendingStarts.has(serverName)) return { success: false, error: 'Server is already starting' };
+  pendingStarts.add(serverName);
   try {
-    // Get custom servers directory from settings, or use default
     const settings = await config.getAppSettings();
     const serversDir = settings.serversDirectory || config.SERVERS_DIR;
-    const serverPath = path.join(serversDir, serverName);
-    
-    // Check if server directory exists
-    try {
-      await fs.access(serverPath);
-    } catch {
-      return { success: false, error: 'Server directory not found. Please create the server first.' };
-    }
-    
-    // Find server jar - use config jarFile (Fabric may be in .fabric/server/), else scan root
     const serverConfig = await config.getServerConfig(serverName);
+    const serverPath = serverConfig?.path || path.join(serversDir, serverName);
+    try { await fs.access(serverPath); }
+    catch { throw new Error('Server directory not found. Please create the server first.'); }
+
+    if (serverConfig?.pid && isPidAlive(serverConfig.pid)) throw new Error('Server is already running');
+    const existing = serverProcesses.get(serverName);
+    if (existing && !existing.killed && existing.exitCode === null) throw new Error('Server is already running');
+
     let jarFile = serverConfig?.jarFile;
     if (!jarFile) {
       const files = await fs.readdir(serverPath);
-      jarFile = files.find(f => f.endsWith('.jar') && !f.toLowerCase().includes('fabric-installer'));
+      jarFile = files.find((file) => file.endsWith('.jar') && !file.toLowerCase().includes('fabric-installer'));
     }
+    if (!jarFile) throw new Error('Server jar not found. Please create the server first.');
     const jarPath = path.isAbsolute(jarFile) ? jarFile : path.join(serverPath, jarFile);
-    try {
-      await fs.access(jarPath);
-    } catch {
-      return { success: false, error: 'Server jar not found. Please create the server first.' };
+    try { await fs.access(jarPath); }
+    catch { throw new Error('Server jar not found. Please create the server first.'); }
+
+    const minimum = javaRuntime.requiredJavaMajor(serverConfig);
+    const runtimes = await javaRuntime.findJava(minimum);
+    const selected = runtimes.selected;
+    if (!selected) {
+      const found = runtimes.installed.map((runtime) => `Java ${runtime.major}`).join(', ') || 'no Java runtime';
+      throw new Error(`${serverConfig?.serverType || 'Minecraft'} ${serverConfig?.version || ''} requires Java ${minimum || '8'} or newer. Found ${found}. Install a compatible Java runtime before starting.`);
     }
 
-    // Check if already running
-    if (serverConfig?.pid && isPidAlive(serverConfig.pid)) {
-      return { success: false, error: 'Server is already running' };
-    }
-
-    if (serverProcesses.has(serverName)) {
-      const existingProcess = serverProcesses.get(serverName);
-      // Check if process is still alive
-      if (existingProcess && !existingProcess.killed && existingProcess.pid) {
-        return { success: false, error: 'Server is already running' };
-      } else {
-        // Process is dead, remove it
-        serverProcesses.delete(serverName);
-        clearPlayerCountStream(serverName);
-      }
-    }
-
-    // Get RAM from config or use provided/default
-    if (serverConfig?.pid && !isPidAlive(serverConfig.pid)) {
-      await config.saveServerConfig(serverName, { ...serverConfig, pid: undefined, status: 'STOPPED' });
-    }
     const serverRAM = config.normalizeRamGB(ramGB, serverConfig?.ramGB || 4);
-    
-    // Update status to STARTING
-    await config.saveServerConfig(serverName, {
-      ...serverConfig,
-      status: 'STARTING',
-      ramGB: serverRAM
+    const ramMB = Math.round(serverRAM * 1024);
+    const logsDir = path.join(serverPath, 'logs');
+    await fs.mkdir(logsDir, { recursive: true });
+    const logStream = fsSync.createWriteStream(path.join(logsDir, 'nodexity-startup.log'), { flags: 'w' });
+    logStream.on('error', () => {});
+    logStream.write(`[Nodexity] Starting with Java ${selected.version}\n`);
+    let output = '';
+    let ready = false;
+    let closing = false;
+    let persistedStart = Promise.resolve();
+    let resolveStartup;
+    let settled = false;
+    let startupTimer;
+    const startupResult = new Promise((resolve) => { resolveStartup = resolve; });
+    const settle = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(startupTimer);
+      resolveStartup(result);
+    };
+    const javaProcess = spawn(selected.path, [`-Xms${ramMB}M`, `-Xmx${ramMB}M`, '-jar', jarPath, 'nogui'], {
+      cwd: path.dirname(jarPath), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
     });
-
-    const ramMB = serverRAM * 1024;
-    // Fabric jar in .fabric/server/ must run with cwd = that directory for classpath
-    const runCwd = path.dirname(jarPath);
-    
-    const javaProcess = spawn('java', [
-      `-Xms${ramMB}M`,
-      `-Xmx${ramMB}M`,
-      '-jar',
-      jarPath,
-      'nogui'
-    ], {
-      cwd: runCwd,
-      stdio: ['pipe', 'pipe', 'pipe']
-    });
-
     serverProcesses.set(serverName, javaProcess);
-
-    // Handle process events
-    javaProcess.on('exit', async (code) => {
-      serverProcesses.delete(serverName);
+    const capture = (chunk) => {
+      const text = chunk.toString();
+      output = (output + text).slice(-16000);
+      logStream.write(text);
+      feedServerOutput(serverName, text);
+      if (!ready && /Done \(/.test(output)) {
+        ready = true;
+        void (async () => {
+          await persistedStart;
+          if (closing) return;
+          const current = await config.getServerConfig(serverName);
+          if (!closing && current?.pid === javaProcess.pid) await config.saveServerConfig(serverName, { ...current, status: 'RUNNING', lastStartError: undefined });
+        })().catch((error) => console.error('Failed to save ready status:', error));
+      }
+    };
+    javaProcess.stdout.on('data', capture);
+    javaProcess.stderr.on('data', capture);
+    const onExit = async (code, error = null) => {
+      if (closing) return;
+      closing = true;
+      if (serverProcesses.get(serverName) === javaProcess) serverProcesses.delete(serverName);
       cpuUsageTracking.delete(serverName);
       clearPlayerCountStream(serverName);
-      const currentConfig = await config.getServerConfig(serverName);
-      if (currentConfig) {
-        await config.saveServerConfig(serverName, {
-          ...currentConfig,
-          status: 'STOPPED',
-          pid: undefined
-        });
-      }
+      logStream.end();
+      const details = error?.message || output.trim().split(/\r?\n/).filter(Boolean).slice(-5).join(' ');
+      const failure = error || !ready || code !== 0 ? `Server exited${code == null ? '' : ` (code ${code})`}. ${details || 'See logs/nodexity-startup.log for details.'}` : null;
+      try {
+        await persistedStart;
+        const current = await config.getServerConfig(serverName);
+        if (current?.pid === javaProcess.pid) await config.saveServerConfig(serverName, { ...current, status: 'STOPPED', pid: undefined, lastStartError: failure || undefined });
+      } catch (saveError) { console.error('Failed to save stopped status:', saveError); }
+      settle({ success: false, error: failure || 'Server stopped before startup completed.' });
+    };
+    javaProcess.once('error', (error) => { void onExit(null, error); });
+    javaProcess.once('close', (code) => { void onExit(code); });
+    persistedStart = config.saveServerConfig(serverName, {
+      ...serverConfig, status: 'STARTING', ramGB: serverRAM, pid: javaProcess.pid,
+      javaVersion: selected.version, javaPath: selected.path, lastStartError: undefined,
     });
-
-    javaProcess.on('error', async (error) => {
-      serverProcesses.delete(serverName);
-      cpuUsageTracking.delete(serverName);
-      clearPlayerCountStream(serverName);
-      const currentConfig = await config.getServerConfig(serverName);
-      if (currentConfig) {
-        await config.saveServerConfig(serverName, {
-          ...currentConfig,
-          status: 'STOPPED',
-          pid: undefined
-        });
-      }
-    });
-
-    await config.saveServerConfig(serverName, {
-      ...serverConfig,
-      status: 'STARTING',
-      ramGB: serverRAM,
-      pid: javaProcess.pid
-    });
-
-    // Update status to RUNNING after a short delay (server is starting)
-    setTimeout(async () => {
-      if (serverProcesses.has(serverName)) {
-        const currentConfig = await config.getServerConfig(serverName);
-        if (currentConfig) {
-          await config.saveServerConfig(serverName, {
-            ...currentConfig,
-            status: 'RUNNING'
-          });
-        }
-      }
-    }, 2000);
-
-    return { success: true, pid: javaProcess.pid };
+    await persistedStart;
+    if (!closing) startupTimer = setTimeout(() => settle({ success: true, pid: javaProcess.pid }), 1500);
+    return await startupResult;
   } catch (error) {
-    // Update status to STOPPED on error
-    const serverConfig = await config.getServerConfig(serverName);
-    if (serverConfig) {
-      await config.saveServerConfig(serverName, {
-        ...serverConfig,
-        status: 'STOPPED'
-      });
+    const current = await config.getServerConfig(serverName);
+    if (current && !serverProcesses.has(serverName) && !(current.pid && isPidAlive(current.pid))) {
+      await config.saveServerConfig(serverName, { ...current, status: 'STOPPED', pid: undefined, lastStartError: error.message });
     }
     return { success: false, error: error.message };
+  } finally {
+    pendingStarts.delete(serverName);
   }
 }
 
@@ -718,9 +667,12 @@ async function getServerLogs(serverName, maxLines = 1000) {
     const serversDir = settings.serversDirectory || config.SERVERS_DIR;
     const serverPath = path.join(serversDir, serverName);
     const logPath = path.join(serverPath, 'logs', 'latest.log');
+    const startupPath = path.join(serverPath, 'logs', 'nodexity-startup.log');
 
     try {
-      const logContent = await fs.readFile(logPath, 'utf8');
+      let logContent;
+      try { logContent = await fs.readFile(startupPath, 'utf8'); }
+      catch { logContent = await fs.readFile(logPath, 'utf8'); }
       const allLines = logContent.split('\n').filter(line => line.trim());
       // Return the last maxLines
       const lines = allLines.slice(-maxLines);
@@ -887,8 +839,8 @@ async function listServers() {
       let status = 'STOPPED';
       if (isRunning) {
         const proc = serverProcesses.get(serverName);
-        if (proc && isProcessAlive(proc)) {
-          status = 'RUNNING';
+        if ((proc && !proc.killed && proc.exitCode === null) || (!proc && serverConfig?.pid && pidAliveMap.get(serverConfig.pid))) {
+          status = serverConfig?.status === 'STARTING' ? 'STARTING' : 'RUNNING';
         } else {
           serverProcesses.delete(serverName);
           cpuUsageTracking.delete(serverName);
@@ -958,6 +910,7 @@ async function listServers() {
         port: serverConfig?.port || 25565,
         ramGB: serverConfig?.ramGB || 4,
         serverType: serverConfig?.serverType || 'paper',
+        lastStartError: serverConfig?.lastStartError || null,
       });
     }
 

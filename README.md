@@ -1,6 +1,6 @@
 # Nodexity
 
-[![License (App: AGPL-3.0)](https://img.shields.io/badge/License-App%20AGPL--3.0-blue.svg)](App/LICENSE) [![License (Website: MIT)](https://img.shields.io/badge/License-Website%20MIT-green.svg)](Website/LICENSE) [![GitHub repo](https://img.shields.io/badge/GitHub-404twillCODE%2FNodexity-24292e?logo=github)](https://github.com/404twillCODE/Nodexity)
+[![License (App: AGPL-3.0)](https://img.shields.io/badge/License-App%20AGPL--3.0-blue.svg)](App/Minecraft/LICENSE) [![License (Website: MIT)](https://img.shields.io/badge/License-Website%20MIT-green.svg)](Website/LICENSE) [![GitHub repo](https://img.shields.io/badge/GitHub-404twillCODE%2FNodexity-24292e?logo=github)](https://github.com/404twillCODE/Nodexity)
 
 > **⚠️ Early Development Notice**
 > 
@@ -23,7 +23,11 @@ Nodexity is a local-first Minecraft server management system. It provides a desk
 
 ## Project Structure
 
-- `/App` - Desktop application (Electron + React)
+- `/App/Minecraft` - Minecraft desktop application (Electron + React)
+- `/App/ARK` - ARK desktop application
+- `/archive` - Retained website and tunnel-integration prototypes
+- `/docs` - Project documentation
+- `/assets/branding` - Brand assets and editable logo sources
 - `/Website` - Marketing/landing website (Next.js)
 
 ## Getting Started
@@ -47,14 +51,14 @@ If you want to check out the desktop application in its current development stag
    cd Nodexity
    ```
 
-2. **Navigate to the App directory:**
+2. **Navigate to the Minecraft app directory:**
    ```bash
-   cd App
+   cd App/Minecraft
    ```
 
 3. **Install dependencies:**
    ```bash
-   npm install
+   npm ci
    ```
 
 4. **Run the application in development mode:**
@@ -109,7 +113,7 @@ Hosting backend/infra code will be kept private until it is ready.
 - **Brand:** All visible branding is now Nodexity (app name, window titles, tray, default paths).
 - **Data directory:** New installs use `AppData\Roaming\.nodexity` (Windows). To keep using an existing `.hexnode` folder, set `NODEXITY_DATA_DIR` to that path.
 - **Env:** Use `NODEXITY_DATA_DIR`; `HEXNODE_DATA_DIR` is still supported for one release with a deprecation warning.
-- **URLs:** Update links to the new repo and GitHub Pages URL (e.g. `.../Nodexity/`). See [MIGRATION_REPORT.md](MIGRATION_REPORT.md) for full details.
+- **URLs:** Update links to the new repo and GitHub Pages URL (e.g. `.../Nodexity/`). The Minecraft implementation supports both data-directory variables.
 
 ## Disclaimer
 

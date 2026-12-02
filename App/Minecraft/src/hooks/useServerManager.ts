@@ -3,6 +3,23 @@ import { useToast } from '../components/ToastProvider';
 
 /** App settings shape from getAppSettings / saveAppSettings */
 export interface AppSettings {
+  discordBot?: {
+    enabled?: boolean;
+    token?: string;
+    clientId?: string;
+    defaultPrefix?: string;
+    defaultHost?: string;
+    defaultPort?: number;
+    features?: {
+      enableHelp?: boolean;
+      enablePing?: boolean;
+      enableMcStatus?: boolean;
+      enableMcSet?: boolean;
+      enableSetPrefix?: boolean;
+      enableSetName?: boolean;
+      enableNxServers?: boolean;
+    };
+  };
   defaultRAM?: number;
   defaultPort?: number;
   serversDirectory?: string;
@@ -122,6 +139,7 @@ export interface Server {
   port: number;
   ramGB?: number;
   serverType?: string;
+  lastStartError?: string | null;
 }
 
 export interface JavaStatus {
@@ -217,6 +235,7 @@ export function useServerManager() {
             server.version === next.version &&
             server.port === next.port &&
             (server.ramGB || 0) === (next.ramGB || 0)
+            && server.lastStartError === next.lastStartError
           );
         });
         return isSame ? prev : serverList;

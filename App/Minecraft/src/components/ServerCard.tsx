@@ -11,11 +11,12 @@ interface Server {
   status: "RUNNING" | "STOPPED" | "STARTING";
   port: number;
   ramGB?: number;
+  lastStartError?: string | null;
 }
 
 interface ServerCardProps {
   server: Server;
-  onStart?: () => void;
+  onStart?: () => void | Promise<void>;
   onStop?: () => void;
   onClick?: () => void;
 }
@@ -26,6 +27,7 @@ const ServerCard = memo(function ServerCard({ server, onStart, onStop, onClick }
   const [playerCount, setPlayerCount] = useState<{ online: number; max: number } | null>(null);
   const [isRestarting, setIsRestarting] = useState(false);
   const [showKillConfirm, setShowKillConfirm] = useState(false);
+  const [startPending, setStartPending] = useState(false);
   
   const isRunning = server.status === "RUNNING";
   const isStopped = server.status === "STOPPED";
@@ -93,126 +95,20 @@ const ServerCard = memo(function ServerCard({ server, onStart, onStop, onClick }
   };
 
   return (
-    <motion.div
-      className="system-card p-6 relative cursor-pointer"
-      onClick={handleCardClick}
-      whileHover={{ 
-        borderColor: 'rgba(46, 242, 162, 0.3)',
-        transition: { duration: 0.3 }
-      }}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: "spring", stiffness: 100, damping: 15 }}
-    >
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-3 mb-2">
-            <h3 className="text-xl font-semibold text-text-primary font-mono">
-              {server.name}
-            </h3>
-            <StatusBadge status={server.status} />
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-sm text-text-secondary font-mono">
-            <div className="flex items-center gap-1">
-              <span className="text-text-muted">Version:</span>
-              <span className="text-text-primary">{server.version}</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-text-muted">Port:</span>
-              <span className="text-text-primary">{server.port}</span>
-            </div>
-            {server.ramGB && (
-              <div className="flex items-center gap-1">
-                <span className="text-text-muted">RAM:</span>
-                <span className="text-text-primary">{server.ramGB}GB</span>
-              </div>
-            )}
-            {isRunning && playerCount && (
-              <div className="flex items-center gap-1">
-                <span className="text-text-muted">Players:</span>
-                <span className="text-accent font-semibold">{playerCount.online}/{playerCount.max}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex gap-2 mt-6 pt-4 border-t border-border">
-        {isStopped && (
-          <motion.button
-            onClick={(e) => {
-              e.stopPropagation();
-              onStart?.();
-            }}
-            className="btn-primary flex-1"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            disabled={false}
-          >
-            START
-          </motion.button>
-        )}
-        {isRunning && (
-          <>
-            <motion.button
-              onClick={(e) => {
-                e.stopPropagation();
-                onStop?.();
-              }}
-              className="btn-secondary flex-1"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              STOP
-            </motion.button>
-            <motion.button
-              onClick={handleRestart}
-              disabled={isRestarting}
-              className="btn-secondary flex-1 disabled:opacity-50 disabled:cursor-not-allowed"
-              whileHover={{ scale: isRestarting ? 1 : 1.02 }}
-              whileTap={{ scale: isRestarting ? 1 : 0.98 }}
-            >
-              {isRestarting ? "RESTARTING..." : "RESTART"}
-            </motion.button>
-            <motion.button
-              onClick={handleKill}
-              className={`flex-1 ${showKillConfirm ? 'bg-red-500 hover:bg-red-600' : 'btn-secondary'}`}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              {showKillConfirm ? "CONFIRM KILL" : "KILL"}
-            </motion.button>
-          </>
-        )}
-        {isStarting && (
-          <>
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-sm text-yellow-400 font-mono uppercase tracking-wider">
-                Starting...
-              </div>
-            </div>
-            <motion.button
-              onClick={handleKill}
-              className={`flex-1 ${showKillConfirm ? 'bg-red-500 hover:bg-red-600' : 'btn-secondary'}`}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              {showKillConfirm ? "CONFIRM KILL" : "KILL"}
-            </motion.button>
-          </>
-        )}
-      </div>
-    </motion.div>
+    <motion.article className="app-server-card" onClick={handleCardClick} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+      <div className="app-server-card-top"><div className="app-server-identity"><span className="app-server-glyph" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="3" y="3" width="18" height="8" rx="2" /><rect x="3" y="13" width="18" height="8" rx="2" /><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" /></svg></span><div><button type="button" className="app-server-name" onClick={() => onClick?.()}>{server.name}</button><p>Minecraft Java server</p></div></div><StatusBadge status={server.status} /></div>
+      <div className="app-server-metadata"><span><small>VERSION</small>{server.version}</span><span><small>PORT</small>{server.port}</span><span><small>MEMORY</small>{server.ramGB || 4} GB</span>{isRunning && playerCount && <span><small>PLAYERS</small>{playerCount.online} / {playerCount.max}</span>}</div>
+      {isStopped && server.lastStartError && <div className="app-server-start-error" role="alert"><strong>Couldn’t start this server</strong><p>{server.lastStartError}</p><button type="button" onClick={() => onClick?.()}>Open server details →</button></div>}
+      <div className="app-server-card-footer"><button className="app-manage-server" type="button" onClick={() => onClick?.()}>Manage server <span aria-hidden="true">↗</span></button><div className="app-server-actions">
+        {isStopped && <button type="button" className="btn-primary" disabled={startPending} onClick={async (event) => { event.stopPropagation(); setStartPending(true); try { await onStart?.(); } finally { setStartPending(false); } }}><span aria-hidden="true">▷</span> {startPending ? "Starting…" : "Start server"}</button>}
+        {isRunning && <><button type="button" className="btn-secondary" onClick={(event) => { event.stopPropagation(); onStop?.(); }}>Stop</button><button type="button" className="btn-secondary" disabled={isRestarting} onClick={handleRestart}>{isRestarting ? "Restarting…" : "Restart"}</button></>}
+        {isStarting && <span className="app-server-starting"><i />Starting server…</span>}
+        {(isRunning || isStarting) && <button type="button" className={showKillConfirm ? "app-danger-button" : "app-force-stop"} onClick={handleKill}>{showKillConfirm ? "Confirm force stop" : "Force stop"}</button>}
+      </div></div>
+    </motion.article>
   );
 }, (prev, next) => {
-  return (
-    prev.server.id === next.server.id &&
-    prev.server.name === next.server.name &&
-    prev.server.status === next.server.status &&
-    prev.server.version === next.server.version &&
-    prev.server.port === next.server.port &&
-    (prev.server.ramGB || 0) === (next.server.ramGB || 0)
-  );
+  return prev.server.id === next.server.id && prev.server.name === next.server.name && prev.server.status === next.server.status && prev.server.version === next.server.version && prev.server.port === next.server.port && (prev.server.ramGB || 0) === (next.server.ramGB || 0) && prev.server.lastStartError === next.server.lastStartError && prev.onStart === next.onStart && prev.onStop === next.onStop && prev.onClick === next.onClick;
 });
 
 export default ServerCard;

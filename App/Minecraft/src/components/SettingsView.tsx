@@ -165,34 +165,35 @@ export default function SettingsView() {
   }
 
   return (
-    <div className="h-full overflow-y-auto p-8">
+    <div className="app-page app-settings h-full overflow-y-auto p-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 100, damping: 15 }}
-        className="mb-8"
+        className="app-page-header"
       >
         <h1 className="text-3xl font-semibold text-text-primary font-mono mb-2">
-          SETTINGS
+          Settings
         </h1>
         <p className="text-text-secondary font-mono text-sm">
-          Configure system preferences
+          Make Nodexity work the way you do.
         </p>
       </motion.div>
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-6 border-b border-border">
+      <div className="app-tabs flex gap-2 mb-6 border-b border-border" aria-label="Settings categories">
         {(['general', 'server', 'console', 'dev', 'about'] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
+            aria-pressed={activeTab === tab}
             className={`px-4 py-2 text-sm font-mono uppercase tracking-wider transition-colors border-b-2 ${
               activeTab === tab
                 ? 'text-accent border-accent'
                 : 'text-text-secondary border-transparent hover:text-text-primary'
             }`}
           >
-            {tab === 'general' ? 'GENERAL' : tab === 'server' ? 'SERVER' : tab === 'console' ? 'CONSOLE' : tab === 'dev' ? 'DEV' : 'ABOUT'}
+            {tab === 'general' ? 'General' : tab === 'server' ? 'Server defaults' : tab === 'console' ? 'Console' : tab === 'dev' ? 'Developer' : 'About'}
           </button>
         ))}
       </div>

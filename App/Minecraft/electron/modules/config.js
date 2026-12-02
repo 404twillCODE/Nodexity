@@ -7,6 +7,8 @@ const os = require('os');
 
 // Get AppData\Roaming path (like Minecraft)
 function getAppDataPath() {
+  const override = process.env.NODEXITY_DATA_DIR || process.env.HEXNODE_DATA_DIR;
+  if (override) return path.resolve(override);
   if (process.platform === 'win32') {
     return path.join(os.homedir(), 'AppData', 'Roaming', '.nodexity');
   } else if (process.platform === 'darwin') {

@@ -435,29 +435,19 @@ function pushServerLog(serverName, type, data) {
   }
 }
 
+function attachServerLogStreaming(serverName) {
+  const proc = serverManager.getServerProcess(serverName);
+  if (!proc || !mainWindow || mainWindow.isDestroyed()) return false;
+  if (proc._nodexityIpcAttached) return true;
+  proc._nodexityIpcAttached = true;
+  proc.stdout.on('data', (data) => pushServerLog(serverName, 'stdout', data.toString()));
+  proc.stderr.on('data', (data) => pushServerLog(serverName, 'stderr', data.toString()));
+  return true;
+}
+
 ipcMain.handle('start-server', async (event, serverName, ramGB) => {
   const result = await serverManager.startServer(serverName, ramGB);
-  
-  if (result.success) {
-    const process = serverManager.getServerProcess(serverName);
-    if (process && mainWindow) {
-      process.stdout.removeAllListeners('data');
-      process.stderr.removeAllListeners('data');
-      serverLogBuffers.delete(serverName);
-
-      process.stdout.on('data', (data) => {
-        const str = data.toString();
-        serverManager.feedServerOutput(serverName, str);
-        pushServerLog(serverName, 'stdout', str);
-      });
-      process.stderr.on('data', (data) => {
-        const str = data.toString();
-        serverManager.feedServerOutput(serverName, str);
-        pushServerLog(serverName, 'stderr', str);
-      });
-    }
-  }
-  
+  if (result.success) attachServerLogStreaming(serverName);
   return result;
 });
 
@@ -469,7 +459,9 @@ ipcMain.handle('stop-server', async (event, serverName) => {
 });
 
 ipcMain.handle('restart-server', async (event, serverName, ramGB) => {
-  return await serverManager.restartServer(serverName, ramGB);
+  const result = await serverManager.restartServer(serverName, ramGB);
+  if (result.success) attachServerLogStreaming(serverName);
+  return result;
 });
 
 ipcMain.handle('kill-server', async (event, serverName) => {
@@ -641,38 +633,7 @@ ipcMain.handle('update-server-properties', async (event, serverName, properties)
 
 // Re-establish log streaming for already running servers
 ipcMain.handle('setup-log-streaming', async (event, serverName) => {
-  const process = serverManager.getServerProcess(serverName);
-  if (process && mainWindow && !mainWindow.isDestroyed()) {
-    // Remove existing listeners to avoid duplicates
-    process.stdout.removeAllListeners('data');
-    process.stderr.removeAllListeners('data');
-    
-    process.stdout.on('data', (data) => {
-      const str = data.toString();
-      serverManager.feedServerOutput(serverName, str);
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('server-log', {
-          serverName,
-          type: 'stdout',
-          data: str,
-        });
-      }
-    });
-
-    process.stderr.on('data', (data) => {
-      const str = data.toString();
-      serverManager.feedServerOutput(serverName, str);
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('server-log', {
-          serverName,
-          type: 'stderr',
-          data: str,
-        });
-      }
-    });
-    return { success: true };
-  }
-  return { success: false, error: 'Server not running' };
+  return attachServerLogStreaming(serverName) ? { success: true } : { success: false, error: 'Server not running' };
 });
 
 ipcMain.handle('update-server-ram', async (event, serverName, ramGB) => {
