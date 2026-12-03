@@ -209,6 +209,23 @@ So the steps remove nearly all of the cost in WSL but not in the VM, where turni
 committed). Why one step a second costs so much more in the VM was not investigated. Settings was not measured in the VM.
 Not measured: a computer with 3D, Windows, Mac.
 
+## Idle CPU after `0ddccd4` (no background drift on Linux), VM, default settings
+
+Built in WSL (unit tests, smoke check, self-test passed). Same VM and script method as above; `WebKitWebProcess`,
+percent of one core over 20 s.
+
+| Screen | Sampled from | CPU |
+|---|---|---|
+| Settings, General | 100 s | 0 |
+| Dashboard (no servers) | 100 s | 0 |
+| First setup (scan complete, Java present), launch 1 | 100 s | 55 |
+| First setup, launch 2 | 100 s, 180 s, 260 s | 0, 0, 6 |
+
+The app's own process read 0 on the three launch-1 screens. First setup is quiet once the scan has finished. The 55 was
+most likely the tail of the scan: in that launch it still showed "Detecting storage" about 65 s in and was complete by
+about 90 s, and the scan screen has its own animations (`scan-breathe`, `rust/ui/styles/SetupView.css`). That was not
+measured directly. The 6 in the last sample is unexplained. First setup with Java missing was not measured in the VM.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
