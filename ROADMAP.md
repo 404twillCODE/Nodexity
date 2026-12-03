@@ -4,89 +4,24 @@
 
 ## 🖥️ Desktop App Roadmap
 
-### ⏭️ Next 7 Days
-- Version management & profile support (Launcher)
-- Plan mod loader support (Fabric/Forge)
-- Integrate with Server Manager
-- ~~Implement missing backend functions (`importServer`, `readServerFileBinary`, etc.)~~ ✅
-- ~~Add test framework + helper tests~~ ✅
-- ~~Split serverManager.js into modules~~ ✅
-- ~~Add Content Security Policy~~ ✅
+The app is written in Rust (Tauri backend, Leptos screens) for Windows, macOS and Linux. What each release changed is in [PATCH-NOTES.md](PATCH-NOTES.md); known problems are in [NODEXITY-NOTES.md](NODEXITY-NOTES.md).
 
-#### 🧪 Manual Smoke Test Checklist
-- [ ] App launches and shows boot sequence / main UI
-- [ ] Settings view loads without errors
-- [ ] Can create (Paper) server (downloads & starts)
-- [ ] Server stop / restart works correctly
-- [ ] File editor opens and navigates directories
-- [ ] Binary/NBT file operations work (read + save)
-- [ ] Import existing server folder works
-- [ ] Delete world from World Manager works
-- [ ] Closing app (with running server) prompts/shuts down cleanly
-- [ ] Minimize to tray works when enabled
+### Next
+- Test on a real Mac and on a real Linux desktop (so far: WSL, and a start check on macOS)
+- Sign updates with a private key, and sign the Windows and Mac downloads
+- An automated self-test for the Rust app
 
-### 🗓️ Next 30 Days
-- Convert Electron backend to TypeScript
-- Add integration tests for IPC
-- CI pipeline (lint, type, build, test)
-- Fix exhaustive-deps warnings
-- Add React error boundaries
-- Add crash/error reporting
+### Once described on the website, not built
+- File editor: syntax highlighting, search and replace, checking files before saving
+- Game settings: checking values and showing defaults
+- Disk use shown per server
+- Installed plugin version and description in the list
 
-### ⏳ Next 90 Days
-- macOS & Linux builds
-- Code signing + auto-update
-- State management migration
-- Server status by stdout parsing
-- Performance audit
-
----
-
-#### ✅ Confidence & Verification
-
-| Command         | Before                 | After                  | Status           |
-|-----------------|-----------------------|------------------------|------------------|
-| tsc --noEmit    | exit 0                | exit 0                 | No regressions   |
-| eslint          | 0 errors, 17 warnings | 0 errors, 17 warnings  | Identical        |
-| vite build      | success, 442.18 kB JS | success, 442.18 kB JS  | Identical output |
-| vitest run      | N/A (no tests)        | 24 tests, 2 files pass | New              |
-| barrel exports  | N/A                   | All 55 functions OK    | New              |
-
----
-
-#### ⚠️ Risk Notes
-
-- ~~6 missing backend functions~~ ✅ Implemented
-- 17 react-hooks/exhaustive-deps warnings
-- ~~serverManager.js large monolith~~ ✅ Split into 5 modules (still JS, not TS yet)
-- `new Promise(async ...)` patterns left in downloads module
-- Process management relies on sync Windows commands
-- Persistence format unchanged (servers.json)
-
----
-
-#### 📊 Maturity Assessment
-
-| Dimension      | Current State                                 | Score  |
-|----------------|-----------------------------------------------|--------|
-| Testing        | vitest framework, 24 unit tests               | 3/10   |
-| Architecture   | 5 focused backend modules + barrel re-export  | 6/10   |
-| Type safety    | Frontend TS solid; backend untyped JS         | 4/10   |
-| Build/Release  | Win-only portable EXE, no CI, unsigned        | 3/10   |
-| Error handling | All IPC handlers implemented + guarded        | 6/10   |
-| Security       | Path traversal checks + CSP enforced          | 6/10   |
-| Performance    | Usage/system info caching                     | 6/10   |
-| Crash reporting| None                                          | 1/10   |
-
----
-
-#### 💡 Optional Future Product Ideas (App)
-
-- Multi-server console view (split-pane logging)
-- Server backup restore UI
-- Mod manager for Fabric/Forge
-- Server templates/presets
-- Remote server management
+### Ideas
+- Restore a server from its automatic backups
+- Several consoles side by side
+- Server templates
+- Crash reporting
 
 ---
 

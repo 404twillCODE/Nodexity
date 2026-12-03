@@ -100,9 +100,9 @@ const allFeatures = [
   "Create servers with multiple server types (Paper, Spigot, Vanilla, Fabric, Forge, and more)",
   "Full server lifecycle management (start, stop, restart, kill)",
   "Integrated server console with command execution and real time output",
-  "World manager for organizing and managing multiple world files",
-  "Plugin manager for installing and managing server plugins",
-  "File editor for direct server configuration file editing",
+  "World manager: create, switch, rename, back up and restore worlds",
+  "Plugin manager: install from Modrinth, turn off and on, and update",
+  "File editor for configuration files and world data",
   "Resource monitoring with CPU, RAM, and disk usage tracking",
   "Local first: all data on your machine, no cloud dependencies"
 ];

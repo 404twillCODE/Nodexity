@@ -2,6 +2,25 @@ import Link from "next/link";
 
 const changelogEntries = [
   {
+    date: "2026-12",
+    badge: "App",
+    title: "Nodexity 0.5.0",
+    items: [
+      "Create, switch, rename, back up and restore worlds",
+      "Turn plugins and mods off and on, and update them from Modrinth",
+      "Version choices point out which ones your installed Java cannot run",
+    ],
+  },
+  {
+    date: "2026-12",
+    badge: "App",
+    title: "Nodexity 0.4.0",
+    items: [
+      "The app is written entirely in Rust, screens included",
+      "Downloads for Windows, macOS 13 or newer, and Linux, with updates inside the app",
+    ],
+  },
+  {
     date: "2025-02",
     badge: "Website",
     title: "Website improvements",
@@ -51,11 +70,11 @@ export default function ChangelogPage() {
         <div className="mb-10">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-accent transition-colors font-mono mb-8"
+            className="mb-8 inline-flex items-center gap-2 font-mono text-sm text-text-secondary transition-colors hover:text-accent"
           >
             ← Back to Overview
           </Link>
-          <h1 className="text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl font-mono">
+          <h1 className="font-mono text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl">
             CHANGELOG
           </h1>
           <p className="mt-4 text-base leading-relaxed text-text-secondary sm:text-lg">
@@ -65,17 +84,14 @@ export default function ChangelogPage() {
 
         <div className="space-y-6 border-t border-border pt-8">
           {changelogEntries.map((entry) => (
-            <article
-              key={`${entry.date}-${entry.title}`}
-              className="system-card p-6 sm:p-8"
-            >
-              <p className="font-mono text-xs uppercase tracking-wider text-text-muted mb-2">
+            <article key={`${entry.date}-${entry.title}`} className="system-card p-6 sm:p-8">
+              <p className="mb-2 font-mono text-xs uppercase tracking-wider text-text-muted">
                 {entry.date}
               </p>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 text-xs font-mono uppercase tracking-wider text-accent mb-4">
+              <span className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/15 px-3 py-1 font-mono text-xs uppercase tracking-wider text-accent">
                 {entry.badge}
               </span>
-              <h2 className="font-mono text-xl font-semibold text-text-primary sm:text-2xl mb-4">
+              <h2 className="mb-4 font-mono text-xl font-semibold text-text-primary sm:text-2xl">
                 {entry.title}
               </h2>
               <ul className="list-inside list-disc space-y-2 text-sm leading-relaxed text-text-secondary sm:text-base">
