@@ -277,7 +277,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
     let save_button = move || view! {
         <button on:click=move |_| ed.check_then_save(app) disabled=move || ed.saving.get()
             class=move || if ed.saving.get() { "btn-primary text-xs px-3 py-1 disabled:opacity-50" } else { "btn-primary text-xs px-3 py-1 disabled:opacity-50 press" }>
-            {move || if ed.saving.get() { "SAVING..." } else if ed.warning.with(Option::is_some) { "SAVE ANYWAY" } else { "SAVE" }}
+            {move || if ed.saving.get() { "SAVING..." } else if ed.warning.with(|w| w.as_ref().is_some_and(|w| ed.content.with(|c| *c == w.1))) { "SAVE ANYWAY" } else { "SAVE" }}
         </button>
     };
 

@@ -1,7 +1,7 @@
 //! A second look at a configuration file before it is saved. It only ever warns: servers
 //! accept some things a strict reader does not.
+use crate::yaml;
 use std::collections::HashMap;
-use yaml_rust2::YamlLoader;
 
 /// What looks wrong with this file, or nothing. Unknown file types are never questioned.
 pub fn problem(file_name: &str, content: &str) -> Option<String> {
@@ -11,9 +11,9 @@ pub fn problem(file_name: &str, content: &str) -> Option<String> {
         "json" if !content.trim().is_empty() => {
             serde_json::from_str::<serde::de::IgnoredAny>(content).err().map(|e| format!("Not valid JSON: {e}"))
         }
-        "yml" | "yaml" => YamlLoader::load_from_str(content).err().map(|e| format!("Not valid YAML: {e}")),
+        "yml" | "yaml" => yaml::walk(content, |_, _| {}).err().map(|e| format!("Not valid YAML: {e}")),
         "toml" => content.parse::<toml::Table>().err().map(|e| {
-            let line = e.span().map_or(1, |s| content[..s.start.min(content.len())].matches('\n').count() + 1);
+            let line = e.span().map_or(1, |s| content.get(..s.start).unwrap_or(content).matches('\n').count() + 1);
             format!("Not valid TOML at line {line}: {}", e.message())
         }),
         "properties" => repeated_key(content),

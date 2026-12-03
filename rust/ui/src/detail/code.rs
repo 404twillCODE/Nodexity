@@ -151,11 +151,19 @@ pub fn pieces(line: &str, language: Language, marks: &[(usize, usize, bool)]) ->
     cuts.retain(|&c| c <= line.len() && line.is_char_boundary(c));
     cuts.sort_unstable();
     cuts.dedup();
+    // Spans and marks are in order and never overlap, so each list is walked only once.
+    let (mut span, mut mark) = (0, 0);
     cuts.windows(2)
         .map(|w| {
-            let mut class = spans.iter().find(|s| s.1 <= w[0] && w[1] <= s.2).map_or("", |s| s.0).to_string();
-            if let Some(mark) = marks.iter().find(|m| m.0 <= w[0] && w[1] <= m.1) {
-                class.push_str(if mark.2 { " hl-found hl-current" } else { " hl-found" });
+            while span < spans.len() && spans[span].2 <= w[0] {
+                span += 1;
+            }
+            while mark < marks.len() && marks[mark].1 <= w[0] {
+                mark += 1;
+            }
+            let mut class = spans.get(span).filter(|s| s.1 <= w[0] && w[1] <= s.2).map_or("", |s| s.0).to_string();
+            if let Some(m) = marks.get(mark).filter(|m| m.0 <= w[0] && w[1] <= m.1) {
+                class.push_str(if m.2 { " hl-found hl-current" } else { " hl-found" });
             }
             (class, line[w[0]..w[1]].to_string())
         })
@@ -169,6 +177,8 @@ fn lines(text: &str, hits: &[(usize, usize)], current: usize) -> Vec<(String, Ve
     text.split('\n')
         .map(|line| {
             let end = start + line.len();
+            // A Windows line ending is not part of what is shown.
+            let shown = line.strip_suffix('\r').unwrap_or(line);
             while next < hits.len() && hits[next].1 <= start {
                 next += 1;
             }
@@ -177,7 +187,7 @@ fn lines(text: &str, hits: &[(usize, usize)], current: usize) -> Vec<(String, Ve
                 .map(|(i, h)| (h.0.saturating_sub(start), h.1.min(end) - start, i == current))
                 .collect();
             start = end + 1;
-            (line.to_string(), marks)
+            (shown.to_string(), marks)
         })
         .collect()
 }
@@ -197,18 +207,32 @@ pub fn CodeEditor(
     let hits = Memo::new(move |_| query.with(|q| content.with(|c| find(c, q))));
     let at = move || current.get().min(hits.with(Vec::len).saturating_sub(1));
 
+    // Where the text box has scrolled itself, so the colours can follow it exactly.
+    let shift = RwSignal::new((0, 0));
+    // The line of the chosen hit, for files too big to colour.
+    let hit_line = RwSignal::new(None::<i32>);
     // Brings the chosen hit into view.
     let show = move |index: usize| {
-        let Some(start) = hits.with_untracked(|h| h.get(index).map(|h| h.0)) else { return };
+        let Some(start) = hits.with_untracked(|h| h.get(index).map(|h| h.0)) else {
+            hit_line.set(None);
+            return;
+        };
         let Some(area) = scroller.get_untracked() else { return };
         let (line, column) = content.with_untracked(|c| {
             let before = &c[..start];
             let line = before.matches('\n').count() as i32;
             (line, before.rsplit('\n').next().map_or(0, |l| l.chars().count()) as i32)
         });
+        hit_line.set(Some(line));
         area.set_scroll_top((line * LINE - area.client_height() / 2).max(0));
-        // About 8 pixels to a character in the editor's font.
-        area.set_scroll_left((column * 8 - area.client_width() / 2).max(0));
+        // After the mark has been drawn, its real position is known.
+        request_animation_frame(move || {
+            let drawn = area.query_selector(".hl-current").ok().flatten()
+                .and_then(|e| wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(e).ok())
+                .map(|e| e.offset_left());
+            // About 7 pixels to a character in the editor's font.
+            area.set_scroll_left((drawn.unwrap_or(column * 7) - area.client_width() / 2).max(0));
+        });
     };
     let step = move |forward: bool| {
         let count = hits.with_untracked(Vec::len);
@@ -240,20 +264,32 @@ pub fn CodeEditor(
         }
     };
 
-    let numbered = move || {
+    // Each line is told apart by its text, not its number, so adding a line near the top does
+    // not draw everything below it again.
+    let drawn = move || {
         let index = at();
         let all = content.with(|c| hits.with(|h| lines(c, h, index)));
-        all.into_iter().enumerate().collect::<Vec<_>>()
+        let mut seen = std::collections::HashMap::new();
+        all.into_iter()
+            .map(|line| {
+                let nth = seen.entry(line.clone()).or_insert(0u32);
+                *nth += 1;
+                (*nth, line)
+            })
+            .collect::<Vec<_>>()
     };
     let layer = move || colour.get().then(|| view! {
-        <pre class="code-colours" aria-hidden="true">
-            // Only lines that changed are drawn again.
-            <For each=numbered key=|line| line.clone() children=move |(number, (line, marks))| view! {
-                <div class="code-line" style=format!("top: {}px", number as i32 * LINE)>
+        <pre class="code-colours" aria-hidden="true"
+            style=move || { let (x, y) = shift.get(); format!("transform: translate({}px, {}px)", -x, -y) }>
+            <For each=drawn key=|line| line.clone() children=move |(_, (line, marks))| view! {
+                <div class="code-line">
                     {pieces(&line, language, &marks).into_iter().map(|(class, text)| view! { <span class=class>{text}</span> }).collect_view()}
                 </div>
             } />
         </pre>
+    });
+    let bar = move || hit_line.get().filter(|_| !colour.get() && !query.with(String::is_empty)).map(|line| view! {
+        <div class="code-hit-line" style=format!("top: {}px", line * LINE + 16)></div>
     });
     let size = move || content.with(|c| {
         let rows = c.split('\n').count();
@@ -291,9 +327,14 @@ pub fn CodeEditor(
             <div class="code-scroll custom-scrollbar" node_ref=scroller>
                 <div class="code-sheet" style=size>
                     {layer}
+                    {bar}
                     <textarea aria-label="File contents" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"
                         prop:value=move || content.get()
                         on:input=move |e| content.set(event_target_value(&e))
+                        on:scroll=move |e| {
+                            let area = event_target::<web_sys::Element>(&e);
+                            shift.set((area.scroll_left(), area.scroll_top()));
+                        }
                         readonly=move || !editing.get()
                         class:code-plain=move || !colour.get()
                         class:code-locked=move || !editing.get()></textarea>

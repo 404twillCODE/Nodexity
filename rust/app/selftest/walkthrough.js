@@ -45,6 +45,14 @@
     }
   };
 
+  // Never click through anything but the made-up server.
+  const servers = await invoke("list_servers");
+  if (servers.length !== 1 || servers[0].name !== "selftest") {
+    await log("FAIL this is not the prepared self-test data; nothing was touched");
+    await invoke("selftest_done", { passed: false });
+    return;
+  }
+
   await step("the dashboard lists the server", async () => {
     await sees("Your servers");
     await sleep(1000);
@@ -76,7 +84,9 @@
     const pen = document.createElement("canvas").getContext("2d");
     pen.font = `${a.fontSize} ${a.fontFamily}`;
     const wanted = pen.measureText(widest.textContent).width;
-    const drawn = widest.getBoundingClientRect().width;
+    const range = document.createRange();
+    range.selectNodeContents(widest);
+    const drawn = range.getBoundingClientRect().width;
     expect(Math.abs(wanted - drawn) < 4, `a coloured line is ${drawn}px, its text ${wanted}px`);
   });
 

@@ -1,6 +1,7 @@
 //! The version and description a plugin or mod states about itself, read from inside its jar.
+use crate::yaml;
 use std::{fs, io::Read, path::Path};
-use yaml_rust2::YamlLoader;
+use yaml_rust2::Event;
 use zip::ZipArchive;
 
 /// A jar is someone else's file, so only this much of any entry is ever unpacked.
@@ -24,21 +25,29 @@ fn tidy(text: Option<&str>) -> Option<String> {
     (!line.is_empty() && !line.contains("${")).then(|| line.chars().take(300).collect())
 }
 
+/// The plain `version` and `description` at the top of the file.
 fn from_yaml(text: &str) -> Option<Info> {
-    let documents = YamlLoader::load_from_str(text).ok()?;
-    let top = documents.first()?;
-    let value = |key: &str| {
-        let found = &top[key];
-        // `version: 1.0` is a number to YAML.
-        let plain = found.as_str().map(String::from)
-            .or_else(|| found.as_i64().map(|n| n.to_string()))
-            .or_else(|| match found {
-                yaml_rust2::Yaml::Real(n) => Some(n.clone()),
-                _ => None,
-            });
-        tidy(plain.as_deref())
-    };
-    Some(Info { version: value("version"), description: value("description") })
+    let mut info = Info::default();
+    // At the top level scalars alternate between a key and its value.
+    let mut key: Option<String> = None;
+    yaml::walk(text, |event, depth| {
+        if depth != 1 {
+            return;
+        }
+        match event {
+            Event::Scalar(value, ..) => match key.take() {
+                None => key = Some(value.clone()),
+                Some(k) if k == "version" => info.version = tidy(Some(value)),
+                Some(k) if k == "description" => info.description = tidy(Some(value)),
+                Some(_) => {}
+            },
+            // A list, map or reference as the value.
+            Event::MappingStart(..) | Event::SequenceStart(..) | Event::Alias(_) => key = None,
+            _ => {}
+        }
+    })
+    .ok()?;
+    Some(info)
 }
 
 fn from_fabric(text: &str) -> Option<Info> {

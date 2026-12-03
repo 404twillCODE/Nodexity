@@ -9,7 +9,8 @@ const WALKTHROUGH: &str = include_str!("../selftest/walkthrough.js");
 /// folder holds `selftest.marker`.
 fn data_dir() -> Option<PathBuf> {
     env::var_os("NODEXITY_SELFTEST")?;
-    let data = PathBuf::from(env::var_os("NODEXITY_DATA_DIR")?);
+    // An empty value would send the app to the real data folder, so it does not count.
+    let data = PathBuf::from(env::var_os("NODEXITY_DATA_DIR").filter(|v| !v.is_empty())?);
     data.join("selftest.marker").is_file().then_some(data)
 }
 

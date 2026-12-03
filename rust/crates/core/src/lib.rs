@@ -13,3 +13,4 @@ pub mod servers;
 pub mod system;
 pub mod update;
 pub mod worlds;
+mod yaml;

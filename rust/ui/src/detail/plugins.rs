@@ -492,12 +492,12 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
 
     let config_modal = move || a.config.get().map(|(_, path)| view! {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-6">
-            <div class="system-card w-full max-w-5xl h-[80vh] overflow-hidden relative">
+            <div class="system-card w-full max-w-5xl h-[80vh] overflow-hidden relative flex flex-col">
                 <div class="flex items-center justify-between border-b border-border bg-background-secondary px-4 py-3">
                     <div class="text-sm font-mono text-text-secondary">{a.pick("Plugin Config: ", "Config: ")}{path.clone()}</div>
                     <button on:click=move |_| a.config.set(None) class="btn-secondary text-xs px-3 py-1 press">"CLOSE"</button>
                 </div>
-                <FileEditor server_name=a.server.get_value() initial_path=path />
+                <div class="flex-1 min-h-0"><FileEditor server_name=a.server.get_value() initial_path=path /></div>
             </div>
         </div>
     });
