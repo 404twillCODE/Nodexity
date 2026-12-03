@@ -2,6 +2,16 @@
 
 Newest first, plain words.
 
+## 0.5.0
+- Worlds: you can now create a new world (with an optional seed), switch between worlds, rename them, back them up and restore a backup. The Overworld, Nether and End are handled together. Stop the server first.
+- Plugins and mods: you can turn them off and on without deleting them, check Modrinth for updates and update them. Only full releases are offered.
+- Choosing a version now defaults to one your installed Java can run, and marks the ones it cannot.
+- Quitting while files are being changed now waits for the change to finish.
+- World backups are kept with your other backups, in a manual-worlds folder, and are never removed automatically.
+- Correction to 0.4.0: stopping servers when Nodexity is shut down was tested on Linux, not on a Mac.
+- What was checked: on Windows, the new world and plugin buttons. On Linux and macOS, see the next release notes.
+- Not checked yet: anything on a Mac beyond the automatic start check.
+
 ## 0.4.0
 - Nodexity is now written entirely in Rust, screens included. It looks and works the same. The screens are still drawn by your system's web view, so do not expect a big change in speed.
 - The console no longer shows raw color codes.

@@ -139,6 +139,10 @@ pub fn stop_all(app: &AppHandle) {
             scope.spawn(move || manager.stop_for_exit(name));
         }
     });
+    // A world restore or plugin swap cut off halfway would leave files missing, so let it finish.
+    while manager.changing() {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
 }
 
 fn picked(path: Option<tauri_plugin_dialog::FilePath>) -> Value {

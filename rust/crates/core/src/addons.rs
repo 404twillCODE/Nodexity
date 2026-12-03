@@ -147,7 +147,7 @@ fn look_up(store: &Store, server: &str, kind: Kind, hashes: &[String]) -> Result
         .ok_or("This server's Minecraft version is not known, so updates cannot be checked")?;
     let known = download::post(&format!("{MODRINTH}/version_files"), &json!({ "hashes": hashes, "algorithm": "sha1" }))?;
     let latest = download::post(&format!("{MODRINTH}/version_files/update"), &json!({
-        "hashes": hashes, "algorithm": "sha1", "loaders": loaders(store, server, kind), "game_versions": [game]
+        "hashes": hashes, "algorithm": "sha1", "loaders": loaders(store, server, kind), "game_versions": [game], "version_types": ["release"]
     }))?;
     Ok((known, latest))
 }
@@ -158,8 +158,8 @@ fn state_of(hash: &str, known: &Value, latest: &Value) -> (&'static str, Option<
         return ("unknown", None);
     }
     let newer = latest.get(hash).filter(|v| {
-        // Never offer something published before what is installed.
-        main_file(v).is_some_and(|f| f["hashes"]["sha1"] != hash)
+        // Never offer a test build, or something published before what is installed.
+        !matches!(v["version_type"].as_str(), Some("alpha" | "beta")) && main_file(v).is_some_and(|f| f["hashes"]["sha1"] != hash)
             && v["date_published"].as_str() > known[hash]["date_published"].as_str()
     });
     match newer {
@@ -455,6 +455,9 @@ mod tests {
         assert_eq!(state(json!({ "aa": version("bb", "2025-01-01") })), "current");
         assert_eq!(state(json!({ "aa": version("aa", "2025-02-01") })), "current");
         assert_eq!(state(json!({})), "current");
+        let mut alpha = version("bb", "2025-03-01");
+        alpha["version_type"] = json!("alpha");
+        assert_eq!(state(json!({ "aa": alpha })), "current");
         assert_eq!(state_of("zz", &known, &json!({})).0, "unknown");
     }
 }

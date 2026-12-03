@@ -218,7 +218,7 @@ fn back_up(source: &Path, folder: &Path, keep: usize) -> Result<(), String> {
 }
 
 /// Backs up every server whose newest backup is older than the chosen interval.
-pub fn run_backups(store: &Store) -> Vec<String> {
+pub fn run_backups(store: &Store, guard: &dyn Fn(&str, &mut dyn FnMut())) -> Vec<String> {
     let mut failed = Vec::new();
     if !store.is_setup_complete() {
         return failed;
@@ -242,9 +242,12 @@ pub fn run_backups(store: &Store) -> Vec<String> {
             .and_then(|(_, when)| Local.from_local_datetime(when).earliest())
             .is_some_and(|when| ((Local::now() - when).num_seconds() as f64) < hours * 3600.0);
         if !recent {
-            if let Err(e) = back_up(&source, &folder, keep) {
-                failed.push(format!("{name}: {e}"));
-            }
+            // The guard skips a server whose files are being changed; the next round catches it.
+            guard(&name, &mut || {
+                if let Err(e) = back_up(&source, &folder, keep) {
+                    failed.push(format!("{name}: {e}"));
+                }
+            });
         }
     }
     failed
@@ -277,8 +280,8 @@ mod tests {
             fs::create_dir_all(folder.join(old)).unwrap();
         }
 
-        assert!(run_backups(&store).is_empty());
-        assert!(run_backups(&store).is_empty());
+        assert!(run_backups(&store, &|_, copy| copy()).is_empty());
+        assert!(run_backups(&store, &|_, copy| copy()).is_empty());
         let kept = backups_in(&folder);
         assert_eq!(kept.len(), 2);
         assert_eq!(kept[1].0, "20210101-000000");

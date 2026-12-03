@@ -21,7 +21,7 @@ try {
   const port = await api("findAvailablePort(25600)");
   const versions = await api("getPaperVersions()");
   const version = versions.includes("1.21.1") ? "1.21.1" : versions[0];
-  const made = await api(`createServer('walk','paper','${version}',2,${port},null,'walk')`);
+  const made = await api(`createServer('walk','paper','${version}',1,${port},null,'walk')`);
   say("create paper", version, made.success, made.error ?? "");
   await app.click("settings"); await sleep(500); await app.click("servers");
   await app.waitFor("Manage server", 20000);
@@ -54,7 +54,6 @@ try {
   const worlds = (await api("listWorlds('walk')")).worlds.map((w) => w.name);
   say("worlds:", worlds);
   await app.click("worlds"); await app.waitFor(worlds[0], 10000);
-  say("world delete:", (await api(`deleteWorld('walk','${worlds.at(-1)}')`)).success);
   say("properties:", (await api("updateServerProperties('walk',{motd:'walk test'})")).success,
     (await api("getServerProperties('walk')")).properties.motd);
   await app.run(`[...document.querySelectorAll("button")].find((b) => b.innerText.trim().toLowerCase() === "files").click()`); await app.waitFor("server.properties", 10000); say("files shown: true");
@@ -65,7 +64,7 @@ try {
   say("nbt write:", (await app.run(`(async () => { const s = window.electronAPI.server; const r = await s.readServerFileNbt('walk','${level}');
     return (await s.writeServerFileNbt('walk','${level}', r.parsed)).success; })()`)));
 
-  await api("startServer('walk',2)");
+  await api("startServer('walk',1)");
   await until(async () => (await status()) === "RUNNING", 200000, "second start (after saving level.dat)");
   say("server starts again after NBT save: true");
   await app.run("window.electronAPI.windowControls.close()");

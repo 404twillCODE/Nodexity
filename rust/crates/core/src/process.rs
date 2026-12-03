@@ -28,6 +28,8 @@ struct State {
     starting: HashSet<String>,
     /// Stopped servers whose worlds or add-ons are being changed.
     held: HashSet<String>,
+    /// Servers an automatic backup is copying right now. They may still start and stop.
+    copying: HashSet<String>,
     players: HashMap<String, (u32, u32)>,
 }
 
@@ -36,6 +38,15 @@ pub struct Manager {
     pub store: Arc<Store>,
     state: Arc<Mutex<State>>,
     sink: LogSink,
+}
+
+/// Lets go of a held server when dropped.
+struct Release<'a>(&'a Manager, &'a str);
+
+impl Drop for Release<'_> {
+    fn drop(&mut self) {
+        self.0.state().held.remove(self.1);
+    }
 }
 
 /// A server name is one folder name. Anything else could reach outside the servers folder.
@@ -173,19 +184,34 @@ impl Manager {
             if busy || state.running.contains_key(name) || state.starting.contains(name) {
                 return failure("Stop the server first");
             }
+            if state.copying.contains(name) {
+                return failure("An automatic backup of this server is running. Try again in a moment.");
+            }
             if !state.held.insert(name.to_string()) {
                 return failure("Another change to this server is still running");
             }
         }
         // Released even if the change panics.
-        struct Release<'a>(&'a Manager, &'a str);
-        impl Drop for Release<'_> {
-            fn drop(&mut self) {
-                self.0.state().held.remove(self.1);
-            }
-        }
         let _release = Release(self, name);
         change()
+    }
+
+    /// Whether any server's files are in the middle of being changed.
+    pub fn changing(&self) -> bool {
+        !self.state().held.is_empty()
+    }
+
+    /// Runs a backup copy unless the server's files are being changed; `false` means skipped.
+    pub fn while_copying(&self, name: &str, copy: &mut dyn FnMut()) -> bool {
+        {
+            let mut state = self.state();
+            if state.held.contains(name) || !state.copying.insert(name.to_string()) {
+                return false;
+            }
+        }
+        copy();
+        self.state().copying.remove(name);
+        true
     }
 
     pub fn start(&self, name: &str, ram_gb: Option<f64>) -> Value {
@@ -455,9 +481,17 @@ impl Manager {
             Ok(dir) if valid_name(name) => dir.join(name),
             _ => return failure("Invalid server name"),
         };
-        if self.state().held.contains(name) {
-            return failure("Wait for the change to this server's files to finish");
+        {
+            let mut state = self.state();
+            if state.copying.contains(name) {
+                return failure("An automatic backup of this server is running. Try again in a moment.");
+            }
+            // Held until the delete is over, so no change can begin underneath it.
+            if !state.held.insert(name.to_string()) {
+                return failure("Wait for the change to this server's files to finish");
+            }
         }
+        let _release = Release(self, name);
         if self.is_running(name) || self.stored_pid(name).is_some_and(java_alive) {
             self.kill(name);
         }

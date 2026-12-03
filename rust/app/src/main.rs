@@ -282,16 +282,18 @@ fn main() {
             let handle = app.handle().clone();
             app.manage(store.clone());
             updates::start(app.handle());
-            let backups = store.clone();
+            let manager = Manager::new(store.clone(), Arc::new(move |name, kind, data| {
+                let _ = handle.emit("server-log", json!({ "serverName": name, "type": kind, "data": data }));
+            }));
+            app.manage(manager.clone());
             std::thread::spawn(move || loop {
-                for problem in system::run_backups(&backups) {
+                for problem in system::run_backups(&store, &|name, copy| {
+                    manager.while_copying(name, copy);
+                }) {
                     eprintln!("Backup failed: {problem}");
                 }
                 std::thread::sleep(std::time::Duration::from_secs(5 * 60));
             });
-            app.manage(Manager::new(store, Arc::new(move |name, kind, data| {
-                let _ = handle.emit("server-log", json!({ "serverName": name, "type": kind, "data": data }));
-            })));
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Nodexity")
                 .inner_size(1400.0, 900.0)

@@ -26,6 +26,10 @@ struct Worlds {
     busy: RwSignal<Option<String>>,
     /// The button waiting for its second press.
     confirm: RwSignal<Option<String>>,
+    /// When it was armed, so a double click does not count as the second press.
+    armed: StoredValue<f64>,
+    /// Folders an interrupted restore left behind.
+    unfinished: RwSignal<Vec<String>>,
     /// The world being renamed and the name typed so far.
     renaming: RwSignal<Option<(String, String)>>,
 }
@@ -43,6 +47,7 @@ impl Worlds {
         let worlds = api::reply("list_worlds", self.args(json!({}))).await;
         if worlds["success"] == true {
             self.worlds.try_set(worlds["worlds"].as_array().cloned().unwrap_or_default());
+            self.unfinished.try_set(worlds["unfinished"].as_array().into_iter().flatten().filter_map(|n| n.as_str().map(String::from)).collect());
         }
         let backups = api::reply("list_world_backups", self.args(json!({}))).await;
         if backups["success"] == true {
@@ -79,7 +84,14 @@ impl Worlds {
         let asking = move || self.confirm.with(|c| c.as_deref() == Some(own.get_value().as_str()));
         view! {
             <button disabled=disabled
-                on:click=move |_| if asking() { act() } else { self.confirm.set(Some(own.get_value())) }
+                on:click=move |_| {
+                    if !asking() {
+                    self.armed.set_value(js_sys::Date::now());
+                    self.confirm.set(Some(own.get_value()));
+                } else if js_sys::Date::now() - self.armed.get_value() > 600.0 {
+                    act()
+                }
+                }
                 class=move || format!("text-xs px-3 py-1.5 font-mono uppercase tracking-wider transition-colors disabled:opacity-50 press {}",
                     if asking() { "bg-red-500 hover:bg-red-600 text-white" } else { "bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400" })>
                 {move || if asking() { ask } else { label }}
@@ -99,6 +111,8 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
         loading: RwSignal::new(true),
         busy: RwSignal::new(None),
         confirm: RwSignal::new(None),
+        armed: StoredValue::new(0.0),
+        unfinished: RwSignal::new(Vec::new()),
         renaming: RwSignal::new(None),
     };
     let files_path = RwSignal::new(None::<String>);
@@ -165,7 +179,7 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                             <button disabled=locked class=button on:click=move |_| w.renaming.set(Some((own.get_value(), own.get_value())))>"RENAME"</button>
                             <button disabled=locked class=button on:click=move |_| w.run("back_up_world", json!({ "worldName": own.get_value() }), "Backing up...",
                                 format!("Backed up \"{}\".", own.get_value()))>"BACK UP"</button>
-                            <button class=button on:click=move |_| files_path.set(Some(own.get_value()))>"EDIT FILES"</button>
+                            <button class=button disabled=move || w.busy.with(Option::is_some) on:click=move |_| files_path.set(Some(own.get_value()))>"EDIT FILES"</button>
                             {w.twice(format!("delete {}", own.get_value()), "DELETE", "CONFIRM DELETE", locked, move || {
                                 w.run("delete_world", json!({ "worldName": own.get_value() }), "Deleting...",
                                     format!("\"{}\" has been permanently deleted.", own.get_value()))
@@ -244,6 +258,11 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                     </div>
                     <p class="text-xs text-text-muted font-mono mt-2">"The server switches to the new world and generates it on its next start."</p>
                 </div>
+                {move || w.unfinished.with(|u| (!u.is_empty() && w.busy.with(Option::is_none)).then(|| u.join(", "))).map(|folders| view! {
+                    <div class="system-card p-4 border-2 border-red-500/50 text-sm font-mono text-red-400">
+                        "A restore did not finish. These folders are still in the server folder and may hold your only copy of a world: "{folders}". Check them in the Files tab before starting the server."
+                    </div>
+                })}
                 {list}
                 <div class="system-card p-6 space-y-3">
                     <h3 class="text-sm font-semibold text-text-primary font-mono uppercase tracking-wider">"Backups"</h3>

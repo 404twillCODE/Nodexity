@@ -18,6 +18,12 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 
 const DIMENSIONS: [&str; 2] = ["_nether", "_the_end"];
+/// Folders an interrupted restore can leave behind. One may be the only copy of a world.
+const LEFTOVERS: [&str; 2] = [".replaced", ".restoring"];
+
+fn leftover(name: &str) -> bool {
+    LEFTOVERS.iter().any(|l| name.ends_with(l))
+}
 const STAMP: &str = "%Y%m%d-%H%M%S";
 /// Folders a server uses for other things, plus names Windows will not create.
 const TAKEN: [&str; 30] = [
@@ -67,8 +73,28 @@ fn clashes(server: &Path, world: &str, except: &[String]) -> bool {
         .any(|n| !except.contains(&n) && wanted.contains(&n.to_lowercase()))
 }
 
-/// The world the server loads on its next start.
+/// The world the server loads on its next start, spelled like its folder. Windows and Mac load
+/// `world` for `level-name=World`, so the two must be treated as the same there.
 fn active(server: &Path) -> String {
+    let named = level_name(server);
+    // Exists only on a file system that ignores case, or under this exact spelling.
+    if !server.join(&named).is_dir() {
+        return named;
+    }
+    folder_spelling(server, &named)
+}
+
+fn folder_spelling(server: &Path, named: &str) -> String {
+    let names: Vec<String> = fs::read_dir(server).into_iter().flatten().flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    if names.iter().any(|n| n == named) {
+        return named.to_string();
+    }
+    names.into_iter().find(|n| n.to_lowercase() == named.to_lowercase()).unwrap_or_else(|| named.to_string())
+}
+
+fn level_name(server: &Path) -> String {
     fs::read_to_string(server.join("server.properties")).ok()
         .and_then(|p| p.lines().find_map(|l| l.trim().strip_prefix("level-name=").map(|v| v.trim().to_string())))
         .filter(|v| !v.is_empty())
@@ -107,6 +133,11 @@ pub fn list(store: &Store, server: &str) -> Value {
             .filter(|e| is_world(&e.path()))
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
+        let unfinished: Vec<String> = fs::read_dir(&folder).map_err(text)?.flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| leftover(n))
+            .collect();
+        names.retain(|n| !leftover(n));
         let all = names.clone();
         // A dimension folder belongs to its world when that world is there.
         names.retain(|n| !DIMENSIONS.iter().any(|d| n.strip_suffix(d).is_some_and(|base| all.iter().any(|a| a == base))));
@@ -121,7 +152,7 @@ pub fn list(store: &Store, server: &str) -> Value {
         if !names.contains(&current) {
             worlds.insert(0, json!({ "name": current, "folders": [], "size": 0, "modified": "", "active": true, "generated": false }));
         }
-        Ok(json!({ "worlds": worlds }))
+        Ok(json!({ "worlds": worlds, "unfinished": unfinished }))
     })())
 }
 
@@ -175,8 +206,28 @@ pub fn rename(store: &Store, server: &str, world: &str, to: &str) -> Value {
                 return Err(e);
             }
         }
+        move_backups(store, server, world, to);
         Ok(json!({}))
     })())
+}
+
+/// Keeps a renamed world's backups with it, so restoring one cannot land on a different world
+/// that later takes the old name. A backup that cannot be moved simply stays where it was.
+fn move_backups(store: &Store, server: &str, world: &str, to: &str) {
+    let Ok(root) = backups_root(store, server) else { return };
+    let (old, new) = (root.join(world), root.join(to));
+    if !old.is_dir() || (new.exists() && !world.eq_ignore_ascii_case(to)) {
+        return;
+    }
+    if fs::rename(&old, &new).is_err() {
+        return;
+    }
+    // Inside each backup the folders carry the world's name too.
+    for backup in fs::read_dir(&new).into_iter().flatten().flatten().map(|e| e.path()) {
+        for folder in set_in(&backup, world) {
+            let _ = fs::rename(backup.join(&folder), backup.join(format!("{to}{}", &folder[world.len()..])));
+        }
+    }
 }
 
 fn undo(moves: &[(PathBuf, PathBuf)]) {
@@ -409,6 +460,32 @@ mod tests {
         }
         ok(delete_backup(&store, "alpha", "world", &id));
         assert_eq!(ok(backups(&store, "alpha"))["backups"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn backups_follow_a_rename() {
+        let (_t, store, server) = setup();
+        let id = ok(back_up(&store, "alpha", "world"))["id"].as_str().unwrap().to_string();
+        ok(rename(&store, "alpha", "world", "home"));
+        assert_eq!(ok(backups(&store, "alpha"))["backups"][0]["world"], "home");
+        ok(restore(&store, "alpha", "home", &id));
+        assert!(server.join("home_nether/level.dat").is_file() && !server.join("world").exists());
+    }
+
+    #[test]
+    fn matches_level_name_to_the_folder_whatever_its_case() {
+        let (_t, _store, server) = setup();
+        assert_eq!(folder_spelling(&server, "World"), "world");
+        assert_eq!(folder_spelling(&server, "other"), "other");
+    }
+
+    #[test]
+    fn an_interrupted_restore_is_reported_not_listed() {
+        let (_t, store, server) = setup();
+        fs::rename(server.join("world"), server.join("world.replaced")).unwrap();
+        let listed = ok(list(&store, "alpha"));
+        assert_eq!(listed["unfinished"], json!(["world.replaced"]));
+        assert!(listed["worlds"].as_array().unwrap().iter().all(|w| w["name"] != "world.replaced"));
     }
 
     #[test]
