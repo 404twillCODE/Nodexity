@@ -185,6 +185,30 @@ cost on a computer with a graphics card, on Windows or on Mac was not measured.
 No `WEBKIT_*` variables, tray option on: the dashboard's minimize button hid the window to the tray (process still
 running), "Show Nodexity" restored it on the first click and "Quit" ended it.
 
+## Idle CPU after `9f6ca23` (`grid-drift` now `steps(120)`)
+
+`WebKitWebProcess`, percent of one core over 20 s, no `WEBKIT_*` variables.
+
+WSL, same method as above (unit tests, smoke check, self-test passed on this build):
+
+| Screen | Before (`9df47cf`) | `9f6ca23` | Animation paused |
+|---|---|---|---|
+| First setup (Java missing) | 219 | 4.4 to 4.9 | 0.1 |
+| Dashboard (no servers) | 131 | 2.7 | 0.1 |
+| Settings, General | 166 | 3.4 | 0.0 |
+
+VM (Ubuntu 26.04.1, GNOME Wayland, 4 CPUs, no 3D, maximized window), sampled from a script after 100 s:
+
+| Screen | `7ac7820` (smooth) | `9f6ca23`, two runs | `animation: none` |
+|---|---|---|---|
+| First setup (scan complete, Java present) | 181 | 73, 77 | 0 |
+| Dashboard (no servers) | 178 | 63, 84 | 0 |
+
+So the steps remove nearly all of the cost in WSL but not in the VM, where turning the animation off does. The
+`animation: none` build was a throwaway copy of `9f6ca23` with that one CSS line changed, for this measurement only (not
+committed). Why one step a second costs so much more in the VM was not investigated. Settings was not measured in the VM.
+Not measured: a computer with 3D, Windows, Mac.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
