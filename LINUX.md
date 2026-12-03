@@ -63,17 +63,22 @@ Problems seen:
 
 - With "Minimize to system tray" on, the **minimize** button only minimizes to the dock; no tray icon. (Probably
   Wayland not telling the app it is minimized; not proven.)
-- The first-run setup screens have no window buttons and cannot be dragged (dragging selects text). Alt+F4 closes.
-- Without Java, setup cannot be finished (0.6.0 only offers "Get Java" and "Check again"). Everything after setup was
-  tested with a made-up data file that marks setup as done.
+- The first first-run setup screen (the only one reached) has no window buttons and cannot be dragged (dragging selects
+  text). Alt+F4 closes it. The window code is shared, so this is probably not Linux-only.
+- Without Java, Continue on that screen looks disabled (not clicked); 0.6.0 offers only "Get Java" and "Check again".
+  Everything after setup was tested with a made-up data file that marks setup as done.
 - The dock shows a generic gear named `nodexity`, not the app's icon (AppImage run without a desktop entry).
 - Ctrl+Z does nothing in the editor.
-- The picture often stayed old after a click (tabs, toggles, SAVE) for half a minute or more, until the pointer moved
-  or something else happened, although the action had been done. This VM is very slow and has no 3D, so it is not
-  known whether a real computer does this. Worth a look on real hardware.
+- The app's picture often stayed old after a click (tabs, toggles, SAVE) for half a minute or more, until the pointer
+  moved, although the action had been done. The terminal and the desktop in the same VM did not need that. Started
+  with `WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1`, the few clicks tried (Settings, a tab, a
+  toggle, maximize) showed within 25 seconds without moving the pointer. So it is probably the web view's drawing path
+  with no 3D (the log has libEGL "failed to create dri2 screen" and "No 3D enabled"). Not known for real hardware;
+  which of the two variables matters was not tried.
 
-Not tested there: starting a server and the self-test (no Java or Node in the live system), Get Java and web links,
-start at login, resizing from other edges, self-update.
+Not done there: starting a server and the self-test (skipped: the live system has no Java or Node and they were not
+installed), Get Java and web links, start at login, self-update, importing a server. Resizing: only the right edge was
+shown to work; the left edge was only dragged inward at the minimum width, which shows nothing.
 
 VM notes: with Hyper-V on, the first boot took about 25 minutes and the graphical screen stayed black until switching
 to a text console and back (Ctrl+Alt+F3, then Ctrl+Alt+F2). Saving and resuming the VM state is quick.
