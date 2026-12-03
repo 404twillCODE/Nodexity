@@ -153,7 +153,34 @@ Problems seen:
 Stale picture with only `WEBKIT_DISABLE_DMABUF_RENDERER=1`: not seen in that run. Scrolling the setup screen and the
 Java download progress repainted without the pointer moving.
 
-Not tested: minimize to tray under default settings, minimize to tray from a first-run screen (the option cannot be on before setup), start at login, ARM64.
+Not tested here (default settings: see "Tray with default settings" below): minimize to tray from a first-run screen (the option cannot be on before setup), start at login, ARM64.
+
+## Java badge fix (`9df47cf`) and idle CPU, WSL, Xvfb 1400x900 window, no `WEBKIT_*` variables
+
+AppImage built from `9df47cf` (unit tests, smoke check, self-test passed). Computer's own Java hidden, throwaway data,
+driven by a one-off WebDriver script (not in the repo).
+
+- Badge: first run, Java download (all four), setup finished without restarting: the dashboard said "JAVA 25.0.5.1" at
+  once and 10 s later. Downloading or rechecking from Settings was not tested.
+- "Launch at sign-in" wording was not looked at.
+
+Idle CPU of `WebKitWebProcess`, percent of one core over 20 s. The only animation running on each screen was
+`grid-drift` on `body::before` (`rust/ui/styles/index.css`: the background grid, moving 50 px every 120 s, forever).
+
+| Screen | As shipped | `grid-drift` paused | Resumed |
+|---|---|---|---|
+| First setup (Java missing) | 219 | 0.1 | 221 |
+| Dashboard (no servers) | 131 | 0.1 | 136 |
+| Settings, General | 166 | 0.0 | 159 |
+
+The app's own process went from about 3% to 0 to 0.1% too. Pausing every animation gave the same as pausing only
+`grid-drift`. So that animation is the cause here: it keeps repainting the whole window. Xvfb and the VM have no 3D; the
+cost on a computer with a graphics card, on Windows or on Mac was not measured.
+
+## Tray with default settings, VM (build `7ac7820`)
+
+No `WEBKIT_*` variables, tray option on: the dashboard's minimize button hid the window to the tray (process still
+running), "Show Nodexity" restored it on the first click and "Quit" ended it.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
