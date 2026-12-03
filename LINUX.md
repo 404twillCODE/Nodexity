@@ -45,6 +45,39 @@ wsl -d Ubuntu -u root --exec /bin/bash /mnt/c/path/to/Nodexity/tests/linux/all.s
 Never use WSLg's visible display: a WSLg window makes Windows play sounds. The scripts always use their own Xvfb.
 Build in the Linux filesystem (the scripts use `/opt`).
 
+## Real desktop: published 0.6.0 AppImage, Ubuntu 26.04.1 live session (GNOME, Wayland), VirtualBox
+
+Done by hand (keyboard, mouse and screenshots) in a VirtualBox VM: 4 CPUs, 6 GB, no 3D, no sound, 1280x800, booted
+from the verified Ubuntu ISO and not installed. AppImage SHA256 as downloaded: `1da4e2ceaf418c5f0a7519febc61eabb80c982c4e749c494a00d65632032765a`.
+
+Worked:
+
+- Starts after `chmod +x`. The live system has `libfuse3` but no `libfuse2`; it ran anyway.
+- Title bar drag, resize from the right edge, minimize and restore from the dock, maximize and un-maximize, Alt+F4.
+- Files tab: opens and colours a `.yml`, EDIT, typing, SAVE (checked on disk).
+- CHOOSE FOLDER (Import a server) opens the GTK folder picker and the chosen path arrives in the app. Import not run.
+- With "Minimize to system tray" on: the close button hides to the tray, the icon shows in the top bar, its menu has
+  Show Nodexity (window returns) and Quit (process and icon gone).
+
+Problems seen:
+
+- With "Minimize to system tray" on, the **minimize** button only minimizes to the dock; no tray icon. (Probably
+  Wayland not telling the app it is minimized; not proven.)
+- The first-run setup screens have no window buttons and cannot be dragged (dragging selects text). Alt+F4 closes.
+- Without Java, setup cannot be finished (0.6.0 only offers "Get Java" and "Check again"). Everything after setup was
+  tested with a made-up data file that marks setup as done.
+- The dock shows a generic gear named `nodexity`, not the app's icon (AppImage run without a desktop entry).
+- Ctrl+Z does nothing in the editor.
+- The picture often stayed old after a click (tabs, toggles, SAVE) for half a minute or more, until the pointer moved
+  or something else happened, although the action had been done. This VM is very slow and has no 3D, so it is not
+  known whether a real computer does this. Worth a look on real hardware.
+
+Not tested there: starting a server and the self-test (no Java or Node in the live system), Get Java and web links,
+start at login, resizing from other edges, self-update.
+
+VM notes: with Hyper-V on, the first boot took about 25 minutes and the graphical screen stayed black until switching
+to a text console and back (Ctrl+Alt+F3, then Ctrl+Alt+F2). Saving and resuming the VM state is quick.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
@@ -65,6 +98,6 @@ The update check uses a made-up newer version from a local feed, not the publish
 
 Not run since 0.4.0: `LANG=C` (last passed on `6a0f5ff`).
 
-Not tested: real desktops and Wayland, ARM64, other distros by hand, emoji and Chinese with proper fonts installed,
+Not tested in WSL: real desktops and Wayland (see above), ARM64, other distros by hand, emoji and Chinese with proper fonts installed,
 file dialogs, web links, start at login, Discord bot, mods, server backups, importing a server, Ctrl+C in a terminal,
 tray Quit during a restore.
