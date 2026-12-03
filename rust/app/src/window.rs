@@ -1,0 +1,154 @@
+//! The app's one window, and on Windows bringing it back when its web view crashes. Other programs
+//! can do that (seen: the RivaTuner overlay), leaving a blank window while the servers run on.
+use crate::{desktop, selftest};
+use std::{env, sync::atomic::AtomicBool};
+use tauri::{AppHandle, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+/// Set while the window is being replaced, so losing it does not end the app.
+#[derive(Default)]
+pub struct Replacing(pub AtomicBool);
+
+/// Where a window was, so its replacement looks the same.
+#[derive(Default)]
+pub struct Place {
+    bounds: Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>,
+    maximized: bool,
+    minimized: bool,
+    hidden: bool,
+}
+
+/// `NODEXITY_TEST_WINDOW=x,y,width,height` in physical pixels, for local test runs.
+fn test_window() -> Option<[i32; 4]> {
+    let v = env::var("NODEXITY_TEST_WINDOW").ok()?;
+    let parts: Vec<i32> = v.split(',').filter_map(|p| p.trim().parse().ok()).collect();
+    parts.try_into().ok()
+}
+
+pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+        .title("Nodexity")
+        .inner_size(1400.0, 900.0)
+        .min_inner_size(1200.0, 700.0)
+        .decorations(false)
+        .visible(false)
+        // Web links open in the browser, never in place of the app.
+        .on_navigation(desktop::allow_navigation);
+    let window = selftest::attach(window).build()?;
+    if let Some([x, y, w, h]) = test_window() {
+        window.set_min_size(None::<tauri::Size>)?;
+        window.set_position(PhysicalPosition::new(x, y))?;
+        window.set_size(PhysicalSize::new(w as u32, h as u32))?;
+    }
+    if let Some((position, size)) = place.bounds {
+        window.set_position(position)?;
+        window.set_size(size)?;
+    }
+    if !place.hidden {
+        window.show()?;
+        if place.maximized {
+            window.maximize()?;
+        }
+        if place.minimized {
+            window.minimize()?;
+        }
+    }
+    #[cfg(windows)]
+    recover::watch(&window);
+    Ok(window)
+}
+
+#[cfg(windows)]
+mod recover {
+    use super::{create, Place, Replacing};
+    use crate::desktop;
+    use std::{
+        sync::{atomic::Ordering, Mutex},
+        thread,
+        time::{Duration, Instant},
+    };
+    use tauri::{AppHandle, Manager as _, WebviewWindow};
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+            COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+        },
+        ProcessFailedEventHandler,
+    };
+
+    /// Whether another try is worthwhile: not for something that crashes over and over.
+    fn allowed() -> bool {
+        static RECENT: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
+        let Ok(mut recent) = RECENT.lock() else { return false };
+        recent.retain(|t| t.elapsed() < Duration::from_secs(300));
+        recent.push(Instant::now());
+        recent.len() <= 3
+    }
+
+    pub fn watch(window: &WebviewWindow) {
+        let app = window.app_handle().clone();
+        let result = window.with_webview(move |webview| {
+            let handler = ProcessFailedEventHandler::create(Box::new(move |view, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                unsafe { args.ProcessFailedKind(&mut kind)? };
+                // Other helper processes are restarted by the web view itself.
+                if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED && allowed() {
+                    eprintln!("The page crashed; loading it again");
+                    if let Some(view) = view {
+                        unsafe { view.Reload()? };
+                    }
+                } else if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED {
+                    eprintln!("The web view crashed");
+                    let (app, reopen) = (app.clone(), allowed());
+                    // Not from inside the dead web view's own callback.
+                    thread::spawn(move || replace(&app, reopen));
+                }
+                Ok(())
+            }));
+            let mut token = 0;
+            let added = unsafe { webview.controller().CoreWebView2().and_then(|view| view.add_ProcessFailed(&handler, &mut token)) };
+            if let Err(e) = added {
+                eprintln!("Cannot watch the web view: {e}");
+            }
+        });
+        if let Err(e) = result {
+            eprintln!("Cannot watch the web view: {e}");
+        }
+    }
+
+    /// Closes the dead window and opens a new one, or after too many crashes leaves the tray icon,
+    /// from which the window can be opened again or the app quit with its servers stopped.
+    fn replace(app: &AppHandle, reopen: bool) {
+        if app.state::<desktop::Quitting>().0.load(Ordering::SeqCst) {
+            return;
+        }
+        let Some(old) = app.get_webview_window("main") else { return };
+        let minimized = old.is_minimized().unwrap_or(false);
+        let maximized = old.is_maximized().unwrap_or(false);
+        let place = Place {
+            bounds: old.outer_position().ok().zip(old.inner_size().ok()).filter(|_| !minimized && !maximized),
+            maximized,
+            minimized,
+            hidden: !old.is_visible().unwrap_or(true),
+        };
+        app.state::<Replacing>().0.store(true, Ordering::SeqCst);
+        let _ = old.destroy();
+        // The name is free once the old window has really gone.
+        for _ in 0..100 {
+            if app.get_webview_window("main").is_none() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        let opened = reopen && create(app, place).map_err(|e| eprintln!("Could not open a new window: {e}")).is_ok();
+        if !opened {
+            // Without a tray there would be no way left to reach the app, so it quits properly.
+            if !desktop::ensure_tray(app) {
+                app.exit(1);
+            }
+            // The loss of the last window is reported a moment later.
+            thread::sleep(Duration::from_secs(2));
+        }
+        app.state::<Replacing>().0.store(false, Ordering::SeqCst);
+    }
+}

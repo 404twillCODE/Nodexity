@@ -2918,6 +2918,7 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "webview2-com",
 ]
 
 [[package]]

@@ -47,6 +47,11 @@ pub fn apply_settings(app: &AppHandle, settings: &Value) {
 }
 
 pub fn show(app: &AppHandle) {
+    if app.get_webview_window("main").is_none() {
+        if let Err(e) = crate::window::create(app, Default::default()) {
+            eprintln!("Could not open the window: {e}");
+        }
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -81,18 +86,25 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Whether the tray icon is there, making it if need be.
+pub fn ensure_tray(app: &AppHandle) -> bool {
+    if app.tray_by_id(TRAY).is_some() {
+        return true;
+    }
+    // Linux without an indicator library panics here instead of returning an error.
+    let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build_tray(app)));
+    let made = matches!(built, Ok(Ok(())));
+    if !made {
+        eprintln!("Could not create the tray icon");
+    }
+    made
+}
+
 /// Hides to the tray. The window stays if there is no tray to bring it back from.
 fn hide_to_tray(window: &Window) {
-    let app = window.app_handle();
-    if app.tray_by_id(TRAY).is_none() {
-        // Linux without an indicator library panics here instead of returning an error.
-        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build_tray(app)));
-        if !matches!(built, Ok(Ok(()))) {
-            eprintln!("Could not create the tray icon");
-            return;
-        }
+    if ensure_tray(window.app_handle()) {
+        let _ = window.hide();
     }
-    let _ = window.hide();
 }
 
 /// The title bar's minimize button. Linux on Wayland does not tell an app it was minimized, so

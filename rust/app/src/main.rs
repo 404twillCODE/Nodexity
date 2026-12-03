@@ -6,11 +6,12 @@ mod selftest;
 mod discord;
 mod javacmd;
 mod updates;
+mod window;
 
 use nodexity_core::{config::Store, download, java, process::Manager, servers, system};
 use serde_json::{json, Map, Value};
 use std::{env, fs, sync::Arc};
-use tauri::{Emitter, Manager as _, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Emitter, Manager as _, State};
 
 type Reply<T> = Result<T, String>;
 
@@ -220,13 +221,6 @@ fn smoke_report(app: tauri::AppHandle, report: Value) -> Reply<()> {
     Ok(())
 }
 
-/// `NODEXITY_TEST_WINDOW=x,y,width,height` in physical pixels, for local test runs.
-fn test_window() -> Option<[i32; 4]> {
-    let v = env::var("NODEXITY_TEST_WINDOW").ok()?;
-    let parts: Vec<i32> = v.split(',').filter_map(|p| p.trim().parse().ok()).collect();
-    parts.try_into().ok()
-}
-
 fn main() {
     let mut builder = tauri::Builder::default();
     // A second copy would fight over the same servers; it shows the first instead. Test runs
@@ -239,6 +233,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .manage(system::Usage::default())
         .manage(desktop::Quitting::default())
+        .manage(window::Replacing::default())
         .manage(discord::Bot::default())
         .manage(javacmd::Downloading::default())
         .manage(updates::Updates::default())
@@ -308,21 +303,7 @@ fn main() {
                 }
                 std::thread::sleep(std::time::Duration::from_secs(5 * 60));
             });
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title("Nodexity")
-                .inner_size(1400.0, 900.0)
-                .min_inner_size(1200.0, 700.0)
-                .decorations(false)
-                .visible(false)
-                // Web links open in the browser, never in place of the app.
-                .on_navigation(desktop::allow_navigation);
-            let window = selftest::attach(window).build()?;
-            if let Some([x, y, w, h]) = test_window() {
-                window.set_min_size(None::<tauri::Size>)?;
-                window.set_position(tauri::PhysicalPosition::new(x, y))?;
-                window.set_size(tauri::PhysicalSize::new(w as u32, h as u32))?;
-            }
-            window.show()?;
+            window::create(app.handle(), window::Place::default())?;
             if let Ok(settings) = app.state::<Arc<Store>>().app_settings() {
                 desktop::apply_settings(app.handle(), &settings);
             }
@@ -347,6 +328,12 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to run Nodexity")
         .run(|app, event| {
+            // A crashed web view's window is being replaced; the app stays.
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event {
+                if app.state::<window::Replacing>().0.load(std::sync::atomic::Ordering::SeqCst) {
+                    api.prevent_exit();
+                }
+            }
             // Covers the close button, the tray's Quit and Cmd+Q.
             if let tauri::RunEvent::Exit = event {
                 desktop::stop_all(app);
