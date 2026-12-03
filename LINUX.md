@@ -28,6 +28,7 @@ Run as root. Only committed files are built.
 | `setup-ubuntu.sh` | Installs build and test packages, Rust, trunk. |
 | `build.sh [SOURCE]` | Unit tests, screens, AppImage, smoke check, self-test ([SELFTEST.md](SELFTEST.md)). |
 | `ui-test.sh` | Runs a driver against the AppImage on a private Xvfb with a throwaway home, openbox and a tray. `DRV=ui-drive.mjs` (default): every screen, a real Paper server, tray, quitting. `DRV=ui-worlds.mjs`: worlds, plugin updates, version pickers, quitting during a large restore. `DRV=ui-editor.mjs`: the text editor (colours compared pixel by pixel with the text box), game settings, plugin details, disk size. `DRV=ui-damaged.mjs`: the screen for an unreadable `servers.json`. `DRV=ui-update.mjs`: the AppImage updates itself from a local feed, with FUSE and without. `TLANG` sets the locale. |
+| `java-test.sh` | After `build.sh`: downloads Java inside the app and starts one Paper server per Java (`ui-java.mjs`). Not part of `all.sh`. |
 | `all.sh [SOURCE]` | All of the above. |
 | `cleanup.sh` | Deletes what the scripts created. |
 
@@ -44,6 +45,22 @@ wsl -d Ubuntu -u root --exec /bin/bash /mnt/c/path/to/Nodexity/tests/linux/all.s
 
 Never use WSLg's visible display: a WSLg window makes Windows play sounds. The scripts always use their own Xvfb.
 Build in the Linux filesystem (the scripts use `/opt`).
+
+## Java downloaded by Nodexity (after 0.6.0, not released), Ubuntu 26.04 in WSL, Xvfb
+
+Built from `main` with commits `0a474c9` and `0d6819d`. `bash tests/linux/java-test.sh` hides the computer's own Java
+(only for that run). It downloads about 195 MB of Java (590 MB unpacked) and four Paper servers.
+
+Passed: unit tests, AppImage build, smoke check, self-test (9 steps), and:
+
+- First run shows Java 8, 17, 21 and 25, all ticked; "Download Java (194 MB)" fetched all four (Eclipse Temurin, about
+  20 seconds here), each runs, and Continue becomes available.
+- Settings, Java shows all four downloaded and "Nothing to download".
+- Paper 1.8.8, 1.17.1, 1.21.11 and 26.3 (1 GB, 127.0.0.1, one at a time) reached "Done", ran on Java 8, 17, 21 and 25
+  from `<data>/runtimes` (`javaPath` in `servers.json` and the running process), and stopped cleanly.
+
+Not tested: a failed or interrupted download, a download left halfway by closing the app, unticking versions, ARM64,
+the "Get Java yourself" link, and the download screen on a real desktop.
 
 ## Real desktop: published 0.6.0 AppImage, Ubuntu 26.04.1 live session (GNOME, Wayland), VirtualBox
 
