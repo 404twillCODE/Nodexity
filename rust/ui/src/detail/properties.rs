@@ -64,6 +64,35 @@ fn hint(key: &str) -> Option<&'static str> {
     })
 }
 
+/// What Minecraft writes when it first makes the file. Only shown for keys it knows.
+fn default_of(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "server-port" => "25565",
+        "max-players" => "20",
+        "view-distance" | "simulation-distance" => "10",
+        "difficulty" => "easy",
+        "gamemode" => "survival",
+        "hardcore" | "white-list" | "enforce-whitelist" => "false",
+        "pvp" | "spawn-monsters" | "spawn-animals" | "spawn-npcs" | "online-mode" => "true",
+        "motd" => "A Minecraft Server",
+        _ => return None,
+    })
+}
+
+/// Why a value cannot be saved. Only things no server could use are refused.
+fn problem(key: &str, value: &str) -> Option<&'static str> {
+    let number = value.trim().parse::<u32>();
+    match key {
+        "server-port" | "query.port" | "rcon.port" => {
+            (!number.is_ok_and(|n| (1..=65535).contains(&n))).then_some("Enter a port from 1 to 65535.")
+        }
+        "max-players" | "view-distance" | "simulation-distance" => {
+            number.is_err().then_some("Enter a whole number, 0 or more.")
+        }
+        _ => None,
+    }
+}
+
 #[component]
 pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
     let app = use_app();
@@ -96,7 +125,10 @@ pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
     };
     load();
 
-    let stored = move |key: &str| properties.with_untracked(|p| p.get(key).and_then(Value::as_str).unwrap_or("").to_string());
+    let stored = move |key: &str| properties.with_untracked(|p| p.get(key).and_then(Value::as_str).map(String::from));
+    let invalid = Memo::new(move |_| {
+        properties.with(|p| p.iter().any(|(key, value)| value.as_str().is_some_and(|v| problem(key, v).is_some())))
+    });
     let change = move |key: String, value: String| {
         properties.update(|p| {
             p.insert(key, Value::String(value));
@@ -147,12 +179,25 @@ pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
     let field = move |(key, label, kind, options): Item| {
         let id = format!("property-{key}");
         let help = hint(&key);
-        let start = stored(&key);
+        let saved = stored(&key);
+        let default = default_of(&key);
+        let start = saved.clone().or_else(|| default.map(String::from)).unwrap_or_default();
+        // Only said for settings this server's file really has.
+        let default_note = default.filter(|_| saved.is_some()).map(|d| match d {
+            "true" => "Default: Enabled".to_string(),
+            "false" => "Default: Disabled".to_string(),
+            d => format!("Default: {d}"),
+        });
         let own = StoredValue::new(key);
         let on_edit = move |value: String| change(own.get_value(), value);
         let control = match kind {
             "checkbox" => {
-                let on = Signal::derive(move || properties.with(|p| p.get(&own.get_value()).is_some_and(|v| v == "true")));
+                let on = Signal::derive(move || {
+                    properties.with(|p| match p.get(&own.get_value()) {
+                        Some(v) => v == "true",
+                        None => default == Some("true"),
+                    })
+                });
                 view! {
                     <div class="flex items-center gap-3">
                         <ToggleSwitch checked=on on_change=move |checked: bool| on_edit(checked.to_string()) label=format!("{label} toggle") />
@@ -175,6 +220,12 @@ pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
                 <label for=id class="block text-xs font-semibold text-text-secondary font-mono mb-2 uppercase tracking-wider">{label}</label>
                 {control}
                 {help.map(|h| view! { <p class="setting-hint">{h}</p> })}
+                {default_note.map(|d| view! { <p class="setting-hint">{d}</p> })}
+                {move || {
+                    let key = own.get_value();
+                    let bad = properties.with(|p| p.get(&key).and_then(Value::as_str).and_then(|v| problem(&key, v)));
+                    bad.map(|b| view! { <p class="text-xs text-red-400 font-mono mt-1" role="alert">{b}</p> })
+                }}
             </div>
         }
     };
@@ -227,15 +278,42 @@ pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
                             <p class="text-text-secondary font-mono text-sm">"Make the world yours. Save your changes, then restart the server to apply them."</p>
                         </div>
                         {move || changed.get().then(|| view! {
-                            <button on:click=move |_| save() disabled=move || saving.get()
-                                class=move || if saving.get() { "btn-primary disabled:opacity-50" } else { "btn-primary disabled:opacity-50 press" }>
+                            <button on:click=move |_| save() disabled=move || saving.get() || invalid.get()
+                                title=move || if invalid.get() { "Fix the values marked in red first" } else { "" }
+                                class="btn-primary disabled:opacity-50 press">
                                 {move || if saving.get() { "SAVING..." } else { "SAVE CHANGES" }}
                             </button>
                         })}
                     </div>
+                    {move || invalid.get().then(|| view! {
+                        <p class="text-sm text-red-400 font-mono mb-4">"A value cannot be saved. Look for the red note (it may be under advanced settings)."</p>
+                    })}
                     {form}
                 </div>
             </div>
         }.into_any()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_only_unusable_values() {
+        for (key, value) in [("server-port", "0"), ("server-port", "70000"), ("server-port", ""), ("max-players", "-1"), ("view-distance", "ten")] {
+            assert!(problem(key, value).is_some(), "{key}={value}");
+        }
+        for (key, value) in [("server-port", "25565"), ("max-players", "0"), ("view-distance", "64"), ("motd", "")] {
+            assert!(problem(key, value).is_none(), "{key}={value}");
+        }
+    }
+
+    #[test]
+    fn every_listed_setting_has_a_default_that_passes() {
+        for (key, ..) in groups().into_iter().flat_map(|g| g.2) {
+            let default = default_of(&key).expect(&key);
+            assert!(problem(&key, default).is_none(), "{key}");
+        }
     }
 }
