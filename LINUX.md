@@ -27,8 +27,9 @@ Run as root. Only committed files are built.
 |---|---|
 | `setup-ubuntu.sh` | Installs build and test packages, Rust, trunk. |
 | `build.sh [SOURCE]` | Unit tests, screens, AppImage, smoke check, self-test ([SELFTEST.md](SELFTEST.md)). |
-| `ui-test.sh` | Runs a driver against the AppImage on a private Xvfb with a throwaway home, openbox and a tray. `DRV=ui-drive.mjs` (default): every screen, a real Paper server, tray, quitting. `DRV=ui-worlds.mjs`: worlds, plugin updates, version pickers, quitting during a large restore. `DRV=ui-editor.mjs`: the text editor (colours compared pixel by pixel with the text box), game settings, plugin details, disk size. `DRV=ui-damaged.mjs`: the screen for an unreadable `servers.json`. `DRV=ui-update.mjs`: the AppImage updates itself from a local feed, with FUSE and without. `TLANG` sets the locale. |
+| `ui-test.sh` | Runs a driver against the AppImage on a private Xvfb with a throwaway home, openbox and a tray. `DRV=ui-drive.mjs` (default): every screen, a real Paper server, tray, quitting. `DRV=ui-worlds.mjs`: worlds, plugin updates, version pickers, quitting during a large restore. `DRV=ui-editor.mjs`: the text editor (colours compared pixel by pixel with the text box), game settings, plugin details, disk size. `DRV=ui-damaged.mjs`: the screen for an unreadable `servers.json`. `DRV=ui-update.mjs`: the AppImage updates itself from a local feed, with FUSE and without. `DRV=ui-typing.mjs`: the editor's undo and redo, page keys, line endings and very wide lines. `TLANG` sets the locale. |
 | `java-test.sh` | After `build.sh`: downloads Java inside the app and starts one Paper server per Java (`ui-java.mjs`). Not part of `all.sh`. |
+| `javafail-test.sh` | After `build.sh`: Java downloads cut, stalled, unticked or interrupted, through its own local proxy (`ui-javafail.mjs`). Needs the internet. Not part of `all.sh`. |
 | `all.sh [SOURCE]` | All of the above. |
 | `cleanup.sh` | Deletes what the scripts created. |
 
@@ -225,6 +226,57 @@ The app's own process read 0 on the three launch-1 screens. First setup is quiet
 most likely the tail of the scan: in that launch it still showed "Detecting storage" about 65 s in and was complete by
 about 90 s, and the scan screen has its own animations (`scan-breathe`, `rust/ui/styles/SetupView.css`). That was not
 measured directly. The 6 in the last sample is unexplained. First setup with Java missing was not measured in the VM.
+
+## Retest before the next release (`1e5d6ed`): WSL with Xvfb, and the VM
+
+Unit tests, smoke check, self-test passed. `ui-drive` 39 passed, `ui-worlds` 28, `ui-editor` 38 (after its CRLF
+expectation was updated: a CRLF file is now saved with CRLF).
+
+### Editor (`ui-typing`, WebKit)
+
+Passed: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z in steps; undo of delete, cut, paste and Replace All; history does not cross files
+or a cancelled edit; PageUp/PageDown with and without Shift, also while reading; CRLF files stay CRLF and LF stay LF.
+
+Problems:
+- A line of very wide characters: after typing at its end, the last character and the cursor are just past the right
+  edge. An ordinary 3300-character line is fine. Cause not confirmed.
+- Ctrl+Z straight after pressing REPLACE ALL does nothing until the text is clicked again (focus is on the button).
+
+### Java downloads that go wrong (`javafail-test.sh`)
+
+Passed, nothing half-installed and a retry worked each time: one version unticked; network cut mid-download; process
+killed mid-download and while unpacking; window closed mid-download. Leftover `.downloading-*` folders were removed on
+the next launch.
+
+Seen:
+- A download that stalls without disconnecting stayed on "Downloading" for the 180 s watched, with no way to cancel and
+  Continue disabled (the code allows 3 hours).
+- "Check again" does not clear a row's earlier download error.
+
+### Stale picture in the VM: still happens
+
+Ten clicks (tabs, one switch, Servers, Create server), picture taken with the pointer still, then after moving it.
+
+| Run | Wait | Pictures that changed only after the pointer moved |
+|---|---|---|
+| Default settings, 1 | 20 s | opening Settings; opening Create server |
+| Default settings, 2 | 40 s | clicking SERVERS |
+| `WEBKIT_DISABLE_DMABUF_RENDERER=1`, 1 | 20 s | none |
+| `WEBKIT_DISABLE_DMABUF_RENDERER=1`, 2 | 20 s | opening Create server; and one switch click, see below |
+
+**`WEBKIT_DISABLE_DMABUF_RENDERER=1` alone does not fix it** (checked that the web process had the variable). In its
+second run, moving the pointer after a switch click brought up the boot screen, about 20 minutes after launch; the next
+click showed Settings again. Faint boot-screen text was also seen once behind Settings. Both look like old frames.
+Some switch and sidebar clicks in these runs showed no change at all; whether the click or the repaint was lost is not
+known. Four switch clicks in a row (variable set) each repainted within 20 s.
+
+### The two second-click oddities (default settings)
+
+- Tray "Show Nodexity": one click was enough, twice out of two.
+- Maximize after restoring from the tray: one click was enough, twice out of two. The first time the picture did not
+  change until the pointer moved, so the earlier report was probably the stale picture, not a lost click.
+- The window made by "restore down" is larger than the 1280x800 screen, so its minimize, maximize and close buttons
+  are off screen. Super+Up brought it back; one double-click on the title bar did not.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
