@@ -239,7 +239,7 @@ fn main() {
         .manage(updates::Updates::default())
         .on_window_event(desktop::window_event)
         .invoke_handler(tauri::generate_handler![
-            javacmd::java_offers, javacmd::install_javas, config_problem, check_text, check_java, java_needs, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
+            javacmd::java_offers, javacmd::install_javas, javacmd::stop_java_download, config_problem, check_text, check_java, java_needs, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
             find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,

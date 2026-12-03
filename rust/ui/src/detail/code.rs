@@ -209,6 +209,7 @@ pub fn CodeEditor(
     let hits = Memo::new(move |_| query.with(|q| content.with(|c| find(c, q))));
     let at = move || current.get().min(hits.with(Vec::len).saturating_sub(1));
 
+    let text_box = NodeRef::<html::Textarea>::new();
     // Where the text box has scrolled itself, so the colours can follow it exactly.
     let shift = RwSignal::new((0, 0));
     // The line and column of the chosen hit.
@@ -254,10 +255,13 @@ pub fn CodeEditor(
             let at = at.min(units.len());
             let line = units[..at].iter().filter(|&&u| u == 10).count() as i32;
             // At the end of the longest line, the very end of the sheet has to show.
+            let wide_units = |line: &[u16]| line.iter().map(|&u| if u < 128 { 1 } else { 2 }).sum::<usize>();
             let column = at - units[..at].iter().rposition(|&u| u == 10).map_or(0, |i| i + 1);
-            let longest = units.split(|&u| u == 10).map(<[u16]>::len).max().unwrap_or(0);
-            if column == longest && units.get(at).is_none_or(|&u| u == 10) && area.scroll_width() > area.client_width() && longest > 40 {
-                area.set_scroll_left(area.scroll_width());
+            let width = wide_units(&units[at - column..at]);
+            let longest = units.split(|&u| u == 10).map(wide_units).max().unwrap_or(0);
+            if width >= longest && units.get(at).is_none_or(|&u| u == 10) && longest > 40 {
+                let sheet = area.clone();
+                request_animation_frame(move || sheet.set_scroll_left(sheet.scroll_width()));
             }
             let (top, bottom) = (line * LINE + 16, line * LINE + 16 + LINE);
             if bottom > area.scroll_top() + area.client_height() {
@@ -267,7 +271,6 @@ pub fn CodeEditor(
             }
         });
     };
-    let text_box = NodeRef::<html::Textarea>::new();
 
     // Undo of its own: not every system's text box has one, and none keeps Replace.
     let history = StoredValue::new(History::default());
@@ -364,11 +367,17 @@ pub fn CodeEditor(
         let next = hits.with_untracked(|h| h.iter().position(|h| h.0 >= after).unwrap_or(0));
         current.set(next);
         show(next);
+        if let Some(text) = text_box.get_untracked() {
+            let _ = text.focus();
+        }
     };
     let replace_every = move |_| {
         if editing.get_untracked() {
             let changed = content.with_untracked(|c| replace_all(c, &query.get_untracked(), &replacement.get_untracked()));
             content.set(changed);
+            if let Some(text) = text_box.get_untracked() {
+                let _ = text.focus();
+            }
         }
     };
 

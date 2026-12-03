@@ -9,9 +9,17 @@ use std::{
     fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
+
+/// A download that receives nothing for this long has stalled.
+const STALL: Duration = Duration::from_secs(60);
+pub const STOPPED: &str = "Download stopped";
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -102,32 +110,66 @@ pub fn have(store: &Store, major: u32) -> bool {
     java::probe_home(&home(store, major)).is_some_and(|r| r.major == major)
 }
 
-fn fetch(offer: &Offer, target: &Path, progress: &dyn Fn(u64)) -> Result<()> {
+/// Passes everything `from` sends to `take`. Reading happens on its own thread, so that a silent
+/// connection can still be given up on, by itself after `stall` or when `stop` is set.
+fn receive(
+    mut from: impl Read + Send + 'static,
+    stop: &AtomicBool,
+    stall: Duration,
+    mut take: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    let (send, chunks) = mpsc::sync_channel::<io::Result<Vec<u8>>>(4);
+    thread::spawn(move || {
+        let mut buffer = vec![0; 1 << 16];
+        loop {
+            let chunk = from.read(&mut buffer).map(|n| buffer[..n].to_vec());
+            let last = !matches!(&chunk, Ok(c) if !c.is_empty());
+            // Fails once nobody is waiting any more.
+            if send.send(chunk).is_err() || last {
+                break;
+            }
+        }
+    });
+    let mut heard = Instant::now();
+    loop {
+        if stop.load(Ordering::SeqCst) {
+            return Err(STOPPED.into());
+        }
+        match chunks.recv_timeout(Duration::from_millis(100)) {
+            Ok(Ok(chunk)) if chunk.is_empty() => return Ok(()),
+            Ok(Ok(chunk)) => {
+                take(&chunk)?;
+                heard = Instant::now();
+            }
+            Ok(Err(e)) => return Err(format!("Failed to download: {e}")),
+            Err(mpsc::RecvTimeoutError::Timeout) if heard.elapsed() < stall => {}
+            Err(_) => return Err("The download stopped arriving. Check the connection and try again.".into()),
+        }
+    }
+}
+
+fn fetch(offer: &Offer, target: &Path, progress: &dyn Fn(u64), stop: &AtomicBool) -> Result<()> {
     if !offer.url.starts_with("https://") {
         return Err("The download address is not secure".into());
     }
     // A slow connection may need far longer than the usual limit for these larger files.
-    let mut response = download::agent().get(&offer.url)
+    let response = download::agent().get(&offer.url)
         .config().timeout_recv_body(Some(Duration::from_secs(3 * 3600))).build()
         .call().map_err(|e| format!("Failed to download: {e}"))?;
-    let mut reader = response.body_mut().as_reader();
+    let reader = response.into_body().into_reader();
     let mut out = fs::File::create(target).map_err(text)?;
     let mut hash = Sha256::new();
-    let mut buffer = vec![0; 1 << 16];
     let (mut done, mut told) = (0u64, 0u64);
-    loop {
-        let n = reader.read(&mut buffer).map_err(|e| format!("Failed to download: {e}"))?;
-        if n == 0 {
-            break;
-        }
-        hash.update(&buffer[..n]);
-        out.write_all(&buffer[..n]).map_err(text)?;
-        done += n as u64;
+    receive(reader, stop, STALL, |chunk| {
+        hash.update(chunk);
+        out.write_all(chunk).map_err(text)?;
+        done += chunk.len() as u64;
         if done - told >= 1 << 20 {
             told = done;
             progress(done);
         }
-    }
+        Ok(())
+    })?;
     let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
     if !got.eq_ignore_ascii_case(&offer.sha256) {
         return Err("The download does not match the published file, so it was thrown away".into());
@@ -198,8 +240,9 @@ pub fn tidy(store: &Store) {
     }
 }
 
-/// Downloads and unpacks one Java. `progress` is told the bytes received so far.
-pub fn install(store: &Store, offer: &Offer, progress: &dyn Fn(u64)) -> Result<()> {
+/// Downloads and unpacks one Java. `progress` is told the bytes received so far; setting `stop`
+/// gives up on the download.
+pub fn install(store: &Store, offer: &Offer, progress: &dyn Fn(u64), stop: &AtomicBool) -> Result<()> {
     if have(store, offer.major) {
         return Ok(());
     }
@@ -207,7 +250,7 @@ pub fn install(store: &Store, offer: &Offer, progress: &dyn Fn(u64)) -> Result<(
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).map_err(text)?;
     let archive = work.join("download");
-    let result = fetch(offer, &archive, progress).and_then(|()| {
+    let result = fetch(offer, &archive, progress, stop).and_then(|()| {
         let unpacked = work.join("unpacked");
         unpack(&archive, offer.url.ends_with(".zip"), &unpacked)?;
         place(store, offer.major, &unpacked)
@@ -259,7 +302,36 @@ mod tests {
     fn a_wrong_checksum_or_address_is_refused() {
         let t = tempfile::tempdir().unwrap();
         let offer = Offer { major: 21, publisher: "x", version: String::new(), url: "http://example.invalid/a.zip".into(), sha256: String::new(), size: 0 };
-        assert!(fetch(&offer, &t.path().join("f"), &|_| {}).is_err());
+        assert!(fetch(&offer, &t.path().join("f"), &|_| {}, &AtomicBool::new(false)).is_err());
+    }
+
+    /// Sends some bytes, then nothing more for a long time.
+    struct Silent(bool);
+
+    impl Read for Silent {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            if std::mem::replace(&mut self.0, false) {
+                buffer[0] = 7;
+                return Ok(1);
+            }
+            thread::sleep(Duration::from_secs(5));
+            Ok(0)
+        }
+    }
+
+    #[test]
+    fn a_silent_download_is_given_up_on() {
+        let mut got = Vec::new();
+        let result = receive(Silent(true), &AtomicBool::new(false), Duration::from_millis(300), |c| {
+            got.extend_from_slice(c);
+            Ok(())
+        });
+        assert!(result.unwrap_err().contains("stopped arriving"));
+        assert_eq!(got, [7]);
+        let stopped = receive(Silent(false), &AtomicBool::new(true), STALL, |_| Ok(()));
+        assert_eq!(stopped.unwrap_err(), STOPPED);
+        let whole = receive(&b"abc"[..], &AtomicBool::new(false), STALL, |_| Ok(()));
+        assert!(whole.is_ok());
     }
 
     /// Downloads real Java. `NODEXITY_JAVA_TEST` lists the versions, for example `8,25`.
@@ -273,7 +345,7 @@ mod tests {
         for major in wanted.split(',').map(|m| m.trim().parse().unwrap()) {
             let offer = offer(major).unwrap();
             println!("{offer:?}");
-            install(&store, &offer, &|_| {}).unwrap();
+            install(&store, &offer, &|_| {}, &AtomicBool::new(false)).unwrap();
             assert!(have(&store, major), "Java {major}");
         }
     }

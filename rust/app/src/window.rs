@@ -6,7 +6,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
     thread,
 };
-use tauri::{AppHandle, Manager as _, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, LogicalSize, Manager as _, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// Set while the window is being replaced, so losing it does not end the app.
 #[derive(Default)]
@@ -43,6 +43,7 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
         // Web links open in the browser, never in place of the app.
         .on_navigation(desktop::allow_navigation);
     let window = selftest::attach(window).build()?;
+    fit(&window)?;
     if let Some([x, y, w, h]) = test_window() {
         window.set_min_size(None::<tauri::Size>)?;
         window.set_position(PhysicalPosition::new(x, y))?;
@@ -67,6 +68,18 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
     recover::watch(&window);
     STARTED.store(true, Ordering::SeqCst);
     Ok(window)
+}
+
+/// A screen smaller than the usual window gets one that fits, its buttons within reach.
+fn fit(window: &WebviewWindow) -> tauri::Result<()> {
+    let Some(monitor) = window.current_monitor()? else { return Ok(()) };
+    let room: LogicalSize<f64> = monitor.work_area().size.to_logical(monitor.scale_factor());
+    if room.width < 1400.0 || room.height < 900.0 {
+        window.set_min_size(Some(LogicalSize::new(room.width.min(1200.0), room.height.min(700.0))))?;
+        window.set_size(LogicalSize::new(room.width.min(1400.0), room.height.min(900.0)))?;
+        window.center()?;
+    }
+    Ok(())
 }
 
 /// Opens the window again after it was given up on. From a thread of its own: making a window

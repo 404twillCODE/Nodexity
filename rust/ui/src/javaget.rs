@@ -133,7 +133,11 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
                     }}
                 </button>
                 <button class="btn-secondary text-xs px-3 py-2" disabled=move || busy.get()
-                    on:click=move |_| { rows.set(None); load(); }>"Check again"</button>
+                    on:click=move |_| { states.update(HashMap::clear); rows.set(None); load(); }>"Check again"</button>
+                {move || running().then(|| view! {
+                    <button class="btn-secondary text-xs px-3 py-2"
+                        on:click=|_| spawn_local(async { let _ = api::reply("stop_java_download", json!({})).await; })>"Stop download"</button>
+                })}
                 // Another way to get Java if these downloads fail.
                 <button class="btn-secondary text-xs px-3 py-2"
                     on:click=|_| crate::window::open_external("https://adoptium.net/")>"Get Java yourself ↗"</button>
