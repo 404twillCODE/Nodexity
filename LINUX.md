@@ -110,23 +110,32 @@ left edge was only dragged inward at the minimum width, which shows nothing.
 
 VM notes: with Hyper-V on, the first boot took about 25 minutes and the graphical screen stayed black until switching
 to a text console and back (Ctrl+Alt+F3, then Ctrl+Alt+F2). Saving and resuming the VM state is quick, but after resuming the guest had no network until
-`sudo nmcli networking off` and `on`, or `VBoxManage controlvm nodexity-linux-test setlinkstate1 off` and then `on` on
-the host.
+`sudo nmcli networking off` and `on`. A later time that did not help; `VBoxManage controlvm nodexity-linux-test
+setlinkstate1 off` and then `on` on the host did.
 
 ## Real desktop: `7ac7820` (window button fixes, not released), same VM
 
 AppImage built in WSL (unit tests, smoke check and self-test passed there). First run with the computer's own Java
 hidden.
 
+Which `WEBKIT_*` variables were set differed per check (given below); no check was repeated under another set.
+
 Worked:
 
-- First setup screen has window buttons. Maximize (restoring), dragging the restored window by the top strip, minimize
-  and close worked. One drag while maximized did nothing.
-- Java download on first run: all four showed Downloaded, the Java card showed 25.0.5.1 and Continue became available.
-  After a restart the dashboard badge showed Java 25.0.5.1.
-- Setup saved "Keep running in the tray", and Settings showed it on.
-- With it on, the dashboard's minimize button hid the window to the tray (dock icon gone, tray icon shown, process
-  still running). Tray "Show Nodexity" brought it back and "Quit" ended it.
+- Default settings, first setup screen only: window buttons shown; maximize (restoring), dragging the restored window by
+  the top strip, and close.
+- Only `WEBKIT_DISABLE_DMABUF_RENDERER=1`: minimize on the first setup screen (tray option off) hid the window. Java
+  download on first run: all four showed Downloaded, the Java card showed 25.0.5.1 and Continue became available.
+- Both variables: after a restart the dashboard badge showed Java 25.0.5.1. Setup saved "Keep running in the tray" and
+  Settings showed it on. The dashboard's minimize button hid the window to the tray (dock icon gone, tray icon shown,
+  process still running). Tray "Show Nodexity" brought it back (second try; the first click only highlighted the item)
+  and "Quit" ended it.
+
+Not confirmed:
+
+- Dragging the strip while maximized did nothing in the one attempt (not repeated).
+- Restoring from the dock after the first-screen minimize was not seen: the click opened the dock menu.
+- Setup steps 1 to 5 showed window buttons, but none were pressed or dragged there.
 
 Problems seen:
 
@@ -137,13 +146,14 @@ Problems seen:
 - Setup, "App preferences" says "Launch with Windows" on Linux (`rust/ui/src/setup/options.rs`).
 - High CPU while idle on the first setup screen: `WebKitWebProcess` at 109% of one core (only
   `WEBKIT_DISABLE_DMABUF_RENDERER=1`, Java still missing) and 127% (both variables, scan complete). Typed characters in
-  another window were dropped while the app was running. Hidden in the tray, the web process no longer appeared among
+  another window were dropped while the app was running, also with it minimized normally (first run); the process had
+  about 1:50 of CPU time roughly 100 s after launch, so the load was sustained. Hidden in the tray, the web process no longer appeared among
   the top processes. Not measured: default settings, the dashboard, real hardware with 3D.
 
 Stale picture with only `WEBKIT_DISABLE_DMABUF_RENDERER=1`: not seen in that run. Scrolling the setup screen and the
 Java download progress repainted without the pointer moving.
 
-Not tested: minimize to tray from a first-run screen (the option cannot be on before setup), start at login, ARM64.
+Not tested: minimize to tray under default settings, minimize to tray from a first-run screen (the option cannot be on before setup), start at login, ARM64.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
