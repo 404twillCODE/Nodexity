@@ -1,28 +1,7 @@
 #!/bin/bash
-# One-shot Linux check: install deps, build from committed files, launch both the
-# unpacked app and the AppImage on a virtual screen, then run the UI self-test.
+# Everything: install, build, test the screens and the updater. Run as root.
 #   bash tests/linux/all.sh [SOURCE]
-# From Windows (WSL), in PowerShell:
-#   wsl -d Ubuntu -u root --exec /bin/bash /mnt/c/path/to/Nodexity/tests/linux/all.sh /mnt/c/path/to/Nodexity
-# Screenshots and logs end up in /opt/nodexity-linux-test/out*.
-set -uo pipefail
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-HERE="$(cd "$(dirname "$0")" && pwd)"
-SRC="${1:-https://github.com/404twillCODE/Nodexity.git}"
-WORK=/opt/nodexity-linux-test
-APPDIR="$WORK/repo/App/Minecraft"
-FAIL=0
-
-bash "$HERE/setup-ubuntu.sh" || exit 1
-bash "$HERE/build.sh" "$SRC" "$WORK" || { echo "RESULT: build failed"; exit 1; }
-
-echo "== launch: linux-unpacked"
-bash "$HERE/launch-xvfb.sh" "$APPDIR/release/linux-unpacked" "$WORK/out" || FAIL=1
-echo "== launch: AppImage"
-WAIT=25 ALIVE=10 bash "$HERE/launch-xvfb.sh" "$APPDIR/release/Nodexity-linux-x86_64.AppImage" "$WORK/out-appimage" || FAIL=1
-
-echo "== selftest"
-bash "$HERE/selftest.sh" "$WORK" || FAIL=1
-
-[ $FAIL = 0 ] && echo "RESULT: all passed" || echo "RESULT: something failed (see above)"
-exit $FAIL
+H=$(cd "$(dirname "$0")" && pwd)
+bash $H/setup-ubuntu.sh && bash $H/build.sh ${1:+"$1"} || { echo "RESULT: build failed"; exit 1; }
+for d in ui-drive ui-update; do DRV=$d.mjs bash $H/ui-test.sh 2>/dev/null | tee -a /opt/nodexity-rust-test/all.log; done
+grep -q '^PASS' /opt/nodexity-rust-test/all.log && ! grep -q '^FAIL' /opt/nodexity-rust-test/all.log && echo "RESULT: passed" || { echo "RESULT: something failed"; exit 1; }

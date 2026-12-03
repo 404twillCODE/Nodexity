@@ -1,33 +1,22 @@
 #!/bin/bash
-# Builds the Linux app from a clean copy of the repo.
-#   bash tests/linux/build.sh [SOURCE] [WORKDIR]
-# SOURCE  git URL or local repo path (only committed files are used).
-#         Default: https://github.com/404twillCODE/Nodexity.git
-# WORKDIR where to clone and build. Default: /opt/nodexity-linux-test
-# Output: $WORKDIR/repo/App/Minecraft/release/linux-unpacked/  and  .../release/Nodexity-linux-x86_64.AppImage
-set -euo pipefail
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-
+# Tests and builds the AppImage from committed files, then runs the smoke check on Xvfb.
+#   bash tests/linux/build.sh [SOURCE]     (git URL or local repo)
+# Output: /opt/nodexity-rust-target/release/bundle/appimage, logs in /opt/nodexity-rust-test/out
+set -uo pipefail
+export PATH=/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 SRC="${1:-https://github.com/404twillCODE/Nodexity.git}"
-WORK="${2:-/opt/nodexity-linux-test}"
-
-mkdir -p "$WORK"
-rm -rf "$WORK/repo"
-if [ -d "$SRC" ]; then
-  git -c safe.directory='*' clone -q --depth 1 "file://$(realpath "$SRC")" "$WORK/repo"
-else
-  git clone -q --depth 1 "$SRC" "$WORK/repo"
-fi
-cd "$WORK/repo/App/Minecraft"
-echo "build: commit $(git -C "$WORK/repo" rev-parse --short HEAD)"
-
-npm ci --no-audit --no-fund
-npx vite build
-
-# Same config CI uses: AppImage named Nodexity-linux-<arch>.AppImage, executable "nodexity".
-# "dir" additionally keeps release/linux-unpacked for the launch and self-test scripts.
-npx electron-builder --config electron-builder.cross.json --linux AppImage dir --x64 --publish never
-
-chmod -R a+rX "$WORK"
-ls -la release/ release/linux-unpacked/ | head -40
-echo "build: done"
+W=/opt/nodexity-rust-test; O=$W/out; export CARGO_TARGET_DIR=/opt/nodexity-rust-target APPIMAGE_EXTRACT_AND_RUN=1
+rm -rf $W; mkdir -p $O
+[ -d "$SRC" ] && SRC="file://$(realpath "$SRC")"
+git -c safe.directory='*' clone -q "$SRC" $W/repo || exit 1
+git -C $W/repo log --oneline -1
+cd $W/repo/rust
+for p in nodexity-core nodexity-ui; do cargo test --locked -p $p >$O/test-$p.log 2>&1 && echo "OK: tests $p" || { echo "FAIL: tests $p"; tail -20 $O/test-$p.log; exit 1; }; done
+(cd ui && NO_COLOR=true trunk build --release) >$O/ui.log 2>&1 || { echo "FAIL: screens"; tail -20 $O/ui.log; exit 1; }
+rm -rf $CARGO_TARGET_DIR/release/bundle
+(cd app && npx --yes @tauri-apps/cli@2.13.0 build --bundles appimage -- --locked) >$O/bundle.log 2>&1 || { echo "FAIL: bundle"; tail -20 $O/bundle.log; exit 1; }
+APP=$(ls $CARGO_TARGET_DIR/release/bundle/appimage/*.AppImage); ls -la "$APP"
+T=$(mktemp -d /var/tmp/nodexity-home.XXXX)
+HOME=$T NODEXITY_DATA_DIR=$T/data NODEXITY_SMOKE_FILE=$O/smoke.json timeout 120 xvfb-run -a "$APP" >$O/smoke.log 2>&1
+rm -rf $T
+grep -qi nodexity $O/smoke.json 2>/dev/null && echo "OK: smoke" || { echo "FAIL: smoke"; tail $O/smoke.log; exit 1; }
