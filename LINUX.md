@@ -137,7 +137,7 @@ Not confirmed:
 - Restoring from the dock after the first-screen minimize was not seen: the click opened the dock menu.
 - Setup steps 1 to 5 showed window buttons, but none were pressed or dragged there.
 
-Problems seen:
+Problems seen (later: badge and wording changed in `9df47cf`, CPU measured further; see "Java badge fix" below):
 
 - Right after downloading Java in first-run setup, the dashboard badge said "JAVA NOT FOUND" for over a minute, until a
   restart. From reading the code: `app.check_java()` runs only in `App::start` (`rust/ui/src/state.rs`), and the
@@ -162,7 +162,9 @@ driven by a one-off WebDriver script (not in the repo).
 
 - Badge: first run, Java download (all four), setup finished without restarting: the dashboard said "JAVA 25.0.5.1" at
   once and 10 s later. Downloading or rechecking from Settings was not tested.
-- "Launch at sign-in" wording was not looked at.
+- "Launch at sign-in" wording was not looked at. From the code, the switch's own label (for screen readers) is still
+  "Start with Windows" (`rust/ui/src/setup/options.rs`).
+- Not repeated in the VM, where the stale badge was seen.
 
 Idle CPU of `WebKitWebProcess`, percent of one core over 20 s. The only animation running on each screen was
 `grid-drift` on `body::before` (`rust/ui/styles/index.css`: the background grid, moving 50 px every 120 s, forever).
@@ -174,7 +176,8 @@ Idle CPU of `WebKitWebProcess`, percent of one core over 20 s. The only animatio
 | Settings, General | 166 | 0.0 | 159 |
 
 The app's own process went from about 3% to 0 to 0.1% too. Pausing every animation gave the same as pausing only
-`grid-drift`. So that animation is the cause here: it keeps repainting the whole window. Xvfb and the VM have no 3D; the
+`grid-drift`. So that animation is the cause here, likely by making the whole window repaint (not measured). No `prefers-reduced-motion` rule covers `body::before`.
+Measured in WSL only, not in the VM where the load was first seen. Xvfb and the VM have no 3D; the
 cost on a computer with a graphics card, on Windows or on Mac was not measured.
 
 ## Tray with default settings, VM (build `7ac7820`)
