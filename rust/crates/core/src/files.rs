@@ -1,4 +1,4 @@
-//! Server files, NBT, worlds and `server.properties`. Ported from `file-ops.js`.
+//! Server files, NBT and `server.properties`. Ported from `file-ops.js`.
 use crate::{config::Store, nbt, process::valid_name};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
@@ -56,7 +56,7 @@ pub fn modified(meta: &fs::Metadata) -> String {
 }
 
 /// Writes beside the target and renames, so a crash cannot leave half a file.
-fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(text)?;
     }
@@ -175,35 +175,6 @@ pub fn folder_size(path: &Path) -> u64 {
     }).sum()
 }
 
-pub fn list_worlds(store: &Store, server: &str) -> Value {
-    reply((|| {
-        let mut worlds = Vec::new();
-        for entry in fs::read_dir(server_dir(store, server)?).map_err(text)?.flatten() {
-            let path = entry.path();
-            if !path.join("level.dat").is_file() {
-                continue;
-            }
-            let Ok(meta) = fs::metadata(&path) else { continue };
-            worlds.push(json!({ "name": entry.file_name().to_string_lossy(), "size": folder_size(&path), "modified": modified(&meta) }));
-        }
-        Ok(json!({ "worlds": worlds }))
-    })())
-}
-
-pub fn delete_world(store: &Store, server: &str, world: &str) -> Value {
-    reply((|| {
-        if !valid_name(world) {
-            return Err("Invalid world path".into());
-        }
-        let path = server_dir(store, server)?.join(world);
-        if !path.join("level.dat").is_file() {
-            return Err("Not a valid world directory (no level.dat found).".into());
-        }
-        fs::remove_dir_all(path).map_err(text)?;
-        Ok(json!({}))
-    })())
-}
-
 fn property_key(line: &str) -> Option<(&str, &str)> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -273,10 +244,6 @@ mod tests {
         assert_eq!(properties(&store, "alpha")["properties"]["motd"], "b=c");
         assert_eq!(list(&store, "alpha", "")["items"][0]["name"], "world");
 
-        assert_eq!(delete_world(&store, "alpha", "world")["success"], false);
-        fs::write(server.join("world/level.dat"), "x").unwrap();
-        assert_eq!(list_worlds(&store, "alpha")["worlds"][0]["size"], 1);
-        assert_eq!(delete_world(&store, "alpha", "world")["success"], true);
     }
 
     #[test]

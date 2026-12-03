@@ -3,6 +3,8 @@ use nodexity_core::{
     addons::{self, Kind},
     config::Store,
     files,
+    process::Manager,
+    worlds,
 };
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -45,12 +47,47 @@ pub fn write_server_file_nbt(store: State<Arc<Store>>, server_name: String, file
 
 #[tauri::command(async)]
 pub fn list_worlds(store: State<Arc<Store>>, server_name: String) -> Value {
-    files::list_worlds(&store, &server_name)
+    worlds::list(&store, &server_name)
 }
 
 #[tauri::command(async)]
-pub fn delete_world(store: State<Arc<Store>>, server_name: String, world_name: String) -> Value {
-    files::delete_world(&store, &server_name, &world_name)
+pub fn list_world_backups(store: State<Arc<Store>>, server_name: String) -> Value {
+    worlds::backups(&store, &server_name)
+}
+
+#[tauri::command(async)]
+pub fn delete_world(manager: State<Manager>, server_name: String, world_name: String) -> Value {
+    manager.while_stopped(&server_name, || worlds::delete(&manager.store, &server_name, &world_name))
+}
+
+#[tauri::command(async)]
+pub fn create_world(manager: State<Manager>, server_name: String, world_name: String, seed: Option<String>) -> Value {
+    manager.while_stopped(&server_name, || worlds::create(&manager.store, &server_name, &world_name, seed.as_deref().unwrap_or("")))
+}
+
+#[tauri::command(async)]
+pub fn switch_world(manager: State<Manager>, server_name: String, world_name: String) -> Value {
+    manager.while_stopped(&server_name, || worlds::switch(&manager.store, &server_name, &world_name))
+}
+
+#[tauri::command(async)]
+pub fn rename_world(manager: State<Manager>, server_name: String, world_name: String, new_name: String) -> Value {
+    manager.while_stopped(&server_name, || worlds::rename(&manager.store, &server_name, &world_name, &new_name))
+}
+
+#[tauri::command(async)]
+pub fn back_up_world(manager: State<Manager>, server_name: String, world_name: String) -> Value {
+    manager.while_stopped(&server_name, || worlds::back_up(&manager.store, &server_name, &world_name))
+}
+
+#[tauri::command(async)]
+pub fn restore_world_backup(manager: State<Manager>, server_name: String, world_name: String, backup_id: String) -> Value {
+    manager.while_stopped(&server_name, || worlds::restore(&manager.store, &server_name, &world_name, &backup_id))
+}
+
+#[tauri::command(async)]
+pub fn delete_world_backup(store: State<Arc<Store>>, server_name: String, world_name: String, backup_id: String) -> Value {
+    worlds::delete_backup(&store, &server_name, &world_name, &backup_id)
 }
 
 #[tauri::command(async)]

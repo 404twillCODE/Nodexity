@@ -1,5 +1,5 @@
 use super::{files::{format_size, FileEditor}, plugins::format_date};
-use crate::{api, state::{use_app, Tone}};
+use crate::{api, state::{use_app, App, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
 
@@ -11,109 +11,248 @@ fn world_size(bytes: f64) -> String {
     }
 }
 
+fn str_of(value: &Value, key: &str) -> String {
+    value[key].as_str().unwrap_or("").to_string()
+}
+
+#[derive(Clone, Copy)]
+struct Worlds {
+    app: App,
+    server: StoredValue<String>,
+    worlds: RwSignal<Vec<Value>>,
+    backups: RwSignal<Vec<Value>>,
+    loading: RwSignal<bool>,
+    /// What is being done right now. Only one change at a time.
+    busy: RwSignal<Option<String>>,
+    /// The button waiting for its second press.
+    confirm: RwSignal<Option<String>>,
+    /// The world being renamed and the name typed so far.
+    renaming: RwSignal<Option<(String, String)>>,
+}
+
+impl Worlds {
+    fn args(&self, more: Value) -> Value {
+        let mut args = json!({ "serverName": self.server.get_value() });
+        if let (Some(all), Some(more)) = (args.as_object_mut(), more.as_object()) {
+            all.extend(more.clone());
+        }
+        args
+    }
+
+    async fn load(self) {
+        let worlds = api::reply("list_worlds", self.args(json!({}))).await;
+        if worlds["success"] == true {
+            self.worlds.try_set(worlds["worlds"].as_array().cloned().unwrap_or_default());
+        }
+        let backups = api::reply("list_world_backups", self.args(json!({}))).await;
+        if backups["success"] == true {
+            self.backups.try_set(backups["backups"].as_array().cloned().unwrap_or_default());
+        }
+        self.loading.try_set(false);
+    }
+
+    /// Runs one change, says how it went and reads the list again.
+    fn run(self, command: &'static str, more: Value, doing: &str, done: String) {
+        if self.busy.with_untracked(Option::is_some) {
+            return;
+        }
+        self.confirm.set(None);
+        self.busy.set(Some(doing.to_string()));
+        let args = self.args(more);
+        spawn_local(async move {
+            let result = api::reply(command, args).await;
+            if result["success"] == true {
+                self.app.notify(Tone::Success, "Done", done);
+                self.renaming.try_set(None);
+            } else {
+                let error = result["error"].as_str().filter(|e| !e.is_empty()).unwrap_or("Something went wrong.");
+                self.app.notify(Tone::Error, "That did not work", error);
+            }
+            self.load().await;
+            self.busy.try_set(None);
+        });
+    }
+
+    /// A button that only acts on its second press.
+    fn twice(self, key: String, label: &'static str, ask: &'static str, disabled: Signal<bool>, act: impl Fn() + 'static) -> impl IntoView {
+        let own = StoredValue::new(key);
+        let asking = move || self.confirm.with(|c| c.as_deref() == Some(own.get_value().as_str()));
+        view! {
+            <button disabled=disabled
+                on:click=move |_| if asking() { act() } else { self.confirm.set(Some(own.get_value())) }
+                class=move || format!("text-xs px-3 py-1.5 font-mono uppercase tracking-wider transition-colors disabled:opacity-50 press {}",
+                    if asking() { "bg-red-500 hover:bg-red-600 text-white" } else { "bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400" })>
+                {move || if asking() { ask } else { label }}
+            </button>
+        }
+    }
+}
+
 #[component]
 pub fn WorldManager(server_name: String) -> impl IntoView {
     let app = use_app();
-    let server = StoredValue::new(server_name);
-    let worlds = RwSignal::new(Vec::<Value>::new());
-    let loading = RwSignal::new(true);
-    let deleting = RwSignal::new(None::<String>);
-    let confirm = RwSignal::new(None::<String>);
+    let w = Worlds {
+        app,
+        server: StoredValue::new(server_name),
+        worlds: RwSignal::new(Vec::new()),
+        backups: RwSignal::new(Vec::new()),
+        loading: RwSignal::new(true),
+        busy: RwSignal::new(None),
+        confirm: RwSignal::new(None),
+        renaming: RwSignal::new(None),
+    };
     let files_path = RwSignal::new(None::<String>);
-
-    let args = json!({ "serverName": server.get_value() });
-    spawn_local(async move {
-        let result = api::reply("list_worlds", args).await;
-        if result["success"] == true {
-            worlds.try_set(result["worlds"].as_array().cloned().unwrap_or_default());
-        }
-        loading.try_set(false);
+    let new_name = RwSignal::new(String::new());
+    let seed = RwSignal::new(String::new());
+    // Worlds can only be changed while the server is stopped.
+    let running = Memo::new(move |_| {
+        let name = w.server.get_value();
+        app.servers.with(|all| all.iter().any(|s| s.id == name && s.status != "STOPPED"))
     });
+    // Read again when the server starts or stops: a run creates and changes world folders.
+    Effect::new(move |_| {
+        running.track();
+        spawn_local(w.load());
+    });
+    let locked = Signal::derive(move || running.get() || w.busy.with(Option::is_some));
+    let input = "bg-background border border-border px-3 py-2 text-text-primary font-mono text-sm focus:outline-none focus:border-accent/50 rounded";
+    let button = "btn-secondary text-xs px-3 py-1.5 press disabled:opacity-50";
 
-    // The first press asks, the second deletes.
-    let delete = move |name: String| {
-        if confirm.with_untracked(|c| c.as_deref() != Some(name.as_str())) {
-            confirm.set(Some(name));
+    let create = move |_| {
+        let name = new_name.get_untracked().trim().to_string();
+        if name.is_empty() {
             return;
         }
-        deleting.set(Some(name.clone()));
-        let args = json!({ "serverName": server.get_value(), "worldName": name });
-        spawn_local(async move {
-            let result = api::reply("delete_world", args).await;
-            if result["success"] == true {
-                worlds.try_update(|all| all.retain(|w| w["name"] != name.as_str()));
-                app.notify(Tone::Success, "World deleted", format!("\"{name}\" has been permanently deleted."));
-            } else {
-                let error = result["error"].as_str().filter(|e| !e.is_empty()).unwrap_or("Could not delete the world.");
-                app.notify(Tone::Error, "Delete failed", error);
-            }
-            confirm.try_set(None);
-            deleting.try_set(None);
-        });
+        w.run("create_world", json!({ "worldName": name, "seed": seed.get_untracked() }), "Creating...",
+            format!("Start the server to generate \"{name}\"."));
+        new_name.set(String::new());
+        seed.set(String::new());
+    };
+
+    let card = move |world: Value| {
+        let name = str_of(&world, "name");
+        let own = StoredValue::new(name.clone());
+        let active = world["active"] == true;
+        let generated = world["generated"] == true;
+        let details = if generated {
+            format!("Size: {}   Modified: {}", world_size(world["size"].as_f64().unwrap_or(0.0)), format_date(&str_of(&world, "modified")))
+        } else {
+            "Not generated yet. Start the server to create it.".to_string()
+        };
+        let editing = move || w.renaming.with(|r| r.as_ref().is_some_and(|r| r.0 == own.get_value()));
+        let rename = move || {
+            let Some((from, to)) = w.renaming.get_untracked() else { return };
+            let to = to.trim().to_string();
+            w.run("rename_world", json!({ "worldName": from, "newName": to }), "Renaming...", format!("Renamed to \"{to}\"."));
+        };
+        view! {
+            <div class="system-card p-6 fade-in">
+                <div class="flex items-center gap-4 flex-wrap">
+                    <span class="text-4xl">"🌍"</span>
+                    <div class="flex-1 min-w-0">
+                        <h3 class="text-lg font-semibold text-text-primary font-mono mb-2">
+                            {name}
+                            {active.then(|| view! { <span class="ml-3 text-xs text-accent uppercase tracking-wider">"In use"</span> })}
+                        </h3>
+                        <div class="text-sm text-text-secondary font-mono whitespace-pre-wrap">{details}</div>
+                    </div>
+                    {generated.then(|| view! {
+                        <div class="flex items-center gap-2 flex-wrap">
+                            {(!active).then(|| view! {
+                                <button disabled=locked class=button on:click=move |_| w.run("switch_world", json!({ "worldName": own.get_value() }), "Switching...",
+                                    format!("The server will use \"{}\" from its next start.", own.get_value()))>"USE"</button>
+                            })}
+                            <button disabled=locked class=button on:click=move |_| w.renaming.set(Some((own.get_value(), own.get_value())))>"RENAME"</button>
+                            <button disabled=locked class=button on:click=move |_| w.run("back_up_world", json!({ "worldName": own.get_value() }), "Backing up...",
+                                format!("Backed up \"{}\".", own.get_value()))>"BACK UP"</button>
+                            <button class=button on:click=move |_| files_path.set(Some(own.get_value()))>"EDIT FILES"</button>
+                            {w.twice(format!("delete {}", own.get_value()), "DELETE", "CONFIRM DELETE", locked, move || {
+                                w.run("delete_world", json!({ "worldName": own.get_value() }), "Deleting...",
+                                    format!("\"{}\" has been permanently deleted.", own.get_value()))
+                            })}
+                        </div>
+                    })}
+                </div>
+                {move || editing().then(|| view! {
+                    <div class="mt-4 flex items-center gap-2 flex-wrap">
+                        <input type="text" maxlength="48" class=input
+                            prop:value=move || w.renaming.with(|r| r.as_ref().map(|r| r.1.clone()).unwrap_or_default())
+                            on:input=move |e| w.renaming.update(|r| if let Some(r) = r { r.1 = event_target_value(&e) })
+                            on:keydown=move |e| if e.key() == "Enter" { rename() } />
+                        <button disabled=locked class=button on:click=move |_| rename()>"SAVE NAME"</button>
+                        <button class=button on:click=move |_| w.renaming.set(None)>"CANCEL"</button>
+                    </div>
+                })}
+            </div>
+        }
+    };
+
+    let backup_row = move |backup: Value| {
+        let world = StoredValue::new(str_of(&backup, "world"));
+        let id = StoredValue::new(str_of(&backup, "id"));
+        let args = move || json!({ "worldName": world.get_value(), "backupId": id.get_value() });
+        let created = js_sys::Date::new(&str_of(&backup, "created").into()).to_locale_string("default", &wasm_bindgen::JsValue::UNDEFINED);
+        view! {
+            <div class="flex items-center gap-4 flex-wrap border-t border-border pt-3">
+                <div class="flex-1 min-w-0 font-mono text-sm">
+                    <div class="text-text-primary">{world.get_value()}</div>
+                    <div class="text-text-muted text-xs">{String::from(created)}" · "{world_size(backup["size"].as_f64().unwrap_or(0.0))}</div>
+                </div>
+                {w.twice(format!("restore {} {}", world.get_value(), id.get_value()), "RESTORE", "REPLACE THE CURRENT WORLD?", locked, move || {
+                    w.run("restore_world_backup", args(), "Restoring...", format!("Restored \"{}\".", world.get_value()))
+                })}
+                {w.twice(format!("remove {} {}", world.get_value(), id.get_value()), "DELETE", "CONFIRM DELETE",
+                    Signal::derive(move || w.busy.with(Option::is_some)), move || {
+                    w.run("delete_world_backup", args(), "Deleting backup...", "Backup deleted.".to_string())
+                })}
+            </div>
+        }
     };
 
     let list = move || {
-        if loading.get() {
+        if w.loading.get() {
             view! {
                 <div class="text-center py-8">
                     <div class="text-text-muted font-mono text-sm">"Loading worlds..."</div>
                 </div>
             }.into_any()
-        } else if worlds.with(Vec::is_empty) {
-            view! {
-                <div class="system-card p-12 text-center">
-                    <div class="text-4xl mb-4 opacity-20">"🌍"</div>
-                    <h3 class="text-lg font-semibold text-text-primary font-mono mb-2">"NO WORLDS FOUND"</h3>
-                    <p class="text-text-muted font-mono text-sm">"Worlds will appear here once your server generates them"</p>
-                </div>
-            }.into_any()
         } else {
             view! {
-                <div class="space-y-3">
-                    {worlds.get().into_iter().map(|world| {
-                        let name = world["name"].as_str().unwrap_or("").to_string();
-                        let size = world_size(world["size"].as_f64().unwrap_or(0.0));
-                        let date = format_date(world["modified"].as_str().unwrap_or(""));
-                        let own = StoredValue::new(name.clone());
-                        let busy = move || deleting.with(|d| d.as_deref() == Some(own.get_value().as_str()));
-                        let asking = move || confirm.with(|c| c.as_deref() == Some(own.get_value().as_str()));
-                        view! {
-                            <div class="system-card p-6 fade-in">
-                                <div class="flex items-center gap-4 flex-wrap">
-                                    <span class="text-4xl">"🌍"</span>
-                                    <div class="flex-1 min-w-0">
-                                        <h3 class="text-lg font-semibold text-text-primary font-mono mb-2">{name}</h3>
-                                        <div class="flex items-center gap-4 text-sm text-text-secondary font-mono">
-                                            <span>"Size: "{size}</span>
-                                            <span>"Modified: "{date}</span>
-                                        </div>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <button on:click=move |_| files_path.set(Some(own.get_value())) class="btn-secondary text-xs px-3 py-1.5 press">"EDIT FILES"</button>
-                                        <button on:click=move |_| delete(own.get_value()) disabled=busy
-                                            class=move || format!("text-xs px-3 py-1.5 font-mono uppercase tracking-wider transition-colors disabled:opacity-50 {}{}",
-                                                if asking() { "bg-red-500 hover:bg-red-600 text-white" } else { "bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400" },
-                                                if busy() { "" } else { " press" })>
-                                            {move || if busy() { "DELETING..." } else if asking() { "CONFIRM DELETE" } else { "DELETE" }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                    }).collect_view()}
-                </div>
+                <div class="space-y-3">{w.worlds.get().into_iter().map(card).collect_view()}</div>
             }.into_any()
         }
     };
 
     view! {
         <div class="h-full overflow-y-auto p-8 custom-scrollbar">
-            <div class="max-w-4xl mx-auto">
-                <div class="mb-6">
+            <div class="max-w-4xl mx-auto space-y-6">
+                <div>
                     <h2 class="text-xl font-semibold text-text-primary font-mono mb-2">"World Manager"</h2>
-                    <p class="text-text-secondary font-mono text-sm">"View and manage your server worlds"</p>
+                    <p class="text-text-secondary font-mono text-sm">
+                        {move || if running.get() { "Stop the server to change its worlds." } else { "Create, switch, rename, back up and restore this server's worlds." }}
+                    </p>
+                    {move || w.busy.get().map(|doing| view! { <p class="text-accent font-mono text-sm mt-2">{doing}</p> })}
+                </div>
+                <div class="system-card p-6">
+                    <h3 class="text-sm font-semibold text-text-primary font-mono mb-4 uppercase tracking-wider">"New world"</h3>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="text" maxlength="48" placeholder="Name" class=input
+                            prop:value=move || new_name.get() on:input=move |e| new_name.set(event_target_value(&e)) />
+                        <input type="text" placeholder="Seed (optional)" class=input
+                            prop:value=move || seed.get() on:input=move |e| seed.set(event_target_value(&e)) />
+                        <button on:click=create disabled=locked class="btn-primary text-xs px-4 py-2 press disabled:opacity-50">"CREATE"</button>
+                    </div>
+                    <p class="text-xs text-text-muted font-mono mt-2">"The server switches to the new world and generates it on its next start."</p>
                 </div>
                 {list}
+                <div class="system-card p-6 space-y-3">
+                    <h3 class="text-sm font-semibold text-text-primary font-mono uppercase tracking-wider">"Backups"</h3>
+                    {move || if w.backups.with(Vec::is_empty) {
+                        view! { <p class="text-text-muted font-mono text-sm">"No world backups yet. Press Back up on a world."</p> }.into_any()
+                    } else {
+                        w.backups.get().into_iter().map(backup_row).collect_view().into_any()
+                    }}
+                </div>
             </div>
 
             {move || files_path.get().map(|path| view! {
@@ -125,7 +264,7 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                             <button on:click=move |_| files_path.set(None) class="btn-secondary text-xs px-3 py-1 press">"CLOSE"</button>
                         </div>
                         <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
-                            <FileEditor server_name=server.get_value() initial_path=path />
+                            <FileEditor server_name=w.server.get_value() initial_path=path />
                         </div>
                     </div>
                 </div>

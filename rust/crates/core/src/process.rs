@@ -26,6 +26,8 @@ struct Running {
 struct State {
     running: HashMap<String, Running>,
     starting: HashSet<String>,
+    /// Stopped servers whose worlds or add-ons are being changed.
+    held: HashSet<String>,
     players: HashMap<String, (u32, u32)>,
 }
 
@@ -163,9 +165,38 @@ impl Manager {
         })
     }
 
+    /// Runs a change to a stopped server's files, keeping it stopped until the change is done.
+    pub fn while_stopped(&self, name: &str, change: impl FnOnce() -> Value) -> Value {
+        let busy = self.stored_pid(name).is_some_and(java_alive);
+        {
+            let mut state = self.state();
+            if busy || state.running.contains_key(name) || state.starting.contains(name) {
+                return failure("Stop the server first");
+            }
+            if !state.held.insert(name.to_string()) {
+                return failure("Another change to this server is still running");
+            }
+        }
+        // Released even if the change panics.
+        struct Release<'a>(&'a Manager, &'a str);
+        impl Drop for Release<'_> {
+            fn drop(&mut self) {
+                self.0.state().held.remove(self.1);
+            }
+        }
+        let _release = Release(self, name);
+        change()
+    }
+
     pub fn start(&self, name: &str, ram_gb: Option<f64>) -> Value {
-        if !self.state().starting.insert(name.to_string()) {
-            return failure("Server is already starting");
+        {
+            let mut state = self.state();
+            if state.held.contains(name) {
+                return failure("Wait for the change to this server's files to finish");
+            }
+            if !state.starting.insert(name.to_string()) {
+                return failure("Server is already starting");
+            }
         }
         let result = self.start_inner(name, ram_gb).unwrap_or_else(|error| {
             if self.store.server(name).is_some() && !self.is_running(name) && !self.stored_pid(name).is_some_and(java_alive) {
@@ -424,6 +455,9 @@ impl Manager {
             Ok(dir) if valid_name(name) => dir.join(name),
             _ => return failure("Invalid server name"),
         };
+        if self.state().held.contains(name) {
+            return failure("Wait for the change to this server's files to finish");
+        }
         if self.is_running(name) || self.stored_pid(name).is_some_and(java_alive) {
             self.kill(name);
         }
