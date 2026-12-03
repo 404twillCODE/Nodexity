@@ -45,22 +45,16 @@ wsl -d Ubuntu -u root --exec /bin/bash /mnt/c/path/to/Nodexity/tests/linux/all.s
 Never use WSLg's visible display: a WSLg window makes Windows play sounds. The scripts always use their own Xvfb.
 Build in the Linux filesystem (the scripts use `/opt`).
 
-## Last result: commit `c90ecc6` (after 0.5.0), Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
+## Last result: commit `41088b2` with the 0.6.0 version, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Passed: unit tests, AppImage build, smoke check, self-test, all 39 steps of `ui-drive.mjs`, all 28 of `ui-worlds.mjs`
-and 35 of 38 of `ui-editor.mjs`. In the editor the coloured text is exactly under the text box's own text (0 pixels
+and all 38 of `ui-editor.mjs`. In the editor the coloured text is exactly under the text box's own text (0 pixels
 differ) in the Files tab and the plugin CONFIG window, with long lines, tabs, CRLF, accents, Chinese and emoji, and
 after adding, deleting and moving lines. In the CONFIG window the last line and CLOSE stay reachable, also in a small
 window.
 
-The 3 failures, all small problems in the editor:
-
-- Find in a file over 150 KB: a match far along a line (seen at column 900, not at 200) is not scrolled into view.
-- Pressing Enter at the end of a file in the CONFIG window can leave the cursor one line below the view until the next key.
-- A line wider than the editor expects (seen with 150 very wide characters): its end and the cursor there are not
-  shown, and text outside the box is drawn but cannot be clicked.
-
-Also seen: PageUp and PageDown scroll without moving the cursor; Ctrl+Z does nothing (a plain text box behaves the
+Also seen: on a line of very wide characters, typing at its end can leave the last character just out of view;
+PageUp and PageDown scroll without moving the cursor; Ctrl+Z does nothing (a plain text box behaves the
 same); files with CRLF line endings are saved with LF.
 
 Not run since 0.5.0: self-update and `LANG=C` (both last passed on `6a0f5ff`, 0.4.0).
