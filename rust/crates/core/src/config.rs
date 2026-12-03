@@ -45,6 +45,11 @@ impl Store {
         }
     }
 
+    /// Why the list of servers and settings cannot be read, naming the file, if it cannot.
+    pub fn problem(&self) -> Option<String> {
+        self.load().err().map(|e| format!("{}: {e}", self.config_file().display()))
+    }
+
     pub fn save(&self, configs: &Map<String, Value>) -> io::Result<()> {
         fs::create_dir_all(&self.dir)?;
         let tmp = self.dir.join("servers.json.tmp");

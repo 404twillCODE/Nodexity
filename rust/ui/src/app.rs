@@ -126,7 +126,11 @@ pub fn Root() -> impl IntoView {
     let step = RwSignal::new(Step::Boot);
     let loaded = Memo::new(move |_| app.settings.with(|s| !s.is_null()));
     let boot = Memo::new(move |_| app.setting_bool("showBootSequence", true));
+    // A damaged data file must be said out loud, not look like a first run with no servers.
+    let broken = RwSignal::new(None::<String>);
+    spawn_local(async move { broken.set(api::call::<Option<String>>("config_problem", json!({})).await.ok().flatten()) });
     let screen = Memo::new(move |_| match complete.get() {
+        _ if broken.with(Option::is_some) => 5,
         _ if !loaded.get() => 0,
         None => 0,
         Some(true) => 4,
@@ -149,6 +153,18 @@ pub fn Root() -> impl IntoView {
                 </div>
             }.into_any(),
             2 => view! { <setup::Detection on_next=Callback::new(move |()| step.set(Step::Options)) /> }.into_any(),
+            5 => view! {
+                <div class="nodexity-app h-screen w-screen flex flex-col bg-background overflow-hidden">
+                    <TitleBar />
+                    <div class="flex-1 flex items-center justify-center p-8">
+                        <div class="system-card max-w-xl p-6" role="alert">
+                            <h2 class="text-lg font-semibold text-text-primary font-mono mb-3">"Nodexity cannot read its data file"</h2>
+                            <p class="text-sm text-text-secondary mb-3">"Your server folders have not been touched. Nothing will be changed while the file is unreadable. Close Nodexity, then repair the file or restore it from a copy."</p>
+                            <p class="text-xs text-text-muted font-mono break-all">{move || broken.get()}</p>
+                        </div>
+                    </div>
+                </div>
+            }.into_any(),
             3 => view! { <setup::Options on_complete=Callback::new(move |()| complete.set(Some(true))) /> }.into_any(),
             _ => view! { <Workspace /> }.into_any(),
         }}
