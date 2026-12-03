@@ -302,6 +302,12 @@ fn main() {
                     }
                 });
             }
+            // A shutdown or "kill" takes the same path as Quit, so servers are saved and stopped.
+            #[cfg(unix)]
+            {
+                let handle = app.handle().clone();
+                ctrlc::set_handler(move || handle.exit(0))?;
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

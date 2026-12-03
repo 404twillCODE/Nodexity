@@ -2,6 +2,23 @@
 
 Newest first, plain words.
 
+## 0.4.0
+- Nodexity is now written entirely in Rust, screens included. It looks and works the same. The screens are still drawn by your system's web view, so do not expect a big change in speed.
+- The console no longer shows raw color codes.
+- Fixed: "Delete server" and "Reset setup" now work. In earlier test builds of these screens they did nothing.
+- Fixed on Linux: the console stayed empty on systems set to the "C" language.
+- Fixed on Linux and Mac: shutting down or killing Nodexity now stops your servers instead of leaving them running.
+- Fixed: the setup screen's button text disappeared when you pointed at it.
+- "Start with Windows" is now "Start when you sign in", and the settings file location shows correctly on Linux and Mac.
+- Removed three settings that did nothing.
+- Fixed: switching files quickly could save one file's contents over another.
+- Fixed: saving before a file had finished loading could empty it.
+- Fixed: something typed in Settings could be undone while it was still saving.
+- On a Mac, Nodexity now needs macOS 13 or newer. If you have macOS 12 or older, stay on 0.3.1.
+- What was checked: on Windows, creating a server, starting, console commands, stopping, plugins, worlds, files, game settings, world data editing, closing, first-time setup and updating (against a test copy of GitHub). On Linux and macOS, see the notes for each release build.
+- Not checked yet: the tray on Windows and macOS, the file and folder pickers, starting with the computer, and the Discord bot with a real bot token.
+- The downloads are not signed by Apple or Microsoft.
+
 ## 0.3.1
 - Updating is safer: the old copy now steps aside fully before the new one starts, so "Update now" cannot leave Nodexity closed.
 - Checked on Windows: updating from real GitHub to 0.3.0, and restarting after an update against a test copy of GitHub.

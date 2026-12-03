@@ -879,6 +879,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctrlc"
+version = "3.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11247e6c4f83c2b15748f4873805483deaa2bbc855e773817c07a9f987f55c62"
+dependencies = [
+ "dispatch2",
+ "nix",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "darling"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2832,8 +2843,9 @@ dependencies = [
 
 [[package]]
 name = "nodexity"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
+ "ctrlc",
  "nodexity-core",
  "open",
  "serde_json",
@@ -2847,7 +2859,7 @@ dependencies = [
 
 [[package]]
 name = "nodexity-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "cesu8",
@@ -2864,7 +2876,7 @@ dependencies = [
 
 [[package]]
 name = "nodexity-ui"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "js-sys",
  "leptos",

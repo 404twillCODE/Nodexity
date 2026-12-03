@@ -137,8 +137,9 @@ impl Store {
     /// Older installs have settings or servers but no flag; they count as set up.
     pub fn is_setup_complete(&self) -> bool {
         let Ok(configs) = self.load() else { return false };
-        if configs.get("_setupComplete") == Some(&Value::Bool(true)) {
-            return true;
+        // An explicit false is a reset; only a missing mark is guessed from existing data.
+        if let Some(Value::Bool(done)) = configs.get("_setupComplete") {
+            return *done;
         }
         let used = configs.contains_key("_appSettings") || configs.keys().any(|k| !k.starts_with('_'));
         if used {
@@ -158,7 +159,7 @@ impl Store {
 
     pub fn reset_setup(&self) -> io::Result<()> {
         self.update(|c| {
-            c.shift_remove("_setupComplete");
+            c.insert("_setupComplete".into(), Value::Bool(false));
         })
     }
 }
@@ -200,5 +201,17 @@ mod tests {
         fs::write(s.config_file(), "{not json").unwrap();
         assert!(s.complete_setup(None).is_err());
         assert_eq!(fs::read_to_string(s.config_file()).unwrap(), "{not json");
+    }
+
+    #[test]
+    fn reset_setup_stays_reset_even_with_saved_settings() {
+        let (_t, store) = store();
+        store.complete_setup(None).unwrap();
+        store.save_app_settings(&Map::new()).unwrap();
+        store.reset_setup().unwrap();
+        assert!(!store.is_setup_complete());
+        assert!(!store.is_setup_complete());
+        store.complete_setup(None).unwrap();
+        assert!(store.is_setup_complete());
     }
 }

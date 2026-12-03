@@ -34,12 +34,6 @@ pub(crate) fn Advanced(d: Detail, on_back: Callback<()>) -> impl IntoView {
             d.confirm_delete.set(true);
             return;
         }
-        let question = format!("Are you sure you want to delete \"{}\"? This will permanently delete all server files and cannot be undone.",
-            d.server.with_untracked(|s| s.as_ref().map(|s| s.name.clone()).unwrap_or_default()));
-        if !window().confirm_with_message(&question).unwrap_or(false) {
-            d.confirm_delete.set(false);
-            return;
-        }
         let server_name = d.name.get_value();
         spawn_local(async move {
             let result = app.server_action("delete_server", server_name, None).await;

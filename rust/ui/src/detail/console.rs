@@ -57,8 +57,8 @@ pub(crate) struct Console {
 }
 
 fn now_time() -> Arc<str> {
-    let language = window().navigator().language().unwrap_or_else(|| "en-US".into());
-    String::from(js_sys::Date::new_0().to_locale_time_string(&language)).into()
+    // Not navigator.language: under LANG=C it is "C", which throws and left the console empty.
+    String::from(js_sys::Date::new_0().to_locale_time_string("default")).into()
 }
 
 impl Console {

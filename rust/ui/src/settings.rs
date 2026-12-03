@@ -189,7 +189,7 @@ fn General() -> impl IntoView {
             <div class="space-y-4 text-text-secondary font-mono text-sm">
                 <Setting title="Show boot sequence" help="Display boot animation on launch" key="showBootSequence" default=true />
                 <Setting title="Minimize to system tray" help="Keep app running in background" key="minimizeToTray" />
-                <Setting title="Start with Windows" help="Launch automatically on system startup" key="startWithWindows" />
+                <Setting title="Start when you sign in" help="Launch automatically on system startup" key="startWithWindows" />
                 <Setting title="Check for updates automatically" help="Automatically check for app updates" key="autoUpdateCheck" default=true />
             </div>
         </div>
@@ -318,11 +318,11 @@ fn Console() -> impl IntoView {
 fn Developer() -> impl IntoView {
     let app = use_app();
     let dev_mode = Memo::new(move |_| app.settings.with(|s| truthy(&s["devMode"])));
+    // The web view's own confirm box does not work under Tauri, so ask with a second click.
+    let confirm_reset = RwSignal::new(false);
     let reset = move |_| {
-        let confirmed = window()
-            .confirm_with_message("This will reset the first time setup. The app will restart and show the setup screen again. Continue?")
-            .unwrap_or(false);
-        if !confirmed {
+        if !confirm_reset.get_untracked() {
+            confirm_reset.set(true);
             return;
         }
         spawn_local(async move {
@@ -335,8 +335,12 @@ fn Developer() -> impl IntoView {
     };
     let config_file = move || {
         app.settings.with(|s| match s["serversDirectory"].as_str().filter(|d| !d.is_empty()) {
-            Some(dir) => format!("{}\\servers.json", dir.strip_suffix("\\servers").unwrap_or(dir)),
-            None => "AppData\\Roaming\\.nodexity\\servers.json".to_string(),
+            Some(dir) => {
+                let slash = if dir.contains('\\') { '\\' } else { '/' };
+                let folder = dir.strip_suffix("servers").and_then(|d| d.strip_suffix(slash)).unwrap_or(dir);
+                format!("{folder}{slash}servers.json")
+            }
+            None => "servers.json".to_string(),
         })
     };
     view! {
@@ -360,7 +364,9 @@ fn Developer() -> impl IntoView {
                             <p class="text-text-secondary font-mono text-sm mb-2">
                                 "Reset first time setup to show the setup screen again on next launch."
                             </p>
-                            <button on:click=reset class="btn-secondary press">"RESET SETUP"</button>
+                            <button on:click=reset class="btn-secondary press">
+                                {move || if confirm_reset.get() { "CONFIRM RESET SETUP" } else { "RESET SETUP" }}
+                            </button>
                         </div>
                         <div>
                             <label class="block mb-2 text-text-primary">"Config file location"</label>
