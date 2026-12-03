@@ -2,7 +2,7 @@
 # Tests and builds the AppImage from committed files, then runs the smoke check on Xvfb.
 #   bash tests/linux/build.sh [SOURCE]     (git URL or local repo)
 # Output: /opt/nodexity-rust-target/release/bundle/appimage, logs in /opt/nodexity-rust-test/out
-set -uo pipefail
+set -uo pipefail; renice -n 10 $$ >/dev/null; export CARGO_BUILD_JOBS=6 RAYON_NUM_THREADS=6
 export PATH=/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 SRC="${1:-https://github.com/404twillCODE/Nodexity.git}"
 W=/opt/nodexity-rust-test; O=$W/out; export CARGO_TARGET_DIR=/opt/nodexity-rust-target APPIMAGE_EXTRACT_AND_RUN=1

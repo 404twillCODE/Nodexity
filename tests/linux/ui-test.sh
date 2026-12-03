@@ -1,7 +1,8 @@
 #!/bin/bash
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+renice -n 10 $$ >/dev/null # low priority, test servers included
 # Runs ui-drive.mjs or ui-update.mjs against the built AppImage on a private Xvfb screen, with throwaway data.
-#   DRV=ui-drive.mjs|ui-update.mjs TLANG=en_US.UTF-8 bash tests/linux/ui-test.sh
+#   DRV=ui-drive.mjs|ui-worlds.mjs|ui-update.mjs TLANG=en_US.UTF-8 bash tests/linux/ui-test.sh
 HERE=$(cd "$(dirname "$0")" && pwd); OUT=/opt/nodexity-rust-test/${DRV:-ui-drive.mjs}; OUT=${OUT%.mjs}; rm -rf $OUT; mkdir -p $OUT
 export APP=$(ls /opt/nodexity-rust-target/release/bundle/appimage/*.AppImage | head -1) OUT
 for n in $(seq 90 140); do [ -e /tmp/.X$n-lock ] || break; done
