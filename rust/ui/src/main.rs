@@ -17,6 +17,14 @@ mod tunnels;
 mod updates;
 mod window;
 
+use leptos::prelude::{document, window};
+
 fn main() {
+    // For styles that differ on Linux.
+    if window().navigator().user_agent().is_ok_and(|a| a.contains("Linux")) {
+        if let Some(root) = document().document_element() {
+            let _ = root.set_attribute("data-linux", "");
+        }
+    }
     leptos::mount::mount_to_body(app::Root);
 }

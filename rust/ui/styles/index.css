@@ -31,8 +31,12 @@
     opacity: 0.5;
     pointer-events: none;
     z-index: 0;
-    /* One step a second: a smooth drift repaints every frame, over 100% CPU on Linux without 3D. */
-    animation: grid-drift 120s steps(120) infinite;
+    animation: grid-drift 120s linear infinite;
+  }
+
+  /* Linux repaints for it all the time: most of a CPU core without 3D, even one step a second. */
+  html[data-linux] body::before {
+    animation: none;
   }
 
   @keyframes grid-drift {
