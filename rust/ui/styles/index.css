@@ -31,7 +31,8 @@
     opacity: 0.5;
     pointer-events: none;
     z-index: 0;
-    animation: grid-drift 120s linear infinite;
+    /* One step a second looks the same and costs a fraction of repainting every frame. */
+    animation: grid-drift 120s steps(120) infinite;
   }
 
   /* Linux repaints for it all the time: most of a CPU core without 3D, even one step a second. */
