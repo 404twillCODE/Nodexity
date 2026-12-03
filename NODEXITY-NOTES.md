@@ -26,7 +26,5 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 ## Known problems
 1. Updates are checked against GitHub's published checksum but not signed with a private key.
 2. Downloads are not signed by Apple or Microsoft.
-3. First-time setup can offer a Paper version that needs a newer Java than is installed.
-4. No create, rename or manual backup of worlds in the app.
-5. The website's GitHub Pages and Website CI workflows fail; the live site is nodexity.com.
-6. Twice in testing the app process stayed running while its web view disappeared. Cause unknown; not reproduced in 12 relaunches.
+3. The website's GitHub Pages and Website CI workflows fail; the live site is nodexity.com.
+4. Twice in testing the app process stayed running while its web view disappeared. Cause unknown; not reproduced in 12 relaunches.
