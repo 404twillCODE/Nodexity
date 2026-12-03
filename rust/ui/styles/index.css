@@ -31,7 +31,8 @@
     opacity: 0.5;
     pointer-events: none;
     z-index: 0;
-    animation: grid-drift 120s linear infinite;
+    /* One step a second: a smooth drift repaints every frame, over 100% CPU on Linux without 3D. */
+    animation: grid-drift 120s steps(120) infinite;
   }
 
   @keyframes grid-drift {
