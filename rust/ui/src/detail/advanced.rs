@@ -1,8 +1,8 @@
 //! The "Advanced" tab: details, memory and deletion.
-use super::Detail;
+use super::{files::format_size, Detail};
 use crate::{api, parts::StatusBadge, state::{use_app, Tone}};
 use leptos::{prelude::*, task::spawn_local};
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[component]
 pub(crate) fn Advanced(d: Detail, on_back: Callback<()>) -> impl IntoView {
@@ -13,6 +13,15 @@ pub(crate) fn Advanced(d: Detail, on_back: Callback<()>) -> impl IntoView {
     let allocated = move || d.with_server(|s| s.ram_gb);
     let locked = move || d.running.get() || d.saving_ram.get();
     let cannot_save = move || locked() || d.ram.get() == allocated().unwrap_or(4.0);
+
+    // Adding up a large world takes a moment, so it is asked for only when this tab opens.
+    let disk = RwSignal::new(None::<String>);
+    spawn_local(async move {
+        let Some(server_name) = d.name.try_get_value() else { return };
+        let result = api::reply("get_servers_disk_usage", json!({})).await;
+        let size = result["serverSizes"].get(&server_name).and_then(Value::as_f64);
+        disk.try_set(Some(size.map_or_else(|| "Unknown".to_string(), format_size)));
+    });
 
     let save_ram = move |_| {
         d.saving_ram.set(true);
@@ -57,6 +66,9 @@ pub(crate) fn Advanced(d: Detail, on_back: Callback<()>) -> impl IntoView {
                             <div class="flex justify-between items-center"><span>"Name:"</span><span class="text-text-primary">{name}</span></div>
                             <div class="flex justify-between items-center"><span>"Version:"</span><span class="text-text-primary">{version}</span></div>
                             <div class="flex justify-between items-center"><span>"Port:"</span><span class="text-text-primary">{port}</span></div>
+                            <div class="flex justify-between items-center"><span>"Disk used:"</span><span class="text-text-primary">
+                                {move || disk.get().unwrap_or_else(|| "Measuring...".to_string())}
+                            </span></div>
                             <div class="flex justify-between items-center"><span>"Status:"</span><StatusBadge status=Signal::derive(move || d.with_server(|s| s.status.clone())) /></div>
                         </div>
                     </div>

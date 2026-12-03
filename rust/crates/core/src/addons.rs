@@ -3,6 +3,7 @@ use crate::{
     config::Store,
     download,
     files::{modified, reply, server_dir, text},
+    jarinfo,
     process::valid_name,
 };
 use serde_json::{json, Value};
@@ -69,7 +70,11 @@ pub fn list(store: &Store, server: &str, kind: Kind) -> Value {
             let Ok(meta) = entry.metadata() else { continue };
             // A disabled add-on keeps its place in the list under the name the server ignores.
             if meta.is_file() && (name.ends_with(".jar") || name.ends_with(DISABLED_JAR)) {
-                found.push(json!({ "name": name, "size": meta.len(), "modified": modified(&meta), "enabled": name.ends_with(".jar") }));
+                let info = jarinfo::read(&entry.path());
+                found.push(json!({
+                    "name": name, "size": meta.len(), "modified": modified(&meta), "enabled": name.ends_with(".jar"),
+                    "version": info.version, "description": info.description,
+                }));
             }
         }
         found.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));

@@ -333,6 +333,8 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                         let own = StoredValue::new(name.clone());
                         let busy = move || a.deleting.with(|d| d.as_deref() == Some(own.get_value().as_str()));
                         let enabled = item["enabled"] != false;
+                        let version = item["version"].as_str().map(|v| format!("Version: {v}"));
+                        let description = item["description"].as_str().map(String::from);
                         let locked = move || running.get() || a.changing.with(Option::is_some);
                         let known = move || a.updates.with(|u| u[own.get_value().as_str()].clone());
                         let status = move || match known()["state"].as_str() {
@@ -349,7 +351,9 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                                             <span class="text-2xl">{item_icon}</span>
                                             <h4 class="text-lg font-semibold text-text-primary font-mono truncate">{name}</h4>
                                         </div>
-                                        <div class="flex items-center gap-4 text-sm text-text-secondary font-mono ml-11">
+                                        {description.map(|d| view! { <p class="text-sm text-text-secondary font-mono line-clamp-2 mb-2 ml-11">{d}</p> })}
+                                        <div class="flex items-center flex-wrap gap-4 text-sm text-text-secondary font-mono ml-11">
+                                            {version.map(|v| view! { <span>{v}</span> })}
                                             <span>"Size: "{size}</span>
                                             <span>"Modified: "{date}</span>
                                             {(!enabled).then(|| view! { <span class="text-yellow-400">"Disabled"</span> })}

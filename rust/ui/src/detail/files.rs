@@ -49,8 +49,10 @@ pub(super) fn format_size(bytes: f64) -> String {
         format!("{bytes} B")
     } else if bytes < 1024.0 * 1024.0 {
         format!("{:.1} KB", bytes / 1024.0)
-    } else {
+    } else if bytes < 1024.0 * 1024.0 * 1024.0 {
         format!("{:.1} MB", bytes / (1024.0 * 1024.0))
+    } else {
+        format!("{:.2} GB", bytes / (1024.0 * 1024.0 * 1024.0))
     }
 }
 
