@@ -1,5 +1,6 @@
 //! The text editor: coloured text drawn behind a see-through text box, with find and replace.
 use leptos::{html, prelude::*};
+use wasm_bindgen::JsCast;
 
 /// Bigger files are shown plain: colouring them would make typing slow.
 const COLOUR_LIMIT: usize = 150_000;
@@ -209,31 +210,64 @@ pub fn CodeEditor(
 
     // Where the text box has scrolled itself, so the colours can follow it exactly.
     let shift = RwSignal::new((0, 0));
-    // The line of the chosen hit, for files too big to colour.
-    let hit_line = RwSignal::new(None::<i32>);
+    // The line and column of the chosen hit.
+    let hit = RwSignal::new(None::<(i32, i32)>);
+    // How wide the text really is, where that is more than was worked out from its characters.
+    let wide = RwSignal::new(0);
     // Brings the chosen hit into view.
     let show = move |index: usize| {
         let Some(start) = hits.with_untracked(|h| h.get(index).map(|h| h.0)) else {
-            hit_line.set(None);
+            hit.set(None);
             return;
         };
         let Some(area) = scroller.get_untracked() else { return };
         let (line, column) = content.with_untracked(|c| {
             let before = &c[..start];
             let line = before.matches('\n').count() as i32;
-            (line, before.rsplit('\n').next().map_or(0, |l| l.chars().count()) as i32)
+            let column = before.rsplit('\n').next().map_or(0, |l| l.chars().map(|ch| if ch == '\t' { 4 } else { 1 }).sum::<i32>());
+            (line, column)
         });
-        hit_line.set(Some(line));
+        hit.set(Some((line, column)));
         area.set_scroll_top((line * LINE - area.client_height() / 2).max(0));
-        // After the mark has been drawn, its real position is known.
+        // Once drawn, the real position is known: of the mark, or in a file too big to colour,
+        // of a point that many characters along.
         request_animation_frame(move || {
-            let drawn = area.query_selector(".hl-current").ok().flatten()
-                .and_then(|e| wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(e).ok())
-                .map(|e| e.offset_left());
-            // About 7 pixels to a character in the editor's font.
-            area.set_scroll_left((drawn.unwrap_or(column * 7) - area.client_width() / 2).max(0));
+            let drawn = area.query_selector(".hl-current, .code-hit-at").ok().flatten()
+                .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok());
+            if let Some(drawn) = drawn {
+                area.set_scroll_left((drawn.offset_left() - area.client_width() / 2).max(0));
+            }
         });
     };
+    // After typing, the sheet has to be as big as the text and the cursor has to be in view.
+    let follow = move |text: web_sys::HtmlTextAreaElement| {
+        request_animation_frame(move || {
+            if text.scroll_width() > text.client_width() {
+                wide.set(text.scroll_width() + 8);
+            }
+            let Some(area) = scroller.get_untracked() else { return };
+            let at = text.selection_start().ok().flatten().unwrap_or(0) as usize;
+            let line = text.value().encode_utf16().take(at).filter(|&u| u == 10).count() as i32;
+            let (top, bottom) = (line * LINE + 16, line * LINE + 16 + LINE);
+            if bottom > area.scroll_top() + area.client_height() {
+                area.set_scroll_top(bottom - area.client_height());
+            } else if top < area.scroll_top() {
+                area.set_scroll_top(top);
+            }
+        });
+    };
+    let text_box = NodeRef::<html::Textarea>::new();
+    // A file may arrive already wider than expected.
+    Effect::new(move |_| {
+        content.track();
+        request_animation_frame(move || {
+            if let Some(text) = text_box.try_get_untracked().flatten() {
+                if text.scroll_width() > text.client_width() {
+                    wide.try_set(text.scroll_width() + 8);
+                }
+            }
+        });
+    });
     let step = move |forward: bool| {
         let count = hits.with_untracked(Vec::len);
         if count == 0 {
@@ -288,13 +322,15 @@ pub fn CodeEditor(
             } />
         </pre>
     });
-    let bar = move || hit_line.get().filter(|_| !colour.get() && !query.with(String::is_empty)).map(|line| view! {
-        <div class="code-hit-line" style=format!("top: {}px", line * LINE + 16)></div>
+    let bar = move || hit.get().filter(|_| !colour.get() && !query.with(String::is_empty)).map(|(line, column)| view! {
+        <div class="code-hit-line" style=format!("top: {}px", line * LINE + 16)>
+            <i class="code-hit-at" style=format!("left: calc({column}ch + 16px)")></i>
+        </div>
     });
     let size = move || content.with(|c| {
         let rows = c.split('\n').count();
         let columns = c.split('\n').map(|l| l.chars().map(|ch| if ch == '\t' { 4 } else if ch.is_ascii() { 1 } else { 2 }).sum::<usize>()).max().unwrap_or(0);
-        format!("height: {}px; width: {}ch", rows as i32 * LINE + 32, columns + 6)
+        format!("height: {}px; width: {}ch; min-width: max(100%, {}px)", rows as i32 * LINE + 32, columns + 6, wide.get())
     });
 
     view! {
@@ -328,9 +364,12 @@ pub fn CodeEditor(
                 <div class="code-sheet" style=size>
                     {layer}
                     {bar}
-                    <textarea aria-label="File contents" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"
+                    <textarea node_ref=text_box aria-label="File contents" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"
                         prop:value=move || content.get()
-                        on:input=move |e| content.set(event_target_value(&e))
+                        on:input=move |e| {
+                            content.set(event_target_value(&e));
+                            follow(event_target::<web_sys::HtmlTextAreaElement>(&e));
+                        }
                         on:scroll=move |e| {
                             let area = event_target::<web_sys::Element>(&e);
                             shift.set((area.scroll_left(), area.scroll_top()));

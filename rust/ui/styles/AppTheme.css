@@ -275,6 +275,7 @@
 .code-sheet pre, .code-sheet textarea { position: absolute; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 16px; }
 .code-line { height: 20px; color: #e5e5e5; }
 .code-colours { pointer-events: none; }
+.code-hit-at { position: absolute; top: 0; width: 1px; height: 100%; }
 .code-hit-line { position: absolute; left: 0; width: 100%; height: 20px; background: rgba(250, 204, 21, 0.25); }
 .code-sheet textarea { background: transparent; color: transparent; caret-color: #e5e5e5; resize: none; overflow: hidden; outline: none; }
 .code-sheet textarea.code-plain { color: #e5e5e5; }
