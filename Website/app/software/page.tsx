@@ -320,6 +320,19 @@ export default function SoftwarePage() {
               all files and patch notes
             </a>
           </span>
+          <p className="w-full max-w-3xl rounded-lg border border-border bg-background-secondary/50 p-4 text-sm leading-relaxed text-text-secondary">
+            <strong className="text-text-primary">Mac: may or may not work.</strong> Windows and Linux are
+            tested by us. Last version tested by hand on a real Mac: none yet. Mac releases are built and
+            click-tested automatically, which cannot catch everything, and macOS blocks the app the first
+            time you open it because it is not signed by Apple. Something not working?{" "}
+            <a
+              href="https://github.com/404twillCODE/Nodexity/issues/new/choose"
+              className="underline hover:text-accent"
+            >
+              Open an issue on GitHub
+            </a>
+            .
+          </p>
         </div>
       </motion.div>
 

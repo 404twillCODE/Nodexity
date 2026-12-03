@@ -29,14 +29,24 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
     let skipped = RwSignal::new(HashSet::<u64>::new());
     let busy = RwSignal::new(false);
     let states = RwSignal::new(HashMap::<u64, String>::new());
+    // A run started by an earlier copy of this screen, which was left while it downloaded.
+    let elsewhere = RwSignal::new(false);
     let load = move || {
         spawn_local(async move {
-            let found = api::call::<Vec<Value>>("java_offers", json!({})).await.unwrap_or_default();
-            rows.try_set(Some(found));
+            let found = api::call::<Value>("java_offers", json!({})).await.unwrap_or_default();
+            elsewhere.try_set(found["busy"] == true);
+            rows.try_set(Some(found["rows"].as_array().cloned().unwrap_or_default()));
         });
     };
+    let running = move || busy.get() || elsewhere.get();
     load();
     api::listen("java-progress", move |p| {
+        if p["all"] == true {
+            if elsewhere.try_get_untracked() == Some(true) {
+                load();
+            }
+            return;
+        }
         let major = number(&p, "major");
         let text = if p["finished"] == true {
             p["error"].as_str().map_or_else(|| "Downloaded".to_string(), String::from)
@@ -91,7 +101,7 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
             <label class="java-row">
                 <input type="checkbox"
                     prop:checked=move || installed || (!unavailable && !skipped.with(|s| s.contains(&major)))
-                    disabled=move || unavailable || busy.get()
+                    disabled=move || unavailable || running()
                     on:change=move |e| {
                         let on = event_target_checked(&e);
                         skipped.update(|s| if on { s.remove(&major); } else { s.insert(major); });
@@ -111,16 +121,19 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
             }}
             <div class="java-actions">
                 <button class="btn-primary text-xs px-4 py-2 disabled:opacity-50" on:click=download
-                    disabled=move || busy.get() || chosen.with(Vec::is_empty)>
+                    disabled=move || running() || chosen.with(Vec::is_empty)>
                     {move || {
                         let size: u64 = chosen.with(|c| c.iter().map(|c| c.1).sum());
-                        if busy.get() { "Downloading...".to_string() }
+                        if running() { "Downloading...".to_string() }
                         else if size == 0 { "Nothing to download".to_string() }
                         else { format!("Download Java ({} MB)", megabytes(size)) }
                     }}
                 </button>
                 <button class="btn-secondary text-xs px-3 py-2" disabled=move || busy.get()
                     on:click=move |_| { rows.set(None); load(); }>"Check again"</button>
+                // Another way to get Java if these downloads fail.
+                <button class="btn-secondary text-xs px-3 py-2"
+                    on:click=|_| crate::window::open_external("https://adoptium.net/")>"Get Java yourself ↗"</button>
             </div>
             <p class="setting-hint">
                 "Free OpenJDK builds, downloaded from their publishers (Eclipse Temurin, or Azul Zulu where Temurin has none) under the GPL with the Classpath Exception. They are kept in Nodexity's own folder and do not change the Java on your computer."

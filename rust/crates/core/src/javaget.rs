@@ -9,6 +9,8 @@ use std::{
     fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    thread,
+    time::Duration,
 };
 
 type Result<T> = std::result::Result<T, String>;
@@ -104,7 +106,10 @@ fn fetch(offer: &Offer, target: &Path, progress: &dyn Fn(u64)) -> Result<()> {
     if !offer.url.starts_with("https://") {
         return Err("The download address is not secure".into());
     }
-    let mut response = download::agent().get(&offer.url).call().map_err(|e| format!("Failed to download: {e}"))?;
+    // A slow connection may need far longer than the usual limit for these larger files.
+    let mut response = download::agent().get(&offer.url)
+        .config().timeout_recv_body(Some(Duration::from_secs(3 * 3600))).build()
+        .call().map_err(|e| format!("Failed to download: {e}"))?;
     let mut reader = response.body_mut().as_reader();
     let mut out = fs::File::create(target).map_err(text)?;
     let mut hash = Sha256::new();
@@ -167,10 +172,30 @@ fn place(store: &Store, major: u32, unpacked: &Path) -> Result<()> {
     }
     let target = home(store, major);
     if target.exists() {
-        // Only a copy that no longer runs gets here.
-        fs::remove_dir_all(&target).map_err(|e| format!("Could not replace the old copy: {e}"))?;
+        // Moved aside, never deleted here: it may be a folder the user made, or still in use.
+        let aside = target.with_file_name(format!("replaced-java-{major}"));
+        let _ = fs::remove_dir_all(&aside);
+        rename(&target, &aside).map_err(|e| format!("Could not move the old copy aside: {e}"))?;
     }
-    fs::rename(found, target).map_err(text)
+    rename(&found, &target).map_err(text)
+}
+
+/// Virus scanners briefly hold new programs open, which makes Windows refuse the move.
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    for _ in 0..20 {
+        if fs::rename(from, to).is_ok() {
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    fs::rename(from, to)
+}
+
+/// Removes what an interrupted download left. Only call while no download is running.
+pub fn tidy(store: &Store) {
+    for major in MAJORS {
+        let _ = fs::remove_dir_all(store.dir.join("runtimes").join(format!(".downloading-{major}")));
+    }
 }
 
 /// Downloads and unpacks one Java. `progress` is told the bytes received so far.

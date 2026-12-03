@@ -54,8 +54,7 @@ pub(crate) fn probe_home(home: &Path) -> Option<Runtime> {
 /// Every installed runtime, looked for in the same places as the Electron app.
 pub fn installed(store: &Store) -> Vec<Runtime> {
     let binary = if cfg!(windows) { "java.exe" } else { "java" };
-    let configured = store.app_settings().ok().and_then(|s| s["javaPath"].as_str().map(String::from));
-    let mut candidates: Vec<String> = configured.into_iter().collect();
+    let mut candidates: Vec<String> = configured(store).into_iter().collect();
     candidates.push("java".into());
     let text = |p: PathBuf| p.to_string_lossy().into_owned();
     if let Some(home) = env::var_os("JAVA_HOME") {
@@ -99,6 +98,22 @@ pub fn required_major(server_type: &str, version: &str) -> u32 {
     }
 }
 
+/// The runtime to start a server with: the oldest one new enough. When the need cannot be known
+/// (an imported jar), the user's own choice, then the computer's Java, then the newest, so that
+/// downloading an old Java never changes what such a server runs on.
+pub fn choose<'a>(runtimes: &'a [Runtime], minimum: u32, configured: Option<&str>) -> Option<&'a Runtime> {
+    if minimum > 0 {
+        return runtimes.iter().filter(|r| r.major >= minimum).min_by_key(|r| r.major);
+    }
+    let named = |path: &str| runtimes.iter().find(|r| r.path == path);
+    configured.and_then(named).or_else(|| named("java")).or_else(|| runtimes.iter().max_by_key(|r| r.major))
+}
+
+/// The Java the user pointed Nodexity at, if any.
+pub fn configured(store: &Store) -> Option<String> {
+    store.app_settings().ok().and_then(|s| s["javaPath"].as_str().map(String::from))
+}
+
 /// The versions the newest installed Java is too old for, with the Java each one needs.
 /// Empty when no Java is installed at all: that is reported on its own.
 pub fn too_new(server_type: &str, versions: &[String], installed: u32) -> BTreeMap<String, u32> {
@@ -110,7 +125,21 @@ pub fn too_new(server_type: &str, versions: &[String], installed: u32) -> BTreeM
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_version, required_major, too_new};
+    use super::{choose, parse_version, required_major, too_new, Runtime};
+
+    #[test]
+    fn an_unknown_server_does_not_fall_back_to_the_oldest_java() {
+        let java = |path: &str, major| Runtime { version: String::new(), major, path: path.into() };
+        let all = [java("java", 21), java("own-8", 8), java("own-25", 25)];
+        let path = |m, c| choose(&all, m, c).map(|r| r.path.as_str());
+        assert_eq!(path(0, None), Some("java"));
+        assert_eq!(path(0, Some("own-8")), Some("own-8"));
+        assert_eq!(path(0, Some("gone")), Some("java"));
+        assert_eq!(choose(&all[1..], 0, None).unwrap().path, "own-25");
+        assert_eq!(path(8, None), Some("own-8"));
+        assert_eq!(path(21, None), Some("java"));
+        assert_eq!(path(26, None), None);
+    }
 
     #[test]
     fn marks_versions_this_java_cannot_run() {

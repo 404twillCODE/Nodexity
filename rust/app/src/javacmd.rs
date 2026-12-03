@@ -11,9 +11,22 @@ use tauri::{AppHandle, Emitter, State};
 #[derive(Default)]
 pub struct Downloading(AtomicBool);
 
-/// Each version Nodexity can download, whether it already has it, and its size.
+/// Clears the flag however the download run ends.
+struct Running<'a>(&'a AtomicBool);
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Each version Nodexity can download, whether it already has it, and its size; and whether a
+/// download is running.
 #[tauri::command(async)]
-pub fn java_offers(store: State<Arc<Store>>) -> Value {
+pub fn java_offers(store: State<Arc<Store>>, busy: State<Downloading>) -> Value {
+    if !busy.0.load(Ordering::SeqCst) {
+        javaget::tidy(&store);
+    }
     let rows: Vec<Value> = javaget::MAJORS.iter().map(|&major| {
         if javaget::have(&store, major) {
             return json!({ "major": major, "installed": true });
@@ -23,7 +36,7 @@ pub fn java_offers(store: State<Arc<Store>>) -> Value {
             Err(error) => json!({ "major": major, "installed": false, "error": error }),
         }
     }).collect();
-    json!(rows)
+    json!({ "rows": rows, "busy": busy.0.load(Ordering::SeqCst) })
 }
 
 #[tauri::command(async)]
@@ -31,6 +44,7 @@ pub fn install_javas(app: AppHandle, store: State<Arc<Store>>, busy: State<Downl
     if busy.0.swap(true, Ordering::SeqCst) {
         return json!({ "success": false, "error": "Java is already being downloaded." });
     }
+    let running = Running(&busy.0);
     // One that fails does not stop the others.
     let results: Vec<Value> = majors.iter().map(|&major| {
         let result = javaget::offer(major).and_then(|offer| {
@@ -43,6 +57,8 @@ pub fn install_javas(app: AppHandle, store: State<Arc<Store>>, busy: State<Downl
         let _ = app.emit("java-progress", json!({ "major": major, "finished": true, "error": result.as_ref().err() }));
         json!({ "major": major, "success": result.is_ok(), "error": result.err() })
     }).collect();
-    busy.0.store(false, Ordering::SeqCst);
+    drop(running);
+    // A screen opened during the run reloads its list on this.
+    let _ = app.emit("java-progress", json!({ "all": true }));
     json!({ "success": results.iter().all(|r| r["success"] == true), "results": results })
 }

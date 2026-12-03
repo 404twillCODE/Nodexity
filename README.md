@@ -21,6 +21,13 @@ Nodexity is a local-first Minecraft server management system. It provides a desk
 - **Premium Hosting**: Premium hosting infrastructure
 - **Recycle Hosting**: Budget hosting using recycled business PCs
 
+## Which systems are tested
+
+- **Windows and Linux:** tested by us.
+- **Mac: may or may not work.** Last version tested by hand on a real Mac: **none yet**. Every release is built and click-tested automatically on GitHub's Mac computers (Apple silicon and Intel), which cannot catch everything. The app is not signed by Apple, so macOS blocks it the first time you open it.
+
+Something not working? Please [open an issue](https://github.com/404twillCODE/Nodexity/issues/new/choose) and say which system and Nodexity version you have.
+
 ## Project Structure
 
 - `/rust` - the Minecraft desktop application, all Rust (Tauri backend, Leptos screens)

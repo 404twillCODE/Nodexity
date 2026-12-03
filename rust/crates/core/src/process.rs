@@ -269,7 +269,8 @@ impl Manager {
         let version = cfg["version"].as_str().unwrap_or("");
         let minimum = java::required_major(kind, version);
         let runtimes = java::installed(&self.store);
-        let selected = runtimes.iter().filter(|r| r.major >= minimum).min_by_key(|r| r.major).ok_or_else(|| {
+        let configured = java::configured(&self.store);
+        let selected = java::choose(&runtimes, minimum, configured.as_deref()).ok_or_else(|| {
             let found: Vec<String> = runtimes.iter().map(|r| format!("Java {}", r.major)).collect();
             let found = if found.is_empty() { "no Java runtime".into() } else { found.join(", ") };
             let kind = if kind.is_empty() { "Minecraft" } else { kind };

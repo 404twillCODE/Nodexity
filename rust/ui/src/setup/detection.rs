@@ -150,7 +150,7 @@ impl Scan {
                             <h2 class="scan-cpu-name">{move || if self.java_error.get() { "Couldn’t check Java" } else { "Java isn’t installed yet" }}</h2>
                             <p class="scan-empty-note">"Minecraft needs Java to start a server."</p>
                             <div class="scan-java-actions">
-                                                                <button class="scan-small-button" on:click=move |_| self.recheck_java() disabled=move || self.rechecking.get()>
+                                <button class="scan-small-button" on:click=move |_| self.recheck_java() disabled=move || self.rechecking.get()>
                                     {move || if self.rechecking.get() { "Checking…" } else { "Check again" }}
                                 </button>
                             </div>

@@ -177,6 +177,8 @@ jobs:
         run: |
           awk -v v="## $VERSION" '/^## /{ if(f) exit; f = ($0 == v) } f' PATCH-NOTES.md > notes.md
           [ -s notes.md ] || { echo "::error::PATCH-NOTES.md has no section for $VERSION"; exit 1; }
+          # Update the "tested by hand" line here, in README.md and on the website after a Mac test.
+          printf '\n**Mac: may or may not work.** Last version tested by hand on a real Mac: none yet. Windows and Linux are tested by us. Problems: https://github.com/%s/issues/new/choose\n' "$GITHUB_REPOSITORY" >> notes.md
           count=$(find dl -type f | wc -l)
           [ "$count" = "6" ] || { echo "::error::Expected 6 downloads, found $count"; exit 1; }
           find dl -type f -print0 | xargs -0 gh release create "v$VERSION" --title "Nodexity $VERSION" --notes-file notes.md --target "$GITHUB_SHA"

@@ -44,7 +44,8 @@ const child = spawn(app, [], {
     NODEXITY_SELFTEST: "1",
     NODEXITY_DATA_DIR: data,
     WEBVIEW2_USER_DATA_FOLDER: path.join(work, "wv"),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--mute-audio",
+    // No GPU: overlays such as RivaTuner hook it and can crash the web view mid-test.
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--mute-audio --disable-gpu",
   },
 });
 const limit = setTimeout(() => child.kill(), 240000);
