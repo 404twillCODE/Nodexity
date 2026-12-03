@@ -300,9 +300,14 @@ pub fn CodeEditor(
         let text = event_target::<web_sys::HtmlTextAreaElement>(&e);
         let key = e.key();
         let command = (e.ctrl_key() || e.meta_key()) && !e.alt_key();
-        if command && editing.get_untracked() && (key.eq_ignore_ascii_case("z") || key.eq_ignore_ascii_case("y")) {
+        // The letter on the key, or on a keyboard without Latin letters, where the key is.
+        let letter = match key.as_str() {
+            k if k.is_ascii() => k.to_ascii_lowercase(),
+            _ => e.code().trim_start_matches("Key").to_ascii_lowercase(),
+        };
+        if command && editing.get_untracked() && (letter == "z" || letter == "y") {
             e.prevent_default();
-            step_back(text, key.eq_ignore_ascii_case("y") || e.shift_key());
+            step_back(text, letter == "y" || e.shift_key());
         } else if (key == "PageUp" || key == "PageDown") && !command && !e.alt_key() {
             let Some(area) = scroller.get_untracked() else { return };
             e.prevent_default();

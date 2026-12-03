@@ -2,6 +2,8 @@
 
 /// Typing closer together than this is undone in one step.
 const SAME_STEP_MS: f64 = 500.0;
+/// But one step never covers more than this much steady typing.
+const LONGEST_STEP_MS: f64 = 4000.0;
 const MOST_STEPS: usize = 200;
 const MOST_BYTES: usize = 8_000_000;
 
@@ -11,13 +13,15 @@ pub struct History {
     back: Vec<String>,
     forward: Vec<String>,
     changed_at: f64,
+    step_began: f64,
 }
 
 impl History {
     /// `before` has just been changed at `now`, in milliseconds.
     pub fn changed(&mut self, before: String, now: f64) {
         self.forward.clear();
-        if self.back.is_empty() || now - self.changed_at > SAME_STEP_MS {
+        if self.back.is_empty() || now - self.changed_at > SAME_STEP_MS || now - self.step_began > LONGEST_STEP_MS {
+            self.step_began = now;
             self.back.push(before);
             let mut bytes: usize = self.back.iter().map(String::len).sum();
             while self.back.len() > 1 && (self.back.len() > MOST_STEPS || bytes > MOST_BYTES) {

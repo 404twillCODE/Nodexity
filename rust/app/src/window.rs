@@ -1,17 +1,26 @@
 //! The app's one window, and on Windows bringing it back when its web view crashes. Other programs
 //! can do that (seen: the RivaTuner overlay), leaving a blank window while the servers run on.
 use crate::{desktop, selftest};
-use std::{env, sync::atomic::AtomicBool};
-use tauri::{AppHandle, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use std::{
+    env,
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+};
+use tauri::{AppHandle, Manager as _, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// Set while the window is being replaced, so losing it does not end the app.
 #[derive(Default)]
 pub struct Replacing(pub AtomicBool);
 
+/// Set once the first window is up. A second launch can arrive before that.
+static STARTED: AtomicBool = AtomicBool::new(false);
+
 /// Where a window was, so its replacement looks the same.
 #[derive(Default)]
 pub struct Place {
-    bounds: Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>,
+    /// Which also picks the screen a maximized window fills.
+    position: Option<PhysicalPosition<i32>>,
+    size: Option<PhysicalSize<u32>>,
     maximized: bool,
     minimized: bool,
     hidden: bool,
@@ -39,8 +48,10 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
         window.set_position(PhysicalPosition::new(x, y))?;
         window.set_size(PhysicalSize::new(w as u32, h as u32))?;
     }
-    if let Some((position, size)) = place.bounds {
+    if let Some(position) = place.position {
         window.set_position(position)?;
+    }
+    if let Some(size) = place.size {
         window.set_size(size)?;
     }
     if !place.hidden {
@@ -54,7 +65,28 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
     }
     #[cfg(windows)]
     recover::watch(&window);
+    STARTED.store(true, Ordering::SeqCst);
     Ok(window)
+}
+
+/// Opens the window again after it was given up on. From a thread of its own: making a window
+/// inside a tray or second-launch handler can hang on Windows.
+pub fn reopen(app: &AppHandle) {
+    if !STARTED.load(Ordering::SeqCst) || app.state::<Replacing>().0.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        if app.get_webview_window("main").is_none() {
+            match create(&app, Place::default()) {
+                Ok(window) => {
+                    let _ = window.set_focus();
+                }
+                Err(e) => eprintln!("Could not open the window: {e}"),
+            }
+        }
+        app.state::<Replacing>().0.store(false, Ordering::SeqCst);
+    });
 }
 
 #[cfg(windows)]
@@ -126,7 +158,8 @@ mod recover {
         let minimized = old.is_minimized().unwrap_or(false);
         let maximized = old.is_maximized().unwrap_or(false);
         let place = Place {
-            bounds: old.outer_position().ok().zip(old.inner_size().ok()).filter(|_| !minimized && !maximized),
+            position: old.outer_position().ok().filter(|_| !minimized),
+            size: old.inner_size().ok().filter(|_| !minimized && !maximized),
             maximized,
             minimized,
             hidden: !old.is_visible().unwrap_or(true),

@@ -47,16 +47,12 @@ pub fn apply_settings(app: &AppHandle, settings: &Value) {
 }
 
 pub fn show(app: &AppHandle) {
-    if app.get_webview_window("main").is_none() {
-        if let Err(e) = crate::window::create(app, Default::default()) {
-            eprintln!("Could not open the window: {e}");
-        }
-    }
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
+    let Some(window) = app.get_webview_window("main") else {
+        return crate::window::reopen(app);
+    };
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
