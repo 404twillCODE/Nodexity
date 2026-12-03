@@ -2,20 +2,20 @@
 
 ## Build and update
 
-Prerequisites: macOS 12+, Node 20, Java 21 (for test servers), Xcode command line tools.
+Prerequisites: macOS 13 or newer, Xcode command line tools, Rust (rustup, with the `wasm32-unknown-unknown` target),
+trunk 0.21.14, Node 20, and Java 21 for real servers.
 
 ```bash
 git pull --rebase origin main
-cd App/Minecraft
-npm ci
-npm run build
-npx electron-builder --config electron-builder.cross.json --mac --dir     # unpacked app for your CPU
-# release-style outputs: --mac --arm64 or --mac --x64 (dmg + zip)
+(cd rust/ui && NO_COLOR=true trunk build --release)
+(cd rust/app && npx --yes @tauri-apps/cli@2.13.0 build --bundles app,dmg -- --locked)
 ```
 
-The app lands in `App/Minecraft/release/mac-arm64/Nodexity.app` (Apple silicon) or `release/mac/Nodexity.app` (Intel). Release builds are made by GitHub Actions; installers are named `Nodexity-mac-arm64.dmg/.zip` and `Nodexity-mac-x64.dmg/.zip`. The app is unsigned, so the first open from a download needs right-click > Open.
+The app lands in `rust/target/release/bundle/macos/Nodexity.app`. Release builds are made by GitHub Actions; installers
+are named `Nodexity-mac-arm64.dmg/.zip` and `Nodexity-mac-x64.dmg/.zip`. The app is not signed by Apple, so the first
+open of a download needs your approval in System Settings or right-click > Open.
 
-Your data lives in `~/Library/Application Support/.nodexity`. Update by pulling and rebuilding: data is kept.
+Your data lives in `~/.nodexity`. Updating keeps it.
 
 ## Standing rules (same as every Nodexity chat)
 

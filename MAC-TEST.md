@@ -1,6 +1,6 @@
 # Mac last-resort checks
 
-GitHub's Mac computers already build Nodexity (arm64 and Intel) and run the full automated self-test on every push (see [SELFTEST.md](SELFTEST.md)). Only use a real Mac for what no automated test can see. Do not re-run what CI already covers.
+GitHub's Mac computers already build Nodexity (arm64 and Intel) and run the self-test on every push that changes the app (see [SELFTEST.md](SELFTEST.md)). Only use a real Mac for what no automated test can see. Do not re-run what CI already covers.
 
 ## 1. Run the script
 
@@ -8,15 +8,13 @@ GitHub's Mac computers already build Nodexity (arm64 and Intel) and run the full
 bash tests/mac-test.sh
 ```
 
-It rebuilds from scratch (it fails if it would test an old bundle), runs the unit tests, packages the app, opens the real app on a temporary data folder with made-up data, checks it stays running for 20 seconds, takes a screenshot only if Screen Recording is allowed (otherwise the line says SKIPPED), runs the self-test, and prints a summary. It never touches `~/Library/Application Support/.nodexity`.
-
-Set `SKIP_SELFTEST=1` to skip the long self-test. Needs Node 20 and Java 21 installed.
+It runs the unit tests, builds the app fresh, runs the self-test on a temporary data folder with made-up data, takes a screenshot only if allowed (otherwise the line says SKIPPED), and prints a summary. It never touches `~/.nodexity`. What it needs installed is listed in [MAC.md](MAC.md).
 
 ## 2. Check by hand (only these)
 
 Always use a throwaway data folder. Launch the binary (not `open`, which drops environment variables):
-`HOME=/tmp/nx-home NODEXITY_DATA_DIR=/tmp/nx-data App/Minecraft/release/mac*/Nodexity.app/Contents/MacOS/Nodexity`
-Delete `/tmp/nx-home` and `/tmp/nx-data` afterwards.
+`NODEXITY_DATA_DIR=/tmp/nx-data rust/target/release/bundle/macos/Nodexity.app/Contents/MacOS/nodexity`
+Delete `/tmp/nx-data` afterwards.
 
 | Item | What to look for |
 |---|---|

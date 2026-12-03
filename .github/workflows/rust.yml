@@ -7,7 +7,7 @@ name: Rust app
 on:
   push:
     branches: [main]
-    paths: ["rust/**", "PATCH-NOTES.md", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "tests/selftest/**", "PATCH-NOTES.md", ".github/workflows/rust.yml"]
   workflow_dispatch:
 
 permissions:
@@ -116,6 +116,17 @@ jobs:
           [ -f "$NODEXITY_SMOKE_FILE" ] || { echo "::error::The packaged app did not start and report"; exit 1; }
           cat "$NODEXITY_SMOKE_FILE"; echo
           grep -qi "nodexity" "$NODEXITY_SMOKE_FILE" || { echo "::error::The page rendered no Nodexity text"; exit 1; }
+
+      - name: Self-test (clicks through the screens on made-up data)
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          case "$RUNNER_OS" in
+            Windows) node tests/selftest/run.mjs dist-release/Nodexity.exe ;;
+            macOS) node tests/selftest/run.mjs "$RUNNER_TEMP/unzipped/Nodexity.app/Contents/MacOS/nodexity" ;;
+            Linux) xvfb-run -a node tests/selftest/run.mjs dist-release/*.AppImage ;;
+          esac
 
       - uses: actions/upload-artifact@v4
         with:

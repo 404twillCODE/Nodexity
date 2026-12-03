@@ -2,6 +2,7 @@
 
 mod commands;
 mod desktop;
+mod selftest;
 mod discord;
 mod updates;
 
@@ -280,7 +281,8 @@ fn main() {
             commands::install_essentials,
             commands::install_geyser_floodgate,
             commands::get_modrinth_plugins,
-            commands::get_modrinth_mods, smoke_enabled, smoke_report
+            commands::get_modrinth_mods, smoke_enabled, smoke_report,
+            selftest::selftest_log, selftest::selftest_done
         ])
         .setup(|app| {
             let store = Arc::new(Store::from_env());
@@ -306,8 +308,8 @@ fn main() {
                 .decorations(false)
                 .visible(false)
                 // Web links open in the browser, never in place of the app.
-                .on_navigation(desktop::allow_navigation)
-                .build()?;
+                .on_navigation(desktop::allow_navigation);
+            let window = selftest::attach(window).build()?;
             if let Some([x, y, w, h]) = test_window() {
                 window.set_min_size(None::<tauri::Size>)?;
                 window.set_position(tauri::PhysicalPosition::new(x, y))?;
