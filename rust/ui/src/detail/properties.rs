@@ -79,6 +79,14 @@ fn default_of(key: &str) -> Option<&'static str> {
     })
 }
 
+/// Newer Minecraft made these game rules. A switch for one would do nothing, so it is only
+/// shown when the file has it, or has not been filled in by the server yet.
+fn gone(key: &str, file: &Map<String, Value>) -> bool {
+    matches!(key, "pvp" | "spawn-monsters" | "spawn-animals" | "spawn-npcs")
+        && !file.contains_key(key)
+        && ["difficulty", "view-distance", "online-mode"].iter().all(|k| file.contains_key(*k))
+}
+
 /// Why a value cannot be saved. Only things no server could use are refused.
 fn problem(key: &str, value: &str) -> Option<&'static str> {
     let number = value.trim().parse::<u32>();
@@ -169,7 +177,9 @@ pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
         all.into_iter()
             .filter(|g| advanced.get() || !ADVANCED.contains(&g.0))
             .map(|mut g| {
-                g.2.retain(|(key, label, ..)| format!("{label} {key}").to_lowercase().contains(&query));
+                g.2.retain(|(key, label, ..)| {
+                    format!("{label} {key}").to_lowercase().contains(&query) && !properties.with(|p| gone(key, p))
+                });
                 g
             })
             .filter(|g| !g.2.is_empty())
@@ -307,6 +317,18 @@ mod tests {
         for (key, value) in [("server-port", "25565"), ("max-players", "0"), ("view-distance", "64"), ("motd", "")] {
             assert!(problem(key, value).is_none(), "{key}={value}");
         }
+    }
+
+    #[test]
+    fn hides_switches_newer_servers_no_longer_read() {
+        let mut file = Map::new();
+        assert!(!gone("pvp", &file));
+        for key in ["difficulty", "view-distance", "online-mode"] {
+            file.insert(key.into(), "x".into());
+        }
+        assert!(gone("pvp", &file) && !gone("hardcore", &file));
+        file.insert("pvp".into(), "true".into());
+        assert!(!gone("pvp", &file));
     }
 
     #[test]

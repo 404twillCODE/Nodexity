@@ -21,10 +21,12 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 `.github/workflows/rust.yml` builds Windows, macOS (arm64 and Intel) and Linux and publishes `v<version>` when the version is new. Download names must never change: `Nodexity.exe`, `Nodexity-mac-{arm64,x64}.{dmg,zip}`, `Nodexity-linux-x86_64.AppImage`.
 
 ## Test settings (never use real data)
-`NODEXITY_DATA_DIR`, `NODEXITY_TEST_WINDOW="1600,-940,1280,800"`, `NODEXITY_SMOKE_FILE`, `NODEXITY_UPDATE_FEED=http://127.0.0.1:port/latest`, `NODEXITY_TEST_SINGLE_INSTANCE=1` (build with `TAURI_CONFIG='{"identifier":"com.nodexity.selftest"}'` so it cannot reach a real copy). On Windows `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--mute-audio`.
+`NODEXITY_DATA_DIR`, `NODEXITY_TEST_WINDOW="1600,-940,1280,800"`, `NODEXITY_SMOKE_FILE`, `NODEXITY_UPDATE_FEED=http://127.0.0.1:port/latest`, `NODEXITY_SELFTEST` (with a `selftest.marker` file, see [SELFTEST.md](SELFTEST.md)), `NODEXITY_TEST_SINGLE_INSTANCE=1` (build with `TAURI_CONFIG='{"identifier":"com.nodexity.selftest"}'` so it cannot reach a real copy). On Windows `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--mute-audio`.
 
 ## Known problems
 1. Updates are checked against GitHub's published checksum but not signed with a private key.
 2. Downloads are not signed by Apple or Microsoft.
 3. The website's GitHub Pages and Website CI workflows fail; the live site is nodexity.com.
-4. Twice in testing the app process stayed running while its web view disappeared. Cause unknown; not reproduced in 12 relaunches.
+4. Now and then in testing the web view disappears or stops while the app process stays running. Cause unknown. Seen twice more with the 0.6.0 work (about 2 of 30 launches; Windows logged no crash). It could also fail a release's self-test: rerun the job.
+5. Editor: files with Windows line endings are saved with Unix ones; no undo beyond the web view's own; PageUp and PageDown scroll without moving the cursor; on an extremely wide line the last character typed can sit just out of view (Linux).
+6. Not yet released: on Minecraft 1.21.11 the pvp and spawn switches did nothing in 0.6.0; they are now hidden when the file lacks them. Defaults were checked on 1.21.1 and 1.21.11, not on 26.x (needs a newer Java).
