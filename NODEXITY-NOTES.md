@@ -4,7 +4,7 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 
 ## Stack
 - Desktop app: **Rust + Tauri 2**. Backend in `rust/crates/core` (no UI code) and `rust/app` (window, tray, commands, updates, Discord bot).
-- Screens: still **React 18 + Vite 5** + TypeScript + Tailwind in `App/Minecraft/src`. They reach Rust through `window.electronAPI`, provided by `rust/app/src/shim.js`. A Leptos rewrite of the screens has not been started.
+- Screens: **Rust (Leptos, WebAssembly)** + Tailwind in `rust/ui`. They call the backend with `invoke`.
 - The old Electron app was removed after 0.3.1. It is in git history.
 - Other folders: `App/ARK` (separate ARK app), `Website` (Next.js site), `archive/`, `docs/`.
 - Data: Windows `%APPDATA%\.nodexity`, macOS `~/Library/Application Support/.nodexity`, Linux `~/.nodexity`. `NODEXITY_DATA_DIR` overrides it. Config is one `servers.json` (keys starting `_` are app settings). Servers in `servers/`.
@@ -12,8 +12,8 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 ## Commands
 | Do | Where | Command |
 |---|---|---|
-| Build the screens | `App/Minecraft` | `npm ci`, then `npm run build` |
-| Screen tests | `App/Minecraft` | `npm test` |
+| Build the screens | `rust/ui` | `trunk build --release` |
+| Screen tests | `rust` | `cargo test -p nodexity-ui` |
 | Backend tests | `rust` | `cargo test --locked -p nodexity-core` |
 | Build the app | `rust` | `cargo build --release --locked --features custom-protocol -p nodexity` |
 
@@ -26,7 +26,7 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 ## Known problems
 1. Updates are checked against GitHub's published checksum but not signed with a private key.
 2. Downloads are not signed by Apple or Microsoft.
-3. The console can show raw color codes.
-4. First-time setup can offer a Paper version that needs a newer Java than is installed.
-5. No create, rename or manual backup of worlds in the app.
-6. The website's GitHub Pages and Website CI workflows fail; the live site is nodexity.com.
+3. First-time setup can offer a Paper version that needs a newer Java than is installed.
+4. No create, rename or manual backup of worlds in the app.
+5. The website's GitHub Pages and Website CI workflows fail; the live site is nodexity.com.
+6. Twice in testing the app process stayed running while its web view disappeared. Cause unknown; not reproduced in 12 relaunches.

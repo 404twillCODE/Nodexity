@@ -1,6 +1,6 @@
 # Nodexity
 
-[![License (App: AGPL-3.0)](https://img.shields.io/badge/License-App%20AGPL--3.0-blue.svg)](App/Minecraft/LICENSE) [![License (Website: MIT)](https://img.shields.io/badge/License-Website%20MIT-green.svg)](Website/LICENSE) [![GitHub repo](https://img.shields.io/badge/GitHub-404twillCODE%2FNodexity-24292e?logo=github)](https://github.com/404twillCODE/Nodexity)
+[![License (App: AGPL-3.0)](https://img.shields.io/badge/License-App%20AGPL--3.0-blue.svg)](rust/LICENSE) [![License (Website: MIT)](https://img.shields.io/badge/License-Website%20MIT-green.svg)](Website/LICENSE) [![GitHub repo](https://img.shields.io/badge/GitHub-404twillCODE%2FNodexity-24292e?logo=github)](https://github.com/404twillCODE/Nodexity)
 
 > **⚠️ Early Development Notice**
 > 
@@ -23,8 +23,7 @@ Nodexity is a local-first Minecraft server management system. It provides a desk
 
 ## Project Structure
 
-- `/App/Minecraft` - Minecraft desktop application: the screens (React). The app itself is Rust, in `/rust`
-- `/rust` - Rust backend and desktop shell (Tauri)
+- `/rust` - the Minecraft desktop application, all Rust (Tauri backend, Leptos screens)
 - `/App/ARK` - ARK desktop application
 - `/archive` - Retained website and tunnel-integration prototypes
 - `/docs` - Project documentation
@@ -39,14 +38,15 @@ This project is still in active development. Check back later for installation a
 
 To just use the app, download it from [the latest release](https://github.com/404twillCODE/Nodexity/releases/latest).
 
-To build it you need Node.js 20 or newer, Rust, and Java (to run Minecraft servers). Linux and Mac also need the tools listed in [LINUX.md](LINUX.md) and [MAC.md](MAC.md).
+To build it you need Rust and Java (to run Minecraft servers). Linux and Mac also need the tools listed in [LINUX.md](LINUX.md) and [MAC.md](MAC.md).
 
 ```bash
 git clone https://github.com/404twillCODE/Nodexity.git
-cd Nodexity/App/Minecraft
-npm ci
-npm run build
-cd ../../rust
+rustup target add wasm32-unknown-unknown
+cargo install trunk --locked --version 0.21.14
+cd Nodexity/rust/ui
+trunk build --release
+cd ..
 cargo run --release --features custom-protocol -p nodexity
 ```
 

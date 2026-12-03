@@ -76,3 +76,15 @@
 @media (max-height: 760px) { .setup-scan { padding: 20px; } .scan-shell { max-height: calc(100dvh - 40px); } .scan-header { padding-top: 15px; padding-bottom: 15px; } .scan-body { padding-top: 20px; padding-bottom: 20px; } .scan-hero { min-height: 124px; padding: 20px 0; } .scan-emblem { flex-basis: 70px; width: 70px; height: 70px; } .scan-results { gap: 12px; } .scan-result, .scan-result-slot, .scan-placeholder { min-height: 155px; } .scan-result { padding: 16px; } .scan-result-header { margin-bottom: 14px; } .scan-stages { margin-bottom: 20px; } .scan-footer { padding-top: 14px; padding-bottom: 14px; } }
 @media (max-width: 680px) { .setup-scan { padding: 12px; } .scan-shell { max-height: calc(100dvh - 24px); border-radius: 12px; } .scan-header, .scan-footer { padding-left: 20px; padding-right: 20px; } .scan-body { padding: 20px; } .scan-private { display: none; } .scan-hero { gap: 18px; } .scan-emblem { flex-basis: 58px; width: 58px; height: 58px; border-radius: 16px; } .scan-emblem svg { width: 30px; height: 30px; } .scan-results { grid-template-columns: 1fr; } .scan-stage-label > span:last-child { display: none; } .scan-stages { gap: 10px; } .scan-continue { min-width: 130px; gap: 15px; } .scan-footer > span { font-size: 10px; } }
 @media (prefers-reduced-motion: reduce) { .scan-emblem.is-scanning::before { animation: none; } .setup-scan *, .setup-scan *::before { scroll-behavior: auto; transition-duration: 0s !important; } }
+@keyframes scan-icon-in { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes scan-title-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes scan-result-in { from { opacity: 0; transform: translateY(18px); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes scan-placeholder-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scan-usage-fill { from { width: 0; } }
+.scan-icon-in { animation: scan-icon-in .25s ease both; }
+.scan-title-in { animation: scan-title-in .25s ease both; }
+.scan-result { animation: scan-result-in .55s cubic-bezier(.22, 1, .36, 1) both; }
+.scan-placeholder { animation: scan-placeholder-in .15s ease both; }
+.scan-usage > div { animation: scan-usage-fill .8s ease-out; }
+.scan-stage-track > span { transition: transform .6s; }
+@media (prefers-reduced-motion: reduce) { .scan-icon-in, .scan-title-in, .scan-result, .scan-placeholder, .scan-usage > div { animation: none; } }

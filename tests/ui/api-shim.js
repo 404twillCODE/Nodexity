@@ -1,4 +1,4 @@
-// Gives the existing React UI the same `window.electronAPI` it had under Electron.
+// Test helper: short names for backend calls, injected into the page by walk.mjs.
 (() => {
   const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
   const listen = (name, callback) => {

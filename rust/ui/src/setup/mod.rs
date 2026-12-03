@@ -1,21 +1,15 @@
-use leptos::prelude::*;
+//! First start: the boot animation, the system scan and the setup wizard.
+mod boot;
+mod detection;
+mod options;
+mod progress;
 
-#[component]
-pub fn BootSequence(on_complete: Callback<()>) -> impl IntoView {
-    on_complete.run(());
-}
+pub use boot::*;
+pub use detection::*;
+pub use options::*;
+pub use progress::*;
 
-#[component]
-pub fn SetupProgress(#[prop(optional)] startup: bool, #[prop(into)] status: Signal<String>, #[prop(into)] title: String) -> impl IntoView {
-    let _ = (startup, status, title);
-}
-
-#[component]
-pub fn Detection(on_next: Callback<()>) -> impl IntoView {
-    let _ = on_next;
-}
-
-#[component]
-pub fn Options(on_complete: Callback<()>) -> impl IntoView {
-    let _ = on_complete;
+/// The operating system's "reduce motion" choice.
+fn reduced_motion() -> bool {
+    leptos::prelude::window().match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|m| m.matches())
 }

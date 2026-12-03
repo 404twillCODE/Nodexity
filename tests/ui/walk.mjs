@@ -17,6 +17,8 @@ export async function open(root, exe) {
     WEBVIEW2_USER_DATA_FOLDER: path.join(root, "wv"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--mute-audio --remote-debugging-port=9333" } });
   const app = await connect();
+  // The helpers below call the backend through the names the old screens used.
+  await app.run(fs.readFileSync(new URL("./api-shim.js", import.meta.url), "utf8"));
   await app.waitFor("Your servers");
   return { app, child, sleep };
 }

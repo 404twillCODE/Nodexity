@@ -53,6 +53,8 @@ pub struct App {
     user_stops: StoredValue<HashMap<String, f64>>,
     notified: StoredValue<HashMap<String, f64>>,
     next_toast: StoredValue<u32>,
+    /// Counts saves, so an older reply never overwrites newer typing.
+    saves: StoredValue<u32>,
 }
 
 impl App {
@@ -66,6 +68,7 @@ impl App {
             user_stops: StoredValue::new(HashMap::new()),
             notified: StoredValue::new(HashMap::new()),
             next_toast: StoredValue::new(0),
+            saves: StoredValue::new(0),
         }
     }
 
@@ -81,9 +84,14 @@ impl App {
                 all.extend(new.clone());
             }
         });
+        let saves = self.saves;
+        let mine = saves.get_value() + 1;
+        saves.set_value(mine);
         spawn_local(async move {
             if let Ok(saved) = api::call::<Value>("save_app_settings", json!({ "settings": changes })).await {
-                settings.try_set(saved);
+                if saves.try_get_value() == Some(mine) {
+                    settings.try_set(saved);
+                }
             }
         });
     }

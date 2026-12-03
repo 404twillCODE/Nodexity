@@ -280,7 +280,6 @@ fn main() {
                 .min_inner_size(1200.0, 700.0)
                 .decorations(false)
                 .visible(false)
-                .initialization_script(include_str!("shim.js"))
                 // Web links open in the browser, never in place of the app.
                 .on_navigation(desktop::allow_navigation)
                 .build()?;
