@@ -93,12 +93,20 @@ Problems seen:
   with no 3D (the log has libEGL "failed to create dri2 screen" and "No 3D enabled"). Not known for real hardware;
   which of the two variables matters was not tried.
 
-Not done there: starting a server and the self-test (skipped: the live system has no Java or Node and they were not
-installed), Get Java and web links, start at login, self-update, importing a server. Resizing: only the right edge was
-shown to work; the left edge was only dragged inward at the minimum width, which shows nothing.
+Then, with `default-jre-headless` (Java 25) and `nodejs` installed in the live system:
+
+- The 0.6.0 self-test passed on the real desktop (all 9 steps).
+- A vanilla 26.3 server (1 GB) was created through Create server with auto start, reached "Done", showed as Running with
+  its usage, and Stop stopped it with no Java process left. The close button asked before closing; CANCEL kept it
+  running. (This run used the two `WEBKIT_DISABLE_*` variables above.)
+
+Not done there: Get Java and web links, start at login, self-update, importing a server, closing the app with a server
+running, the Java download added after 0.6.0 (tested in WSL only). Resizing: only the right edge was shown to work; the
+left edge was only dragged inward at the minimum width, which shows nothing.
 
 VM notes: with Hyper-V on, the first boot took about 25 minutes and the graphical screen stayed black until switching
-to a text console and back (Ctrl+Alt+F3, then Ctrl+Alt+F2). Saving and resuming the VM state is quick.
+to a text console and back (Ctrl+Alt+F3, then Ctrl+Alt+F2). Saving and resuming the VM state is quick, but after resuming the guest had no network until
+`sudo nmcli networking off` and `on`.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
