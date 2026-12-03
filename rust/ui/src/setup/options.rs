@@ -565,7 +565,7 @@ impl Wizard {
             <div class="wizard-section wizard-preferences">
                 {preference_row("Startup animation", "A short Nodexity boot sequence when you open the app.", toggle(self.boot, "Show boot sequence"))}
                 {preference_row("Keep running in the tray", "Minimize to the system tray so Nodexity stays in the background.", toggle(self.tray, "Minimize to system tray"))}
-                {preference_row("Launch with Windows", "Have Nodexity ready when you sign in to your computer.", toggle(self.start_with_system, "Start with Windows"))}
+                {preference_row("Launch at sign-in", "Have Nodexity ready when you sign in to your computer.", toggle(self.start_with_system, "Start with Windows"))}
             </div>
         }.into_any()
     }

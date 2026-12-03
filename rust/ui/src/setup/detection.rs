@@ -42,6 +42,7 @@ fn usage_bar(used: &Value, total: &Value, label: String) -> impl IntoView {
 
 #[derive(Clone, Copy)]
 struct Scan {
+    app: crate::state::App,
     system: RwSignal<Value>,
     /// `{ installed, version }`, `Null` until checked.
     java: RwSignal<Value>,
@@ -77,6 +78,8 @@ impl Scan {
     }
 
     fn recheck_java(self) {
+        // Also the dashboard badge, which was filled in at app start.
+        self.app.check_java();
         self.rechecking.set(true);
         spawn_local(async move {
             match api::call::<Value>("check_java", json!({})).await {
@@ -166,6 +169,7 @@ impl Scan {
 pub fn Detection(on_next: Callback<()>) -> impl IntoView {
     let reduce = super::reduced_motion();
     let scan = Scan {
+        app: crate::state::use_app(),
         system: RwSignal::new(Value::Null),
         java: RwSignal::new(Value::Null),
         java_error: RwSignal::new(false),

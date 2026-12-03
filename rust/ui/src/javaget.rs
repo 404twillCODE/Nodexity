@@ -43,6 +43,7 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
     api::listen("java-progress", move |p| {
         if p["all"] == true {
             if elsewhere.try_get_untracked() == Some(true) {
+                app.check_java();
                 load();
             }
             return;
@@ -78,6 +79,8 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
                 app.notify(Tone::Error, "Java download", error);
             }
             busy.try_set(false);
+            // The dashboard's Java badge was filled in at app start.
+            app.check_java();
             load();
             if let Some(done) = on_done {
                 done.try_run(());
