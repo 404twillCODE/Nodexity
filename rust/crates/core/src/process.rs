@@ -273,7 +273,7 @@ impl Manager {
             let found: Vec<String> = runtimes.iter().map(|r| format!("Java {}", r.major)).collect();
             let found = if found.is_empty() { "no Java runtime".into() } else { found.join(", ") };
             let kind = if kind.is_empty() { "Minecraft" } else { kind };
-            format!("{kind} {version} requires Java {} or newer. Found {found}. Install a compatible Java runtime before starting.", minimum.max(8))
+            format!("{kind} {version} requires Java {} or newer. Found {found}. Open Settings, then Java, to download it.", minimum.max(8))
         })?;
 
         let ram = ram_gb.filter(|r| r.is_finite() && *r > 0.0)

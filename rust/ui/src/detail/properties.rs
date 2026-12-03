@@ -64,9 +64,18 @@ fn hint(key: &str) -> Option<&'static str> {
     })
 }
 
+/// Minecraft 26.3 turned the whitelist on for new servers.
+fn whitelists_by_default(version: &str) -> bool {
+    let mut parts = version.split(['.', '-']).map(|p| p.parse::<u32>().ok());
+    let major = parts.next().flatten();
+    let minor = parts.next().flatten();
+    major.zip(minor).is_some_and(|v| v >= (26, 3))
+}
+
 /// What Minecraft writes when it first makes the file. Only shown for keys it knows.
-fn default_of(key: &str) -> Option<&'static str> {
+fn default_of(key: &str, version: &str) -> Option<&'static str> {
     Some(match key {
+        "white-list" if whitelists_by_default(version) => "true",
         "server-port" => "25565",
         "max-players" => "20",
         "view-distance" | "simulation-distance" => "10",
@@ -102,9 +111,10 @@ fn problem(key: &str, value: &str) -> Option<&'static str> {
 }
 
 #[component]
-pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
+pub fn ServerPropertiesEditor(server_name: String, version: String) -> impl IntoView {
     let app = use_app();
     let server = StoredValue::new(server_name);
+    let version = StoredValue::new(version);
     let advanced = RwSignal::new(false);
     let search = RwSignal::new(String::new());
     let load_error = RwSignal::new(String::new());
@@ -190,7 +200,7 @@ pub fn ServerPropertiesEditor(server_name: String) -> impl IntoView {
         let id = format!("property-{key}");
         let help = hint(&key);
         let saved = stored(&key);
-        let default = default_of(&key);
+        let default = version.with_value(|v| default_of(&key, v));
         let start = saved.clone().or_else(|| default.map(String::from)).unwrap_or_default();
         // Only said for settings this server's file really has.
         let default_note = default.filter(|_| saved.is_some()).map(|d| match d {
@@ -332,9 +342,16 @@ mod tests {
     }
 
     #[test]
+    fn the_whitelist_default_follows_the_version() {
+        for (version, on) in [("1.21.11", "false"), ("26.2", "false"), ("26.3", "true"), ("26.3.1", "true"), ("27.1", "true"), ("26w14a", "false"), ("", "false")] {
+            assert_eq!(default_of("white-list", version), Some(on), "{version}");
+        }
+    }
+
+    #[test]
     fn every_listed_setting_has_a_default_that_passes() {
         for (key, ..) in groups().into_iter().flat_map(|g| g.2) {
-            let default = default_of(&key).expect(&key);
+            let default = default_of(&key, "1.21.1").expect(&key);
             assert!(problem(&key, default).is_none(), "{key}");
         }
     }

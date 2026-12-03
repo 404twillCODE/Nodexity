@@ -9,6 +9,7 @@ enum Tab {
     General,
     Server,
     Console,
+    Java,
     Dev,
     About,
 }
@@ -87,6 +88,7 @@ pub fn SettingsView() -> impl IntoView {
                         {tab_button(Tab::General, "General")}
                         {tab_button(Tab::Server, "Server defaults")}
                         {tab_button(Tab::Console, "Console")}
+                        {tab_button(Tab::Java, "Java")}
                         {tab_button(Tab::Dev, "Developer")}
                         {tab_button(Tab::About, "About")}
                     </div>
@@ -96,6 +98,13 @@ pub fn SettingsView() -> impl IntoView {
                             Tab::General => view! { <General /> }.into_any(),
                             Tab::Server => view! { <ServerDefaults max_ram=max_ram /> }.into_any(),
                             Tab::Console => view! { <Console /> }.into_any(),
+                            Tab::Java => view! {
+                                <div class="system-card p-6 fade-in">
+                                    <h2 class="text-lg font-semibold text-text-primary font-mono mb-2">"Java"</h2>
+                                    <p class="text-sm text-text-secondary mb-4">"Different Minecraft versions need different Java. With all of these, any version can run."</p>
+                                    <crate::javaget::JavaDownloads />
+                                </div>
+                            }.into_any(),
                             Tab::Dev => view! { <Developer /> }.into_any(),
                             Tab::About => view! { <About /> }.into_any(),
                         }}

@@ -58,6 +58,12 @@ jobs:
       - name: Tests
         working-directory: rust
         run: cargo test --locked -p nodexity-core && cargo test --locked -p nodexity-ui
+      - name: Java downloads work (downloads two Javas and runs them)
+        working-directory: rust
+        env:
+          NODEXITY_JAVA_TEST: "8,25"
+        run: cargo test --locked -p nodexity-core live_download_and_run -- --ignored --nocapture
+
       - name: Build the screens
         working-directory: rust/ui
         shell: bash

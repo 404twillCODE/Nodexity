@@ -1,7 +1,7 @@
 //! Ported from `java-runtime.js`.
 use crate::config::Store;
 use serde::Serialize;
-use std::{collections::BTreeMap, env, path::PathBuf, process::Command};
+use std::{collections::BTreeMap, env, path::{Path, PathBuf}, process::Command};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Runtime {
@@ -44,6 +44,13 @@ fn probe(command: &str) -> Option<Runtime> {
     Some(Runtime { version, major, path: command.into() })
 }
 
+/// The runtime in a Java home folder, if it runs.
+pub(crate) fn probe_home(home: &Path) -> Option<Runtime> {
+    let binary = if cfg!(windows) { "java.exe" } else { "java" };
+    let path = home.join("bin").join(binary);
+    path.is_file().then(|| probe(&path.to_string_lossy())).flatten()
+}
+
 /// Every installed runtime, looked for in the same places as the Electron app.
 pub fn installed(store: &Store) -> Vec<Runtime> {
     let binary = if cfg!(windows) { "java.exe" } else { "java" };
@@ -54,9 +61,14 @@ pub fn installed(store: &Store) -> Vec<Runtime> {
     if let Some(home) = env::var_os("JAVA_HOME") {
         candidates.push(text(PathBuf::from(home).join("bin").join(binary)));
     }
-    for v in ["java-25", "java-21"] {
-        candidates.push(text(store.dir.join("runtimes").join(v).join("bin").join(binary)));
-    }
+    // What Nodexity downloaded itself.
+    let mut own: Vec<PathBuf> = std::fs::read_dir(store.dir.join("runtimes")).into_iter().flatten().flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("java-"))
+        .map(|e| e.path().join("bin").join(binary))
+        .filter(|p| p.is_file())
+        .collect();
+    own.sort();
+    candidates.extend(own.into_iter().map(text));
     candidates.dedup();
     candidates.iter().filter_map(|c| probe(c)).collect()
 }

@@ -281,6 +281,9 @@
 .code-sheet textarea.code-plain { color: #e5e5e5; }
 .code-sheet textarea.code-locked { opacity: 0.75; }
 .code-sheet textarea::selection { background: rgba(120, 160, 255, 0.35); }
+.java-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 12px; border-bottom: 1px solid #262626; }
+.java-detail { margin-left: auto; text-align: right; color: #a0a0a0; }
+.java-actions { display: flex; gap: 8px; margin-top: 12px; }
 .hl-key { color: #7dd3fc; }
 .hl-string { color: #86efac; }
 .hl-number { color: #fcd34d; }
@@ -288,3 +291,6 @@
 .hl-comment { color: #737373; }
 .hl-found { background: rgba(250, 204, 21, 0.28); }
 .hl-current { background: rgba(250, 204, 21, 0.6); }
+
+.scan-java-downloads { margin-top: 18px; text-align: left; }
+.scan-java-downloads h2 { font-size: 14px; margin-bottom: 4px; }

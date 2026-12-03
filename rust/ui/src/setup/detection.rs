@@ -150,8 +150,7 @@ impl Scan {
                             <h2 class="scan-cpu-name">{move || if self.java_error.get() { "Couldn’t check Java" } else { "Java isn’t installed yet" }}</h2>
                             <p class="scan-empty-note">"Minecraft needs Java to start a server."</p>
                             <div class="scan-java-actions">
-                                <button class="scan-small-button" on:click=|_| crate::window::open_external("https://adoptium.net/")>"Get Java ↗"</button>
-                                <button class="scan-small-button" on:click=move |_| self.recheck_java() disabled=move || self.rechecking.get()>
+                                                                <button class="scan-small-button" on:click=move |_| self.recheck_java() disabled=move || self.rechecking.get()>
                                     {move || if self.rechecking.get() { "Checking…" } else { "Check again" }}
                                 </button>
                             </div>
@@ -227,7 +226,7 @@ pub fn Detection(on_next: Callback<()>) -> impl IntoView {
             } else if ready.get() {
                 "Your system is detected. Next, choose how you want to set up Nodexity."
             } else {
-                "Your hardware is ready. Install Java, then check again to continue."
+                "Your hardware is ready. Download Java below to continue."
             }
         })
     };
@@ -327,6 +326,14 @@ pub fn Detection(on_next: Callback<()>) -> impl IntoView {
                     <div class="scan-results" aria-label="Detected system specifications">
                         {STAGES.into_iter().enumerate().map(|(index, stage)| result_slot(index, stage.0)).collect_view()}
                     </div>
+
+                    <Show when=move || complete.get()>
+                        <section class="scan-java-downloads" aria-label="Java downloads">
+                            <h2>"Java for every Minecraft version"</h2>
+                            <p class="scan-empty-note">"All are selected. Download them now, or later in Settings."</p>
+                            <crate::javaget::JavaDownloads on_done=Callback::new(move |()| scan.recheck_java()) />
+                        </section>
+                    </Show>
                 </div>
 
                 <footer class="scan-footer">

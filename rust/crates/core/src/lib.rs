@@ -7,6 +7,7 @@ pub mod files;
 pub mod nbt;
 pub mod download;
 pub mod java;
+pub mod javaget;
 pub mod jarinfo;
 pub mod process;
 pub mod servers;

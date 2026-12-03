@@ -15,7 +15,7 @@ const PURPUR: &str = "https://api.purpurmc.org/v2/purpur";
 
 pub type Result<T> = std::result::Result<T, String>;
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(USER_AGENT)
         .timeout_connect(Some(Duration::from_secs(15)))

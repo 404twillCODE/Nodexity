@@ -27,6 +27,6 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 1. Updates are checked against GitHub's published checksum but not signed with a private key.
 2. Downloads are not signed by Apple or Microsoft.
 3. The website's GitHub Pages and Website CI workflows fail; the live site is nodexity.com.
-4. Now and then in testing the web view disappears or stops while the app process stays running. Cause unknown. Seen twice more with the 0.6.0 work (about 2 of 30 launches; Windows logged no crash). It could also fail a release's self-test: rerun the job.
+4. The web view sometimes vanishes while the app stays running (Windows). One crash dump showed an access violation in RTSSHooks64.dll, the overlay of RivaTuner Statistics Server (MSI Afterburner), injected into WebView2; the earlier cases left no dump. Test runs avoid it with --disable-gpu. A user can set RTSS detection to None for msedgewebview2.exe. Nodexity does not yet recover by itself.
 5. Editor: files with Windows line endings are saved with Unix ones; no undo beyond the web view's own; PageUp and PageDown scroll without moving the cursor; on an extremely wide line the last character typed can sit just out of view (Linux).
-6. Not yet released: on Minecraft 1.21.11 the pvp and spawn switches did nothing in 0.6.0; they are now hidden when the file lacks them. Defaults were checked on 1.21.1 and 1.21.11, not on 26.x (needs a newer Java).
+6. Not yet released: switches newer Minecraft ignores are hidden; the whitelist default follows 26.3 turning it on; Nodexity downloads Java 8, 17, 21 and 25 itself (checked by starting real servers on Windows: Paper 1.8.8 to 26.3, vanilla 26.3, Waterfall).

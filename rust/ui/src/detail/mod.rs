@@ -357,7 +357,10 @@ fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
                         Tab::Plugins => view! { <plugins::PluginManager server_name=server_name /> }.into_any(),
                         Tab::Mods => view! { <mods::ModManager server_name=server_name /> }.into_any(),
                         Tab::Worlds => view! { <worlds::WorldManager server_name=server_name /> }.into_any(),
-                        Tab::Properties => view! { <properties::ServerPropertiesEditor server_name=server_name /> }.into_any(),
+                        Tab::Properties => {
+                            let version = d.server.with_untracked(|s| s.as_ref().map(|s| s.version.clone()).unwrap_or_default());
+                            view! { <properties::ServerPropertiesEditor server_name=server_name version=version /> }.into_any()
+                        }
                     }
                 }}
             </div>
