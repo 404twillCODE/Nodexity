@@ -15,6 +15,13 @@ fn str_of(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or("").to_string()
 }
 
+async fn sleep(ms: i32) {
+    let done = js_sys::Promise::new(&mut |resolve, _| {
+        let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+    });
+    let _ = wasm_bindgen_futures::JsFuture::from(done).await;
+}
+
 #[derive(Clone, Copy)]
 struct Worlds {
     app: App,
@@ -32,6 +39,9 @@ struct Worlds {
     unfinished: RwSignal<Vec<String>>,
     /// The world being renamed and the name typed so far.
     renaming: RwSignal<Option<(String, String)>>,
+    /// Kept after a refused create, so nothing has to be typed again.
+    new_name: RwSignal<String>,
+    seed: RwSignal<String>,
 }
 
 impl Worlds {
@@ -44,7 +54,22 @@ impl Worlds {
     }
 
     async fn load(self) {
-        let worlds = api::reply("list_worlds", self.args(json!({}))).await;
+        // This screen may have been opened while an earlier change is still running: wait for it.
+        let mut waited = false;
+        let worlds = loop {
+            let worlds = api::reply("list_worlds", self.args(json!({}))).await;
+            if worlds["changing"] != true {
+                break worlds;
+            }
+            waited = true;
+            if self.busy.try_set(Some("A change is still running...".to_string())).is_some() {
+                return;
+            }
+            sleep(1000).await;
+        };
+        if waited {
+            self.busy.try_set(None);
+        }
         if worlds["success"] == true {
             self.worlds.try_set(worlds["worlds"].as_array().cloned().unwrap_or_default());
             self.unfinished.try_set(worlds["unfinished"].as_array().into_iter().flatten().filter_map(|n| n.as_str().map(String::from)).collect());
@@ -69,6 +94,10 @@ impl Worlds {
             if result["success"] == true {
                 self.app.notify(Tone::Success, "Done", done);
                 self.renaming.try_set(None);
+                if command == "create_world" {
+                    self.new_name.try_set(String::new());
+                    self.seed.try_set(String::new());
+                }
             } else {
                 let error = result["error"].as_str().filter(|e| !e.is_empty()).unwrap_or("Something went wrong.");
                 self.app.notify(Tone::Error, "That did not work", error);
@@ -114,10 +143,11 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
         armed: StoredValue::new(0.0),
         unfinished: RwSignal::new(Vec::new()),
         renaming: RwSignal::new(None),
+        new_name: RwSignal::new(String::new()),
+        seed: RwSignal::new(String::new()),
     };
     let files_path = RwSignal::new(None::<String>);
-    let new_name = RwSignal::new(String::new());
-    let seed = RwSignal::new(String::new());
+    let (new_name, seed) = (w.new_name, w.seed);
     // Worlds can only be changed while the server is stopped.
     let running = Memo::new(move |_| {
         let name = w.server.get_value();
@@ -139,8 +169,6 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
         }
         w.run("create_world", json!({ "worldName": name, "seed": seed.get_untracked() }), "Creating...",
             format!("Start the server to generate \"{name}\"."));
-        new_name.set(String::new());
-        seed.set(String::new());
     };
 
     let card = move |world: Value| {
@@ -151,7 +179,7 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
         let details = if generated {
             format!("Size: {}   Modified: {}", world_size(world["size"].as_f64().unwrap_or(0.0)), format_date(&str_of(&world, "modified")))
         } else {
-            "Not generated yet. Start the server to create it.".to_string()
+            "Not generated yet. The server creates it when it runs; the details appear after it stops.".to_string()
         };
         let editing = move || w.renaming.with(|r| r.as_ref().is_some_and(|r| r.0 == own.get_value()));
         let rename = move || {

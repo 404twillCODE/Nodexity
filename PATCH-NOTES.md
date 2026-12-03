@@ -6,10 +6,10 @@ Newest first, plain words.
 - Worlds: you can now create a new world (with an optional seed), switch between worlds, rename them, back them up and restore a backup. The Overworld, Nether and End are handled together. Stop the server first.
 - Plugins and mods: you can turn them off and on without deleting them, check Modrinth for updates and update them. Only full releases are offered.
 - Choosing a version now defaults to one your installed Java can run, and marks the ones it cannot.
-- Quitting while files are being changed now waits for the change to finish.
+- Quitting while files are being changed now waits for the change to finish, and nothing else can touch that server's worlds until it does.
 - World backups are kept with your other backups, in a manual-worlds folder, and are never removed automatically.
 - Correction to 0.4.0: stopping servers when Nodexity is shut down was tested on Linux, not on a Mac.
-- What was checked: on Windows, the new world and plugin buttons. On Linux and macOS, see the next release notes.
+- What was checked: on Windows and on Linux (in WSL), the new world and plugin buttons. On Linux also the version choices and quitting during a large restore.
 - Not checked yet: anything on a Mac beyond the automatic start check.
 
 ## 0.4.0

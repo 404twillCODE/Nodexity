@@ -46,8 +46,12 @@ pub fn write_server_file_nbt(store: State<Arc<Store>>, server_name: String, file
 }
 
 #[tauri::command(async)]
-pub fn list_worlds(store: State<Arc<Store>>, server_name: String) -> Value {
-    worlds::list(&store, &server_name)
+pub fn list_worlds(manager: State<Manager>, server_name: String) -> Value {
+    // Asked before reading, so a half-moved world is never reported as a finished state.
+    let changing = manager.is_changing(&server_name);
+    let mut result = worlds::list(&manager.store, &server_name);
+    result["changing"] = json!(changing || manager.is_changing(&server_name));
+    result
 }
 
 #[tauri::command(async)]
@@ -86,8 +90,8 @@ pub fn restore_world_backup(manager: State<Manager>, server_name: String, world_
 }
 
 #[tauri::command(async)]
-pub fn delete_world_backup(store: State<Arc<Store>>, server_name: String, world_name: String, backup_id: String) -> Value {
-    worlds::delete_backup(&store, &server_name, &world_name, &backup_id)
+pub fn delete_world_backup(manager: State<Manager>, server_name: String, world_name: String, backup_id: String) -> Value {
+    manager.one_change(&server_name, || worlds::delete_backup(&manager.store, &server_name, &world_name, &backup_id))
 }
 
 #[tauri::command(async)]

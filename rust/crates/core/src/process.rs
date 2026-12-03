@@ -201,6 +201,20 @@ impl Manager {
         !self.state().held.is_empty()
     }
 
+    pub fn is_changing(&self, name: &str) -> bool {
+        self.state().held.contains(name)
+    }
+
+    /// Like `while_stopped`, for changes that leave the server's own folder alone: it may be
+    /// running, but no other change may be under way.
+    pub fn one_change(&self, name: &str, change: impl FnOnce() -> Value) -> Value {
+        if !self.state().held.insert(name.to_string()) {
+            return failure("Another change to this server is still running");
+        }
+        let _release = Release(self, name);
+        change()
+    }
+
     /// Runs a backup copy unless the server's files are being changed; `false` means skipped.
     pub fn while_copying(&self, name: &str, copy: &mut dyn FnMut()) -> bool {
         {
