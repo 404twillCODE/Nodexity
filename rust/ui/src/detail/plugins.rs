@@ -12,6 +12,7 @@ pub(super) fn format_date(date: &str) -> String {
 /// Lower case letters and digits only, without `.jar`.
 fn normalize(name: &str) -> String {
     let lower = name.to_lowercase();
+    let lower = lower.strip_suffix(".disabled").unwrap_or(&lower);
     lower.strip_suffix(".jar").unwrap_or(&lower).chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect()
 }
 
@@ -39,6 +40,11 @@ struct Addons {
     /// An opening number and the folder, so each opening is a fresh file editor.
     config: RwSignal<Option<(u32, String)>>,
     openings: StoredValue<u32>,
+    /// What Modrinth said about each installed file, by name.
+    updates: RwSignal<Value>,
+    checking: RwSignal<bool>,
+    /// The file being switched on or off, or updated.
+    changing: RwSignal<Option<String>>,
 }
 
 impl Addons {
@@ -88,6 +94,63 @@ impl Addons {
             }
         }
         self.loading.try_set(false);
+    }
+
+    fn check_updates(self, app: App) {
+        self.checking.set(true);
+        let command = self.pick("check_plugin_updates", "check_mod_updates");
+        let args = self.args();
+        spawn_local(async move {
+            let result = api::reply(command, args).await;
+            if result["success"] == true {
+                self.updates.try_set(result["addons"].clone());
+            } else {
+                let error = result["error"].as_str().filter(|e| !e.is_empty()).unwrap_or("Could not check for updates.");
+                app.notify(Tone::Error, "Update check failed", error);
+            }
+            self.checking.try_set(false);
+        });
+    }
+
+    /// Switches a file on or off (`Some`), or replaces it with the newer version (`None`).
+    fn change(self, app: App, name: String, enabled: Option<bool>) {
+        self.changing.set(Some(name.clone()));
+        let command = match enabled {
+            Some(_) => self.pick("set_plugin_enabled", "set_mod_enabled"),
+            None => self.pick("update_plugin", "update_mod"),
+        };
+        let mut args = self.args();
+        args[self.pick("pluginName", "modName")] = json!(name);
+        if let Some(enabled) = enabled {
+            args["enabled"] = json!(enabled);
+        }
+        spawn_local(async move {
+            let result = api::reply(command, args).await;
+            if result["success"] == true {
+                // The file may have a new name, so carry what is known over to it.
+                let new_name = field(&result, "name");
+                self.updates.try_update(|all| {
+                    if let Some(all) = all.as_object_mut() {
+                        let known = all.remove(&name);
+                        let state = if enabled.is_some() { known } else { Some(json!({ "state": "current" })) };
+                        if let Some(state) = state {
+                            all.insert(new_name.clone(), state);
+                        }
+                    }
+                });
+                let done = match enabled {
+                    Some(true) => "Turned on. It loads on the next start.",
+                    Some(false) => "Turned off. The server will skip it from the next start.",
+                    None => "Updated. It loads on the next start.",
+                };
+                app.notify(Tone::Success, new_name, done);
+                self.load().await;
+            } else {
+                let error = result["error"].as_str().filter(|e| !e.is_empty()).unwrap_or("Something went wrong.");
+                app.notify(Tone::Error, "That did not work", error);
+            }
+            self.changing.try_set(None);
+        });
     }
 
     fn delete(self, app: App, name: String) {
@@ -140,6 +203,7 @@ impl Addons {
             let path = if self.mods {
                 if list("config".into()).await["success"] == true { "config".to_string() } else { ".".to_string() }
             } else {
+                let name = name.strip_suffix(".disabled").map(String::from).unwrap_or(name);
                 let base = if name.to_ascii_lowercase().ends_with(".jar") { name[..name.len() - 4].to_string() } else { name };
                 let preferred = format!("plugins/{base}");
                 if list(preferred.clone()).await["success"] == true {
@@ -178,7 +242,15 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
         loader: RwSignal::new("fabric".to_string()),
         config: RwSignal::new(None),
         openings: StoredValue::new(0),
+        updates: RwSignal::new(Value::Null),
+        checking: RwSignal::new(false),
+        changing: RwSignal::new(None),
     };
+    // Files can only be switched or replaced while the server is stopped.
+    let running = Memo::new(move |_| {
+        let name = a.server.get_value();
+        app.servers.with(|all| all.iter().any(|s| s.id == name && s.status != "STOPPED"))
+    });
     let search = RwSignal::new(String::new());
     let limit = RwSignal::new(200usize);
     let delete_target = RwSignal::new(None::<String>);
@@ -260,9 +332,18 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                         let date = format_date(&field(&item, "modified"));
                         let own = StoredValue::new(name.clone());
                         let busy = move || a.deleting.with(|d| d.as_deref() == Some(own.get_value().as_str()));
+                        let enabled = item["enabled"] != false;
+                        let locked = move || running.get() || a.changing.with(Option::is_some);
+                        let known = move || a.updates.with(|u| u[own.get_value().as_str()].clone());
+                        let status = move || match known()["state"].as_str() {
+                            Some("update") => format!("Version {} is available", field(&known(), "version")),
+                            Some("current") => "Up to date".to_string(),
+                            Some("unknown") => "Not from Modrinth: no update check".to_string(),
+                            _ => String::new(),
+                        };
                         view! {
                             <div class="system-card p-4 fade-in">
-                                <div class="flex items-center justify-between">
+                                <div class="flex items-center justify-between flex-wrap gap-3">
                                     <div class="flex-1 min-w-0">
                                         <div class="flex items-center gap-3 mb-2">
                                             <span class="text-2xl">{item_icon}</span>
@@ -271,9 +352,17 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                                         <div class="flex items-center gap-4 text-sm text-text-secondary font-mono ml-11">
                                             <span>"Size: "{size}</span>
                                             <span>"Modified: "{date}</span>
+                                            {(!enabled).then(|| view! { <span class="text-yellow-400">"Disabled"</span> })}
+                                            <span class="text-accent">{status}</span>
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-2">
+                                        {move || (known()["state"] == "update").then(|| view! {
+                                            <button disabled=locked on:click=move |_| a.change(app, own.get_value(), None)
+                                                class="btn-primary text-xs px-3 py-2 press disabled:opacity-50">"UPDATE"</button>
+                                        })}
+                                        <button disabled=locked on:click=move |_| a.change(app, own.get_value(), Some(!enabled))
+                                            class="btn-secondary text-xs px-3 py-2 press disabled:opacity-50">{if enabled { "DISABLE" } else { "ENABLE" }}</button>
                                         <button on:click=move |_| a.open_config(own.get_value()) class="btn-secondary text-xs px-3 py-2 press">"CONFIG"</button>
                                         <button on:click=move |_| delete_target.set(Some(own.get_value())) disabled=busy
                                             class=move || if busy() { "btn-secondary text-xs px-4 py-2 disabled:opacity-50" } else { "btn-secondary text-xs px-4 py-2 disabled:opacity-50 press" }>
@@ -453,13 +542,21 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                     <div class="mb-6">
                         <h2 class="text-xl font-semibold text-text-primary font-mono mb-2">{a.pick("Plugin Manager", "Mod Manager")}</h2>
                         <p class="text-text-secondary font-mono text-sm">{a.pick("Manage your server plugins", "Manage your server mods")}</p>
+                        {move || running.get().then(|| view! { <p class="text-text-muted font-mono text-xs mt-2">"Stop the server to disable, enable or update."</p> })}
                     </div>
                     <div>
                         <div class="flex items-center justify-between mb-4">
                             <h3 class="text-lg font-semibold text-text-primary font-mono">{a.pick("Installed Plugins", "Installed Mods")}</h3>
-                            <button on:click=move |_| show_install.set(true) class="btn-primary text-sm px-4 py-2 press">
-                                {a.pick("Install plugins", "Install mods")}
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <button on:click=move |_| a.check_updates(app)
+                                    disabled=move || a.checking.get() || a.installed.with(Vec::is_empty)
+                                    class="btn-secondary text-sm px-4 py-2 press disabled:opacity-50">
+                                    {move || if a.checking.get() { "Checking..." } else { "Check for updates" }}
+                                </button>
+                                <button on:click=move |_| show_install.set(true) class="btn-primary text-sm px-4 py-2 press">
+                                    {a.pick("Install plugins", "Install mods")}
+                                </button>
+                            </div>
                         </div>
                         {installed_list}
                     </div>

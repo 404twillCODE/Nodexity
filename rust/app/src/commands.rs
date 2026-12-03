@@ -101,6 +101,36 @@ pub fn update_server_properties(store: State<Arc<Store>>, server_name: String, p
 }
 
 #[tauri::command(async)]
+pub fn set_plugin_enabled(manager: State<Manager>, server_name: String, plugin_name: String, enabled: bool) -> Value {
+    manager.while_stopped(&server_name, || addons::set_enabled(&manager.store, &server_name, &plugin_name, Kind::Plugin, enabled))
+}
+
+#[tauri::command(async)]
+pub fn update_plugin(manager: State<Manager>, server_name: String, plugin_name: String) -> Value {
+    manager.while_stopped(&server_name, || addons::update(&manager.store, &server_name, &plugin_name, Kind::Plugin))
+}
+
+#[tauri::command(async)]
+pub fn check_plugin_updates(store: State<Arc<Store>>, server_name: String) -> Value {
+    addons::check_updates(&store, &server_name, Kind::Plugin)
+}
+
+#[tauri::command(async)]
+pub fn set_mod_enabled(manager: State<Manager>, server_name: String, mod_name: String, enabled: bool) -> Value {
+    manager.while_stopped(&server_name, || addons::set_enabled(&manager.store, &server_name, &mod_name, Kind::Mod, enabled))
+}
+
+#[tauri::command(async)]
+pub fn update_mod(manager: State<Manager>, server_name: String, mod_name: String) -> Value {
+    manager.while_stopped(&server_name, || addons::update(&manager.store, &server_name, &mod_name, Kind::Mod))
+}
+
+#[tauri::command(async)]
+pub fn check_mod_updates(store: State<Arc<Store>>, server_name: String) -> Value {
+    addons::check_updates(&store, &server_name, Kind::Mod)
+}
+
+#[tauri::command(async)]
 pub fn list_plugins(store: State<Arc<Store>>, server_name: String) -> Value {
     addons::list(&store, &server_name, Kind::Plugin)
 }

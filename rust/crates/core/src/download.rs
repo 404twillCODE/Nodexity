@@ -31,6 +31,13 @@ pub fn json(url: &str) -> Result<Value> {
     serde_json::from_str(&text).map_err(|e| format!("Invalid response from {url}: {e}"))
 }
 
+pub fn post(url: &str, body: &Value) -> Result<Value> {
+    let mut response = agent().post(url).header("Content-Type", "application/json").send(body.to_string())
+        .map_err(|e| format!("Request failed: {e}"))?;
+    let text = response.body_mut().with_config().limit(32 << 20).read_to_string().map_err(|e| e.to_string())?;
+    serde_json::from_str(&text).map_err(|e| format!("Invalid response from {url}: {e}"))
+}
+
 /// Downloads to a `.part` file first, so a failed download never leaves a broken jar behind.
 pub fn file(url: &str, target: &Path) -> Result<PathBuf> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
