@@ -60,6 +60,7 @@ Passed: unit tests, AppImage build, smoke check, self-test (9 steps), and:
   from `<data>/runtimes` (`javaPath` in `servers.json` and the running process), and stopped cleanly.
 
 Not tested: a failed or interrupted download, a download left halfway by closing the app, unticking versions, ARM64,
+with the computer's own Java also present (it was hidden; a server may then use it instead of the downloaded one),
 the "Get Java yourself" link, and the download screen on a real desktop.
 
 ## Real desktop: published 0.6.0 AppImage, Ubuntu 26.04.1 live session (GNOME, Wayland), VirtualBox
@@ -84,6 +85,8 @@ Problems seen:
   text). Alt+F4 closes it. The window code is shared, so this is probably not Linux-only.
 - Without Java, Continue on that screen looks disabled (not clicked); 0.6.0 offers only "Get Java" and "Check again".
   Everything after setup was tested with a made-up data file that marks setup as done.
+- Seen once: after minimizing with the app's button and restoring from the dock, the first click on maximize only
+  highlighted the button and a second click maximized. Not rechecked the same way.
 - The dock shows a generic gear named `nodexity`, not the app's icon (AppImage run without a desktop entry).
 - Ctrl+Z does nothing in the editor.
 - The app's picture often stayed old after a click (tabs, toggles, SAVE) for half a minute or more, until the pointer
@@ -97,10 +100,11 @@ Then, with `default-jre-headless` (Java 25) and `nodejs` installed in the live s
 
 - The 0.6.0 self-test passed on the real desktop (all 9 steps).
 - A vanilla 26.3 server (1 GB) was created through Create server with auto start, reached "Done", showed as Running with
-  its usage, and Stop stopped it with no Java process left. The close button asked before closing; CANCEL kept it
-  running. (This run used the two `WEBKIT_DISABLE_*` variables above.)
+  its usage, and Stop stopped it with no Java process left. The close button asked before closing; CANCEL kept the app
+  open. (This run used the two `WEBKIT_DISABLE_*` variables above.)
 
-Not done there: Get Java and web links, start at login, self-update, importing a server, closing the app with a server
+Not done there: first-run setup past its first screen, with the folder pickers (the data file was made up to mark setup
+as done), Get Java and web links, start at login, self-update, importing a server, closing the app with a server
 running, the Java download added after 0.6.0 (tested in WSL only). Resizing: only the right edge was shown to work; the
 left edge was only dragged inward at the minimum width, which shows nothing.
 
