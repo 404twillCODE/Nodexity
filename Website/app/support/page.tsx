@@ -10,14 +10,15 @@ const DISCORD_URL = "https://discord.gg/rFJeUQ6CbE";
 export default function SupportPage() {
   return (
     <section className="full-width-section relative min-h-[50vh]">
-      <div className="section-content mx-auto max-w-xl px-4 py-24 sm:px-6 lg:py-32 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl font-mono">
+      <div className="section-content mx-auto max-w-xl px-4 py-24 text-center sm:px-6 lg:py-32">
+        <h1 className="font-mono text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl">
           SUPPORT
         </h1>
         <p className="mt-4 text-text-secondary">
-          Get help, ask questions, and join the community on Discord. No extra accounts—just use Discord.
+          Get help, ask questions, and join the community on Discord. No extra accounts—just use
+          Discord.
         </p>
-        <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
+        <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
           <a
             href={DISCORD_URL}
             target="_blank"
@@ -31,7 +32,9 @@ export default function SupportPage() {
           </Link>
         </div>
         <p className="mt-8 text-sm text-text-muted">
-          <Link href="/" className="text-accent hover:underline">← Back home</Link>
+          <Link href="/" className="text-accent hover:underline">
+            ← Back home
+          </Link>
         </p>
       </div>
     </section>

@@ -3,7 +3,8 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Status",
-  description: "Nodexity service status — current state of the website, desktop app, and planned services.",
+  description:
+    "Nodexity service status — current state of the website, desktop app, and planned services.",
 };
 
 export default function StatusPage() {
@@ -11,7 +12,7 @@ export default function StatusPage() {
     <section className="full-width-section relative">
       <div className="section-content mx-auto w-full max-w-4xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
         <div className="mb-10">
-          <h1 className="text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl font-mono">
+          <h1 className="font-mono text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl">
             STATUS
           </h1>
           <p className="mt-4 text-base leading-relaxed text-text-secondary sm:text-lg">
@@ -58,4 +59,3 @@ export default function StatusPage() {
     </section>
   );
 }
-

@@ -137,14 +137,14 @@ export default function PaymentPage() {
       >
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-accent transition-colors font-mono mb-8"
+          className="mb-8 inline-flex items-center gap-2 font-mono text-sm text-text-secondary transition-colors hover:text-accent"
         >
           ← Back to Overview
         </Link>
-        <h1 className="text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl lg:text-6xl font-mono mb-4">
+        <h1 className="mb-4 font-mono text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl lg:text-6xl">
           PAYMENT
         </h1>
-        <p className="text-lg leading-relaxed text-text-secondary sm:text-xl max-w-3xl">
+        <p className="max-w-3xl text-lg leading-relaxed text-text-secondary sm:text-xl">
           Select your payment method and complete your purchase.
         </p>
       </motion.div>
@@ -152,14 +152,14 @@ export default function PaymentPage() {
       <div className="grid gap-12 lg:grid-cols-2 lg:items-start lg:gap-16">
         {/* Payment Method Selection */}
         <div className="order-1">
-          <h2 className="text-2xl font-semibold text-text-primary font-mono mb-6">
+          <h2 className="mb-6 font-mono text-2xl font-semibold text-text-primary">
             Payment Method
           </h2>
           <div className="space-y-4">
             {/* Card Option */}
             <motion.button
               onClick={() => setPaymentMethod("card")}
-              className={`w-full system-card p-6 text-left ${
+              className={`system-card w-full p-6 text-left ${
                 paymentMethod === "card" ? "border-accent/50" : ""
               }`}
               whileHover={{ scale: 1.02 }}
@@ -167,7 +167,7 @@ export default function PaymentPage() {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-8 bg-gradient-to-br from-accent/30 to-accent/10 border-2 border-accent/40 flex items-center justify-center font-mono text-xs">
+                  <div className="flex h-8 w-12 items-center justify-center border-2 border-accent/40 bg-gradient-to-br from-accent/30 to-accent/10 font-mono text-xs">
                     CARD
                   </div>
                   <div>
@@ -175,16 +175,14 @@ export default function PaymentPage() {
                     <div className="text-xs text-text-muted">Visa, Mastercard, Amex, Discover</div>
                   </div>
                 </div>
-                {paymentMethod === "card" && (
-                  <div className="h-2 w-2 bg-accent rounded-full"></div>
-                )}
+                {paymentMethod === "card" && <div className="h-2 w-2 rounded-full bg-accent"></div>}
               </div>
             </motion.button>
 
             {/* PayPal Option */}
             <motion.button
               onClick={() => setPaymentMethod("paypal")}
-              className={`w-full system-card p-6 text-left ${
+              className={`system-card w-full p-6 text-left ${
                 paymentMethod === "paypal" ? "border-accent/50" : ""
               }`}
               whileHover={{ scale: 1.02 }}
@@ -192,7 +190,7 @@ export default function PaymentPage() {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-8 bg-gradient-to-br from-blue-500/30 to-blue-700/10 border-2 border-blue-500/40 flex items-center justify-center font-mono text-xs">
+                  <div className="flex h-8 w-12 items-center justify-center border-2 border-blue-500/40 bg-gradient-to-br from-blue-500/30 to-blue-700/10 font-mono text-xs">
                     PP
                   </div>
                   <div>
@@ -201,7 +199,7 @@ export default function PaymentPage() {
                   </div>
                 </div>
                 {paymentMethod === "paypal" && (
-                  <div className="h-2 w-2 bg-accent rounded-full"></div>
+                  <div className="h-2 w-2 rounded-full bg-accent"></div>
                 )}
               </div>
             </motion.button>
@@ -225,13 +223,11 @@ export default function PaymentPage() {
                   <div className={styles.cardFrontMinecraft}>
                     <div className={styles.cardHeader}>
                       <div className={styles.chipMinecraft}></div>
-                      <div className={`${styles.cardLogo} ${getCardColor()}`}>
-                        {getCardIcon()}
-                      </div>
+                      <div className={`${styles.cardLogo} ${getCardColor()}`}>{getCardIcon()}</div>
                     </div>
-                    
+
                     {/* Editable Card Number */}
-                    <div 
+                    <div
                       className={styles.cardNumberInput}
                       onClick={() => {
                         setFocusedField("number");
@@ -252,9 +248,9 @@ export default function PaymentPage() {
                         className={styles.cardInput}
                       />
                     </div>
-                    
+
                     <div className={styles.cardFooter}>
-                      <div 
+                      <div
                         className={styles.cardExpiryInput}
                         onClick={() => {
                           setFocusedField("expiry");
@@ -276,7 +272,7 @@ export default function PaymentPage() {
                           className={styles.cardInputSmall}
                         />
                       </div>
-                      <div 
+                      <div
                         className={styles.cardCvvInput}
                         onClick={() => {
                           setFocusedField("cvv");
@@ -299,8 +295,8 @@ export default function PaymentPage() {
                         />
                       </div>
                     </div>
-                    
-                    <div 
+
+                    <div
                       className={styles.cardNameInput}
                       onClick={() => {
                         setFocusedField("name");
@@ -331,7 +327,7 @@ export default function PaymentPage() {
 
                 {/* Submit Button */}
                 <motion.button
-                  className="w-full btn-primary py-3 mt-6"
+                  className="btn-primary mt-6 w-full py-3"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
@@ -350,16 +346,16 @@ export default function PaymentPage() {
                 className="system-card p-8 text-center"
               >
                 <div className="mb-6">
-                  <div className="w-20 h-20 mx-auto mb-4 bg-gradient-to-br from-blue-500/30 to-blue-700/10 border-2 border-blue-500/40 flex items-center justify-center font-mono text-2xl">
+                  <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center border-2 border-blue-500/40 bg-gradient-to-br from-blue-500/30 to-blue-700/10 font-mono text-2xl">
                     PP
                   </div>
-                  <h3 className="text-xl font-mono text-text-primary mb-2">PayPal Payment</h3>
+                  <h3 className="mb-2 font-mono text-xl text-text-primary">PayPal Payment</h3>
                   <p className="text-sm text-text-secondary">
                     You will be redirected to PayPal to complete your payment securely.
                   </p>
                 </div>
                 <motion.button
-                  className="w-full btn-primary py-3"
+                  className="btn-primary w-full py-3"
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
@@ -375,7 +371,7 @@ export default function PaymentPage() {
                 animate={{ opacity: 1 }}
                 className="system-card p-12 text-center"
               >
-                <p className="text-text-muted font-mono">Select a payment method to continue</p>
+                <p className="font-mono text-text-muted">Select a payment method to continue</p>
               </motion.div>
             )}
           </AnimatePresence>

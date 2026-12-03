@@ -48,7 +48,7 @@ export default function RootLayout({
         {/* Skip-to-content link for keyboard / screen-reader users */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-mono focus:text-background focus:outline-none"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-accent focus:px-4 focus:py-2 focus:font-mono focus:text-sm focus:text-background focus:outline-none"
         >
           Skip to content
         </a>
@@ -56,7 +56,9 @@ export default function RootLayout({
           <BootCompleteProvider>
             <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
               <SystemTopBar />
-              <main id="main-content" className="relative z-10 flex-1">{children}</main>
+              <main id="main-content" className="relative z-10 flex-1">
+                {children}
+              </main>
               <SystemFooter />
             </div>
           </BootCompleteProvider>

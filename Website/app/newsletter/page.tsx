@@ -6,7 +6,7 @@ import NewsletterSignup from "@/components/NewsletterSignup";
 
 export default function NewsletterPage() {
   return (
-    <section className="full-width-section relative min-h-[70vh] flex items-center">
+    <section className="full-width-section relative flex min-h-[70vh] items-center">
       <div className="section-content mx-auto w-full max-w-xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -16,7 +16,7 @@ export default function NewsletterPage() {
         >
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-accent transition-colors font-mono mb-8"
+            className="mb-8 inline-flex items-center gap-2 font-mono text-sm text-text-secondary transition-colors hover:text-accent"
           >
             ← Back to Overview
           </Link>
@@ -27,11 +27,10 @@ export default function NewsletterPage() {
             Get notified about launches, updates, and early access.
           </p>
 
-          <div className="mt-10 system-card p-8 text-left">
+          <div className="system-card mt-10 p-8 text-left">
             <NewsletterSignup />
-            <p className="mt-6 text-xs text-text-muted border-t border-border pt-6">
-              Newsletter delivery coming soon — your email will be saved when we launch the
-              service.
+            <p className="mt-6 border-t border-border pt-6 text-xs text-text-muted">
+              Newsletter delivery coming soon — your email will be saved when we launch the service.
             </p>
           </div>
 

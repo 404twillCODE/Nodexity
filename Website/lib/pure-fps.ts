@@ -1,9 +1,4 @@
-export const MINECRAFT_VERSIONS = [
-  "1.20.1",
-  "1.21.1",
-  "1.21.4",
-  "1.21.10",
-] as const;
+export const MINECRAFT_VERSIONS = ["1.20.1", "1.21.1", "1.21.4", "1.21.10"] as const;
 
 export type MinecraftVersion = (typeof MINECRAFT_VERSIONS)[number];
 
@@ -174,8 +169,7 @@ export const PC_SUGGESTIONS = [
     name: "Low-End PC",
     description:
       "Best for older CPUs, integrated graphics, or systems that struggle with larger worlds.",
-    recommendation:
-      "Recommended: Pure FPS with Max FPS and aggressive reduction toggles enabled.",
+    recommendation: "Recommended: Pure FPS with Max FPS and aggressive reduction toggles enabled.",
     systemExamples: "Good fit for laptops, entry-level desktops, and older Minecraft rigs.",
     profileType: "pure-fps",
     performancePreset: "max-fps",
@@ -227,13 +221,7 @@ const PROFILE_BASE_TOGGLES: Record<ProfileType, readonly ToggleId[]> = {
     "reeses-sodium-options",
     "sodium-extra",
   ],
-  custom: [
-    "sodium",
-    "lithium",
-    "ferrite-core",
-    "entity-culling",
-    "dynamic-fps",
-  ],
+  custom: ["sodium", "lithium", "ferrite-core", "entity-culling", "dynamic-fps"],
 };
 
 const PRESET_TOGGLE_RULES: Record<
@@ -251,23 +239,11 @@ const PRESET_TOGGLE_RULES: Record<
     disable: [],
   },
   balanced: {
-    enable: [
-      "more-culling",
-      "dynamic-fps",
-      "chunk-optimization",
-      "zoom",
-      "sodium-extra",
-    ],
+    enable: ["more-culling", "dynamic-fps", "chunk-optimization", "zoom", "sodium-extra"],
     disable: ["animation-reduction", "particle-reduction"],
   },
   "better-visuals": {
-    enable: [
-      "zoom",
-      "better-debug-info",
-      "dynamic-fps",
-      "reeses-sodium-options",
-      "sodium-extra",
-    ],
+    enable: ["zoom", "better-debug-info", "dynamic-fps", "reeses-sodium-options", "sodium-extra"],
     disable: ["animation-reduction", "particle-reduction"],
   },
 };
@@ -284,22 +260,20 @@ export const defaultPureBuilderSelections: PureBuilderSelections = {
 
 export function orderToggleIds(toggleIds: Iterable<ToggleId>): ToggleId[] {
   const enabled = new Set(toggleIds);
-  return TOGGLE_DEFINITIONS.filter((toggle) => enabled.has(toggle.id)).map(
-    (toggle) => toggle.id,
-  );
+  return TOGGLE_DEFINITIONS.filter((toggle) => enabled.has(toggle.id)).map((toggle) => toggle.id);
 }
 
 export function normalizeToggleIds(toggleIds: string[]): ToggleId[] {
   const validIds = new Set<ToggleId>(TOGGLE_DEFINITIONS.map((toggle) => toggle.id));
   const filtered = toggleIds.filter((toggleId): toggleId is ToggleId =>
-    validIds.has(toggleId as ToggleId),
+    validIds.has(toggleId as ToggleId)
   );
   return orderToggleIds(new Set(filtered));
 }
 
 export function buildRecommendedToggleIds(
   profileType: ProfileType,
-  performancePreset: PerformancePresetId,
+  performancePreset: PerformancePresetId
 ): ToggleId[] {
   const enabled = new Set<ToggleId>(PROFILE_BASE_TOGGLES[profileType]);
   const rules = PRESET_TOGGLE_RULES[performancePreset];
@@ -312,7 +286,7 @@ export function buildRecommendedToggleIds(
 
 export function buildPcSuggestedSelections(
   pcSuggestion: PcSuggestionId,
-  minecraftVersion: MinecraftVersion,
+  minecraftVersion: MinecraftVersion
 ): PureBuilderSelections {
   const suggestion = PC_SUGGESTIONS.find((item) => item.id === pcSuggestion);
   if (!suggestion) {
@@ -328,7 +302,7 @@ export function buildPcSuggestedSelections(
     performancePreset: suggestion.performancePreset,
     selectedToggles: buildRecommendedToggleIds(
       suggestion.profileType,
-      suggestion.performancePreset,
+      suggestion.performancePreset
     ),
     pcSuggestion,
   };

@@ -147,26 +147,22 @@ function Cell({ value, highlight }: { value: CellValue; highlight?: boolean }) {
   return (
     <td
       className={`border border-border px-3 py-3 text-sm ${
-        highlight ? "bg-accent/5 border-accent/20" : "bg-background-secondary/50"
+        highlight ? "border-accent/20 bg-accent/5" : "bg-background-secondary/50"
       }`}
     >
       {isYes && (
-        <span className="inline-flex items-center gap-1.5 text-accent font-mono">
+        <span className="inline-flex items-center gap-1.5 font-mono text-accent">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
           Yes
         </span>
       )}
-      {isNo && (
-        <span className="text-text-muted font-mono">—</span>
-      )}
+      {isNo && <span className="font-mono text-text-muted">—</span>}
       {isPlanned && (
-        <span className="inline-flex items-center gap-1.5 text-amber-400/90 font-mono text-xs uppercase tracking-wider">
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-amber-400/90">
           Planned
         </span>
       )}
-      {isText && (
-        <span className="text-text-secondary font-mono text-xs sm:text-sm">{value}</span>
-      )}
+      {isText && <span className="font-mono text-xs text-text-secondary sm:text-sm">{value}</span>}
     </td>
   );
 }
@@ -189,7 +185,7 @@ function ToolCard({
       className="system-card p-6"
     >
       <h3
-        className={`font-mono text-lg font-semibold mb-4 ${
+        className={`mb-4 font-mono text-lg font-semibold ${
           tool.highlight ? "text-accent" : "text-text-primary"
         }`}
       >
@@ -202,11 +198,14 @@ function ToolCard({
           const isNo = value === "no";
           const isPlanned = value === "planned";
           return (
-            <div key={row.key} className="flex justify-between gap-4 border-t border-border/50 pt-3">
-              <dt className="text-xs text-text-muted font-mono flex-shrink-0 max-w-[50%]">
+            <div
+              key={row.key}
+              className="flex justify-between gap-4 border-t border-border/50 pt-3"
+            >
+              <dt className="max-w-[50%] flex-shrink-0 font-mono text-xs text-text-muted">
                 {row.label}
               </dt>
-              <dd className="text-xs font-mono text-text-secondary text-right">
+              <dd className="text-right font-mono text-xs text-text-secondary">
                 {isYes && "Yes"}
                 {isNo && "—"}
                 {isPlanned && "Planned"}
@@ -234,46 +233,46 @@ export default function ComparePage() {
       >
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-accent transition-colors font-mono mb-8"
+          className="mb-8 inline-flex items-center gap-2 font-mono text-sm text-text-secondary transition-colors hover:text-accent"
         >
           ← Back to Overview
         </Link>
-        <h1 className="text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl lg:text-6xl font-mono mb-4">
+        <h1 className="mb-4 font-mono text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl lg:text-6xl">
           COMPARE
         </h1>
-        <p className="text-lg leading-relaxed text-text-secondary sm:text-xl max-w-3xl">
-          How Nodexity stacks up against other Minecraft server managers. We focus on
-          local-first, open source, and a single desktop app — no VPS or web panel required.
+        <p className="max-w-3xl text-lg leading-relaxed text-text-secondary sm:text-xl">
+          How Nodexity stacks up against other Minecraft server managers. We focus on local-first,
+          open source, and a single desktop app — no VPS or web panel required.
         </p>
       </motion.div>
 
       {/* Mobile: stacked cards per tool */}
-      <div className="lg:hidden space-y-6">
+      <div className="space-y-6 lg:hidden">
         {TOOLS.map((tool, index) => (
           <ToolCard key={tool.id} tool={tool} rows={ROWS} index={index} />
         ))}
       </div>
 
       {/* Desktop: scrollable table */}
-      <div ref={tableRef} className="hidden lg:block overflow-x-auto">
+      <div ref={tableRef} className="hidden overflow-x-auto lg:block">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={tableInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
           transition={{ type: "spring", stiffness: 100, damping: 25 }}
-          className="system-card overflow-hidden min-w-[800px]"
+          className="system-card min-w-[800px] overflow-hidden"
         >
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="border border-border bg-background-secondary px-4 py-3 text-left text-xs font-mono uppercase tracking-wider text-text-muted w-48">
+                <th className="w-48 border border-border bg-background-secondary px-4 py-3 text-left font-mono text-xs uppercase tracking-wider text-text-muted">
                   Feature
                 </th>
                 {TOOLS.map((tool) => (
                   <th
                     key={tool.id}
-                    className={`border border-border px-4 py-3 text-center text-sm font-mono font-semibold ${
+                    className={`border border-border px-4 py-3 text-center font-mono text-sm font-semibold ${
                       tool.highlight
-                        ? "bg-accent/10 text-accent border-accent/30"
+                        ? "border-accent/30 bg-accent/10 text-accent"
                         : "bg-background-secondary text-text-primary"
                     }`}
                   >
@@ -285,16 +284,16 @@ export default function ComparePage() {
             <tbody>
               {ROWS.map((row) => (
                 <tr key={row.key}>
-                  <td className="border border-border px-4 py-3 text-sm text-text-secondary font-mono bg-background-secondary/50">
+                  <td className="border border-border bg-background-secondary/50 px-4 py-3 font-mono text-sm text-text-secondary">
                     {row.label}
                   </td>
-                {TOOLS.map((tool) => (
-                  <Cell
-                    key={tool.id}
-                    value={row.values[tool.id as keyof typeof row.values]}
-                    highlight={tool.highlight}
-                  />
-                ))}
+                  {TOOLS.map((tool) => (
+                    <Cell
+                      key={tool.id}
+                      value={row.values[tool.id as keyof typeof row.values]}
+                      highlight={tool.highlight}
+                    />
+                  ))}
                 </tr>
               ))}
             </tbody>

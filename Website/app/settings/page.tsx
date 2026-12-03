@@ -31,9 +31,7 @@ export default function SettingsPage() {
           transition={{ delay: 0.05, type: "spring", stiffness: 100, damping: 15 }}
           className="system-card p-6"
         >
-          <h2 className="font-mono text-lg font-semibold text-text-primary mb-4">
-            General
-          </h2>
+          <h2 className="mb-4 font-mono text-lg font-semibold text-text-primary">General</h2>
           <div className="space-y-4 font-mono text-sm text-text-secondary">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -57,10 +55,7 @@ export default function SettingsPage() {
           transition={{ delay: 0.15, type: "spring", stiffness: 100, damping: 15 }}
           className="pt-4"
         >
-          <Link
-            href="/"
-            className="btn-secondary inline-block"
-          >
+          <Link href="/" className="btn-secondary inline-block">
             <span className="relative z-20 font-mono">BACK TO HOME</span>
           </Link>
         </motion.div>

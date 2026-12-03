@@ -65,7 +65,7 @@ export default function DonatePage() {
       <div className="section-content mx-auto w-full max-w-4xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
         <Link
           href="/"
-          className="mb-8 inline-flex items-center gap-2 text-sm font-mono text-text-secondary transition-colors hover:text-accent"
+          className="mb-8 inline-flex items-center gap-2 font-mono text-sm text-text-secondary transition-colors hover:text-accent"
         >
           ← Back
         </Link>
@@ -80,9 +80,9 @@ export default function DonatePage() {
             Support Nodexity
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-text-secondary sm:text-lg">
-            I&apos;m a single developer building the app, website, and everything around it. 
-            Any support helps keep this project going — and if you can&apos;t donate, that&apos;s okay too. 
-            Starring the repo or joining Discord means a lot.
+            I&apos;m a single developer building the app, website, and everything around it. Any
+            support helps keep this project going — and if you can&apos;t donate, that&apos;s okay
+            too. Starring the repo or joining Discord means a lot.
           </p>
         </motion.div>
 
@@ -104,9 +104,7 @@ export default function DonatePage() {
                   {option.name}
                 </span>
               </div>
-              <p className="text-sm leading-relaxed text-text-secondary">
-                {option.description}
-              </p>
+              <p className="text-sm leading-relaxed text-text-secondary">{option.description}</p>
               <span className="mt-auto font-mono text-xs uppercase tracking-wider text-accent opacity-80 group-hover:opacity-100">
                 Open {option.name} →
               </span>
@@ -125,7 +123,7 @@ export default function DonatePage() {
             href="https://github.com/404twillCODE/Nodexity"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-border bg-background-secondary/80 px-4 py-2 text-sm font-mono text-text-secondary transition-colors hover:border-accent/30 hover:bg-accent/5 hover:text-accent"
+            className="rounded-lg border border-border bg-background-secondary/80 px-4 py-2 font-mono text-sm text-text-secondary transition-colors hover:border-accent/30 hover:bg-accent/5 hover:text-accent"
           >
             Star on GitHub
           </a>
@@ -133,7 +131,7 @@ export default function DonatePage() {
             href="https://discord.gg/rFJeUQ6CbE"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-border bg-background-secondary/80 px-4 py-2 text-sm font-mono text-text-secondary transition-colors hover:border-[#5865F2]/40 hover:bg-[#5865F2]/10 hover:text-white"
+            className="rounded-lg border border-border bg-background-secondary/80 px-4 py-2 font-mono text-sm text-text-secondary transition-colors hover:border-[#5865F2]/40 hover:bg-[#5865F2]/10 hover:text-white"
           >
             Join Discord
           </a>

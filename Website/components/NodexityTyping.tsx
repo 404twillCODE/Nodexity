@@ -50,13 +50,12 @@ export default function NodexityTyping({ onComplete }: NodexityTypingProps) {
           repeat: Infinity,
           repeatType: "reverse",
         }}
-        className="inline-block w-0.5 h-4 bg-white ml-1.5 align-baseline"
-        style={{ 
+        className="ml-1.5 inline-block h-4 w-0.5 bg-white align-baseline"
+        style={{
           fontWeight: 700,
-          verticalAlign: 'baseline',
+          verticalAlign: "baseline",
         }}
       />
     </motion.h1>
   );
 }
-

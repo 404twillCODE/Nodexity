@@ -20,15 +20,10 @@ export default function GlobalError({
         SOMETHING WENT WRONG
       </h2>
       <p className="mt-4 max-w-md text-sm leading-relaxed text-text-secondary sm:text-base">
-        An unexpected error occurred. You can try again or head back to the
-        homepage.
+        An unexpected error occurred. You can try again or head back to the homepage.
       </p>
       <div className="mt-8 flex gap-4">
-        <button
-          type="button"
-          onClick={reset}
-          className="btn-primary"
-        >
+        <button type="button" onClick={reset} className="btn-primary">
           <span className="relative z-20 font-mono">TRY AGAIN</span>
         </button>
         <a href="/" className="btn-secondary">
@@ -36,9 +31,7 @@ export default function GlobalError({
         </a>
       </div>
       {error.digest && (
-        <p className="mt-6 font-mono text-xs text-text-muted">
-          Error ID: {error.digest}
-        </p>
+        <p className="mt-6 font-mono text-xs text-text-muted">Error ID: {error.digest}</p>
       )}
     </div>
   );

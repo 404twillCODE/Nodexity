@@ -75,25 +75,22 @@ function ToggleCategoryIcon({ categoryId }: { categoryId: string }) {
 
 export default function PureBuilder() {
   const [minecraftVersion, setMinecraftVersion] = useState(
-    defaultPureBuilderSelections.minecraftVersion,
+    defaultPureBuilderSelections.minecraftVersion
   );
-  const [profileType, setProfileType] = useState(
-    defaultPureBuilderSelections.profileType,
-  );
+  const [profileType, setProfileType] = useState(defaultPureBuilderSelections.profileType);
   const [performancePreset, setPerformancePreset] = useState(
-    defaultPureBuilderSelections.performancePreset,
+    defaultPureBuilderSelections.performancePreset
   );
   const [selectedToggles, setSelectedToggles] = useState<ToggleId[]>(
-    defaultPureBuilderSelections.selectedToggles,
+    defaultPureBuilderSelections.selectedToggles
   );
   const [pcSuggestion, setPcSuggestion] = useState<PcSuggestionId | null>(
-    defaultPureBuilderSelections.pcSuggestion,
+    defaultPureBuilderSelections.pcSuggestion
   );
   const [suggestionPreviewId, setSuggestionPreviewId] = useState<PcSuggestionId>(
-    defaultPureBuilderSelections.pcSuggestion ?? "mid-range",
+    defaultPureBuilderSelections.pcSuggestion ?? "mid-range"
   );
-  const [generatedPackConfig, setGeneratedPackConfig] =
-    useState<GeneratedPackConfig | null>(null);
+  const [generatedPackConfig, setGeneratedPackConfig] = useState<GeneratedPackConfig | null>(null);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -109,17 +106,17 @@ export default function PureBuilder() {
 
   const previewSuggestion = useMemo(
     () => PC_SUGGESTIONS.find((item) => item.id === suggestionPreviewId) ?? null,
-    [suggestionPreviewId],
+    [suggestionPreviewId]
   );
 
   const previewSuggestionSelections = useMemo(
     () => buildPcSuggestedSelections(suggestionPreviewId, minecraftVersion),
-    [suggestionPreviewId, minecraftVersion],
+    [suggestionPreviewId, minecraftVersion]
   );
 
   const enabledToggleDefinitions = useMemo(
     () => getToggleDefinitionsByIds(selectedToggles),
-    [selectedToggles],
+    [selectedToggles]
   );
 
   const pushToast = (nextToast: ToastState) => {
@@ -140,7 +137,7 @@ export default function PureBuilder() {
   };
 
   const handlePresetChange = (
-    nextPerformancePreset: PureBuilderSelections["performancePreset"],
+    nextPerformancePreset: PureBuilderSelections["performancePreset"]
   ) => {
     setPerformancePreset(nextPerformancePreset);
     setSelectedToggles(buildRecommendedToggleIds(profileType, nextPerformancePreset));
@@ -154,9 +151,7 @@ export default function PureBuilder() {
       } else {
         next.delete(toggleId);
       }
-      return TOGGLE_DEFINITIONS.filter((toggle) => next.has(toggle.id)).map(
-        (toggle) => toggle.id,
-      );
+      return TOGGLE_DEFINITIONS.filter((toggle) => next.has(toggle.id)).map((toggle) => toggle.id);
     });
   };
 
@@ -205,14 +200,17 @@ export default function PureBuilder() {
   };
 
   return (
-    <section id="pure-builder" className="full-width-section relative overflow-hidden py-16 sm:py-20">
+    <section
+      id="pure-builder"
+      className="full-width-section relative overflow-hidden py-16 sm:py-20"
+    >
       <div className="section-background">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(46,242,162,0.1),transparent_30%),radial-gradient(circle_at_85%_10%,rgba(70,110,255,0.12),transparent_28%)]" />
       </div>
 
       <div className="section-content mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-10 space-y-4">
-          <p className="text-xs font-mono uppercase tracking-[0.34em] text-accent/80">
+          <p className="font-mono text-xs uppercase tracking-[0.34em] text-accent/80">
             Pure FPS Configurator
           </p>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -221,18 +219,18 @@ export default function PureBuilder() {
                 Choose your version, customize your setup, and download your optimized pack.
               </h2>
               <p className="max-w-3xl text-base text-text-secondary sm:text-lg">
-                Profiles and presets create a premium starting point. You can still
-                fine-tune every toggle before exporting your pack config.
+                Profiles and presets create a premium starting point. You can still fine-tune every
+                toggle before exporting your pack config.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 text-xs font-mono uppercase tracking-[0.22em] text-accent">
+              <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 font-mono text-xs uppercase tracking-[0.22em] text-accent">
                 Modrinth only
               </span>
-              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-mono uppercase tracking-[0.22em] text-text-secondary">
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs uppercase tracking-[0.22em] text-text-secondary">
                 Fabric only
               </span>
-              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-mono uppercase tracking-[0.22em] text-text-secondary">
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs uppercase tracking-[0.22em] text-text-secondary">
                 Downloadable config flow
               </span>
             </div>
@@ -246,19 +244,17 @@ export default function PureBuilder() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 0.45 }}
-              className="rounded-[28px] border border-white/10 bg-[#0d1117]/92 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
+              className="bg-[#0d1117]/92 rounded-[28px] border border-white/10 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-xs font-mono uppercase tracking-[0.26em] text-accent/80">
+                    <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
                       Step 01
                     </p>
-                    <h3 className="mt-2 text-xl font-semibold text-white">
-                      Minecraft Version
-                    </h3>
+                    <h3 className="mt-2 text-xl font-semibold text-white">Minecraft Version</h3>
                   </div>
-                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-mono uppercase tracking-[0.24em] text-text-secondary">
+                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-text-secondary">
                     Multi-version ready
                   </div>
                 </div>
@@ -277,7 +273,7 @@ export default function PureBuilder() {
                             : "border-white/10 bg-white/[0.03] text-text-secondary hover:border-accent/25 hover:bg-accent/[0.05] hover:text-white"
                         }`}
                       >
-                        <p className="text-[11px] font-mono uppercase tracking-[0.24em] text-text-muted">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
                           Version
                         </p>
                         <p className="mt-2 text-lg font-semibold">{version}</p>
@@ -293,11 +289,11 @@ export default function PureBuilder() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 0.45, delay: 0.04 }}
-              className="rounded-[28px] border border-white/10 bg-[#0d1117]/92 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
+              className="bg-[#0d1117]/92 rounded-[28px] border border-white/10 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
             >
               <div className="space-y-4">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-[0.26em] text-accent/80">
+                  <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
                     Step 02
                   </p>
                   <h3 className="mt-2 text-xl font-semibold text-white">Profile</h3>
@@ -320,15 +316,11 @@ export default function PureBuilder() {
                             : "border-white/10 bg-white/[0.03] hover:border-accent/25 hover:bg-accent/[0.04]"
                         }`}
                       >
-                        <p className="text-xs font-mono uppercase tracking-[0.24em] text-text-muted">
+                        <p className="font-mono text-xs uppercase tracking-[0.24em] text-text-muted">
                           {profile.tagline}
                         </p>
-                        <p className="mt-3 text-xl font-semibold text-white">
-                          {profile.name}
-                        </p>
-                        <p className="mt-3 text-sm text-text-secondary">
-                          {profile.description}
-                        </p>
+                        <p className="mt-3 text-xl font-semibold text-white">{profile.name}</p>
+                        <p className="mt-3 text-sm text-text-secondary">{profile.description}</p>
                       </button>
                     );
                   })}
@@ -341,19 +333,17 @@ export default function PureBuilder() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 0.45, delay: 0.08 }}
-              className="rounded-[28px] border border-white/10 bg-[#0d1117]/92 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
+              className="bg-[#0d1117]/92 rounded-[28px] border border-white/10 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
             >
               <div className="space-y-4">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-[0.26em] text-accent/80">
+                  <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
                     Step 03
                   </p>
-                  <h3 className="mt-2 text-xl font-semibold text-white">
-                    Performance Preset
-                  </h3>
+                  <h3 className="mt-2 text-xl font-semibold text-white">Performance Preset</h3>
                   <p className="mt-2 text-sm text-text-secondary">
-                    Presets rebalance the recommendation so you can aim for pure speed,
-                    a stable middle ground, or cleaner visuals.
+                    Presets rebalance the recommendation so you can aim for pure speed, a stable
+                    middle ground, or cleaner visuals.
                   </p>
                 </div>
 
@@ -371,12 +361,10 @@ export default function PureBuilder() {
                             : "border-white/10 bg-white/[0.03] hover:border-accent/25 hover:bg-accent/[0.04]"
                         }`}
                       >
-                        <p className="text-xs font-mono uppercase tracking-[0.24em] text-accent/80">
+                        <p className="font-mono text-xs uppercase tracking-[0.24em] text-accent/80">
                           {preset.name}
                         </p>
-                        <p className="mt-3 text-sm text-text-secondary">
-                          {preset.description}
-                        </p>
+                        <p className="mt-3 text-sm text-text-secondary">{preset.description}</p>
                       </button>
                     );
                   })}
@@ -389,24 +377,21 @@ export default function PureBuilder() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 0.45, delay: 0.12 }}
-              className="rounded-[28px] border border-white/10 bg-[#0d1117]/92 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
+              className="bg-[#0d1117]/92 rounded-[28px] border border-white/10 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
             >
               <div className="space-y-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <p className="text-xs font-mono uppercase tracking-[0.26em] text-accent/80">
+                    <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
                       Step 04
                     </p>
-                    <h3 className="mt-2 text-xl font-semibold text-white">
-                      Custom Toggles
-                    </h3>
+                    <h3 className="mt-2 text-xl font-semibold text-white">Custom Toggles</h3>
                     <p className="mt-2 max-w-3xl text-sm text-text-secondary">
-                      The UI and state handling below are ready for future backend
-                      plug-in. For now, the pack export stores your exact choices in a
-                      clean JSON config.
+                      The UI and state handling below are ready for future backend plug-in. For now,
+                      the pack export stores your exact choices in a clean JSON config.
                     </p>
                   </div>
-                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-mono uppercase tracking-[0.24em] text-text-secondary">
+                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-text-secondary">
                     {enabledToggleDefinitions.length} toggles enabled
                   </div>
                 </div>
@@ -414,7 +399,7 @@ export default function PureBuilder() {
                 <div className="grid gap-5">
                   {TOGGLE_CATEGORIES.map((category) => {
                     const toggles = TOGGLE_DEFINITIONS.filter(
-                      (toggle) => toggle.category === category.id,
+                      (toggle) => toggle.category === category.id
                     );
                     return (
                       <div
@@ -426,9 +411,7 @@ export default function PureBuilder() {
                             <ToggleCategoryIcon categoryId={category.id} />
                           </div>
                           <div>
-                            <h4 className="text-lg font-semibold text-white">
-                              {category.title}
-                            </h4>
+                            <h4 className="text-lg font-semibold text-white">{category.title}</h4>
                             <p className="mt-2 text-sm text-text-secondary">
                               {category.description}
                             </p>
@@ -481,20 +464,17 @@ export default function PureBuilder() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 0.45, delay: 0.16 }}
-              className="rounded-[28px] border border-white/10 bg-[#0d1117]/92 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
+              className="bg-[#0d1117]/92 rounded-[28px] border border-white/10 p-6 shadow-[0_18px_80px_rgba(0,0,0,0.32)]"
             >
               <div className="space-y-5">
                 <div>
-                  <p className="text-xs font-mono uppercase tracking-[0.26em] text-accent/80">
+                  <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
                     Step 05
                   </p>
-                  <h3 className="mt-2 text-xl font-semibold text-white">
-                    Suggest for my PC
-                  </h3>
+                  <h3 className="mt-2 text-xl font-semibold text-white">Suggest for my PC</h3>
                   <p className="mt-2 text-sm text-text-secondary">
-                    Choose a system level to simulate hardware guidance. V1 does not
-                    auto-detect browser hardware; you stay in control of the final
-                    recommendation.
+                    Choose a system level to simulate hardware guidance. V1 does not auto-detect
+                    browser hardware; you stay in control of the final recommendation.
                   </p>
                 </div>
 
@@ -514,18 +494,14 @@ export default function PureBuilder() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <p className="text-lg font-semibold text-white">
-                            {suggestion.name}
-                          </p>
+                          <p className="text-lg font-semibold text-white">{suggestion.name}</p>
                           {isApplied ? (
-                            <span className="rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 text-[11px] font-mono uppercase tracking-[0.24em] text-accent">
+                            <span className="rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.24em] text-accent">
                               Applied
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-3 text-sm text-text-secondary">
-                          {suggestion.description}
-                        </p>
+                        <p className="mt-3 text-sm text-text-secondary">{suggestion.description}</p>
                       </button>
                     );
                   })}
@@ -547,7 +523,7 @@ export default function PureBuilder() {
                       </div>
 
                       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                        <p className="text-[11px] font-mono uppercase tracking-[0.24em] text-text-muted">
+                        <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
                           Suggested builder state
                         </p>
                         <div className="mt-3 space-y-2 text-sm text-text-secondary">
@@ -556,8 +532,7 @@ export default function PureBuilder() {
                             <span className="font-semibold text-white">
                               {
                                 PROFILE_OPTIONS.find(
-                                  (item) =>
-                                    item.id === previewSuggestionSelections.profileType,
+                                  (item) => item.id === previewSuggestionSelections.profileType
                                 )?.name
                               }
                             </span>
@@ -568,8 +543,7 @@ export default function PureBuilder() {
                               {
                                 PERFORMANCE_PRESETS.find(
                                   (item) =>
-                                    item.id ===
-                                    previewSuggestionSelections.performancePreset,
+                                    item.id === previewSuggestionSelections.performancePreset
                                 )?.name
                               }
                             </span>

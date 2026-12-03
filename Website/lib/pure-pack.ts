@@ -44,24 +44,15 @@ function isMinecraftVersion(value: unknown): value is MinecraftVersion {
 }
 
 function isProfileType(value: unknown): value is ProfileType {
-  return (
-    typeof value === "string" &&
-    PROFILE_OPTIONS.some((profile) => profile.id === value)
-  );
+  return typeof value === "string" && PROFILE_OPTIONS.some((profile) => profile.id === value);
 }
 
 function isPerformancePreset(value: unknown): value is PerformancePresetId {
-  return (
-    typeof value === "string" &&
-    PERFORMANCE_PRESETS.some((preset) => preset.id === value)
-  );
+  return typeof value === "string" && PERFORMANCE_PRESETS.some((preset) => preset.id === value);
 }
 
 function isPcSuggestionId(value: unknown): value is PcSuggestionId {
-  return (
-    typeof value === "string" &&
-    PC_SUGGESTIONS.some((suggestion) => suggestion.id === value)
-  );
+  return typeof value === "string" && PC_SUGGESTIONS.some((suggestion) => suggestion.id === value);
 }
 
 function toFilenameVersion(version: MinecraftVersion) {
@@ -72,18 +63,14 @@ export function createPackFilename(version: MinecraftVersion) {
   return `nodexity-pure-fps-${toFilenameVersion(version)}.json`;
 }
 
-export function createGeneratedPackConfig(
-  selections: PureBuilderSelections,
-): GeneratedPackConfig {
+export function createGeneratedPackConfig(selections: PureBuilderSelections): GeneratedPackConfig {
   const profile = PROFILE_OPTIONS.find((item) => item.id === selections.profileType);
-  const preset = PERFORMANCE_PRESETS.find(
-    (item) => item.id === selections.performancePreset,
-  );
+  const preset = PERFORMANCE_PRESETS.find((item) => item.id === selections.performancePreset);
   const suggestion = selections.pcSuggestion
-    ? PC_SUGGESTIONS.find((item) => item.id === selections.pcSuggestion) ?? null
+    ? (PC_SUGGESTIONS.find((item) => item.id === selections.pcSuggestion) ?? null)
     : null;
   const toggleNames = getToggleDefinitionsByIds(selections.selectedToggles).map(
-    (toggle) => toggle.name,
+    (toggle) => toggle.name
   );
 
   return {
@@ -137,9 +124,7 @@ export function downloadGeneratedPack(config: GeneratedPackConfig) {
 
 function buildSelectionsFromUnknown(value: unknown): PureBuilderSelections {
   const source =
-    typeof value === "object" && value !== null
-      ? (value as Record<string, unknown>)
-      : {};
+    typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   const rawSelections =
     typeof source.selections === "object" && source.selections !== null
       ? (source.selections as Record<string, unknown>)
@@ -160,8 +145,8 @@ function buildSelectionsFromUnknown(value: unknown): PureBuilderSelections {
   const selectedToggles = Array.isArray(rawSelections.selectedToggles)
     ? normalizeToggleIds(
         rawSelections.selectedToggles.filter(
-          (toggleId): toggleId is string => typeof toggleId === "string",
-        ),
+          (toggleId): toggleId is string => typeof toggleId === "string"
+        )
       )
     : [];
 
@@ -188,9 +173,7 @@ export function parsePurePackConfig(raw: string): PureBuilderSelections {
 
   const selections = buildSelectionsFromUnknown(parsed);
   const source =
-    typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null;
+    typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : null;
 
   if (source && "packType" in source) {
     if (source.packType !== "nodexity-pure-fps") {

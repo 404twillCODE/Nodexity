@@ -27,7 +27,7 @@ export default function PureHero() {
             className="space-y-8"
           >
             <div className="space-y-4">
-              <p className="text-xs font-mono uppercase tracking-[0.36em] text-accent/85">
+              <p className="font-mono text-xs uppercase tracking-[0.36em] text-accent/85">
                 Nodexity Performance Builder
               </p>
               <div className="space-y-4">
@@ -35,14 +35,13 @@ export default function PureHero() {
                   Pure FPS
                 </h1>
                 <p className="max-w-2xl text-lg leading-relaxed text-text-secondary sm:text-xl">
-                  Build a clean, optimized Minecraft FPS modpack for Modrinth in
-                  minutes.
+                  Build a clean, optimized Minecraft FPS modpack for Modrinth in minutes.
                 </p>
               </div>
               <p className="max-w-2xl text-sm text-text-muted sm:text-base">
-                Pure FPS is the cleanest way to boost Minecraft performance.
-                Choose your version, customize your setup, and download your
-                optimized pack without the usual modpack confusion.
+                Pure FPS is the cleanest way to boost Minecraft performance. Choose your version,
+                customize your setup, and download your optimized pack without the usual modpack
+                confusion.
               </p>
             </div>
 
@@ -55,7 +54,7 @@ export default function PureHero() {
               </Link>
             </div>
 
-            <div className="flex flex-wrap gap-3 text-xs font-mono uppercase tracking-[0.22em] text-text-muted">
+            <div className="flex flex-wrap gap-3 font-mono text-xs uppercase tracking-[0.22em] text-text-muted">
               <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5">
                 Website-based workflow
               </span>
@@ -80,14 +79,14 @@ export default function PureHero() {
               <div className="relative space-y-6 p-6 sm:p-8">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-xs font-mono uppercase tracking-[0.28em] text-accent/80">
+                    <p className="font-mono text-xs uppercase tracking-[0.28em] text-accent/80">
                       Pure FPS Builder
                     </p>
                     <p className="mt-2 text-2xl font-semibold tracking-tight text-white">
                       Clean pack generation flow
                     </p>
                   </div>
-                  <div className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1 text-xs font-mono uppercase tracking-[0.24em] text-accent">
+                  <div className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-accent">
                     V1 Live UI
                   </div>
                 </div>
@@ -98,12 +97,10 @@ export default function PureHero() {
                       key={item.label}
                       className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
                     >
-                      <p className="text-[11px] font-mono uppercase tracking-[0.24em] text-text-muted">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
                         {item.label}
                       </p>
-                      <p className="mt-2 text-sm font-semibold text-white">
-                        {item.value}
-                      </p>
+                      <p className="mt-2 text-sm font-semibold text-white">{item.value}</p>
                     </div>
                   ))}
                 </div>
@@ -111,7 +108,7 @@ export default function PureHero() {
                 <div className="grid gap-4 rounded-[28px] border border-white/10 bg-black/25 p-5">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-[11px] font-mono uppercase tracking-[0.24em] text-text-muted">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
                         Suggested flow
                       </p>
                       <p className="mt-2 text-sm font-semibold text-white">
@@ -147,7 +144,7 @@ export default function PureHero() {
                         key={step}
                         className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
                       >
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-accent/20 bg-accent/10 text-xs font-mono text-accent">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-accent/20 bg-accent/10 font-mono text-xs text-accent">
                           0{index + 1}
                         </div>
                         <p className="text-sm text-text-secondary">{step}</p>

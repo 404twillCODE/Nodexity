@@ -49,9 +49,7 @@ function TypingText({ text, startTyping }: { text: string; startTyping: boolean 
   return (
     <span className="terminal-text">
       {displayedText}
-      {!isComplete && (
-        <span className="terminal-cursor">█</span>
-      )}
+      {!isComplete && <span className="terminal-cursor">█</span>}
     </span>
   );
 }
@@ -147,7 +145,7 @@ export default function BootSequence({ onComplete }: BootSequenceProps) {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="whitespace-pre terminal-line"
+                    className="terminal-line whitespace-pre"
                   >
                     {index === visibleLines.length - 1 && !isSkipped ? (
                       <TypingText text={line.text} startTyping={currentLineIndex === index + 1} />
@@ -162,7 +160,7 @@ export default function BootSequence({ onComplete }: BootSequenceProps) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 1.2 }}
-                  className="mt-4 text-[10px] uppercase tracking-wider terminal-skip"
+                  className="terminal-skip mt-4 text-[10px] uppercase tracking-wider"
                 >
                   Press any key or click to skip
                 </motion.div>

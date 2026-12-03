@@ -9,7 +9,10 @@ type NewsletterSignupProps = {
   className?: string;
 };
 
-export default function NewsletterSignup({ compact = false, className = "" }: NewsletterSignupProps) {
+export default function NewsletterSignup({
+  compact = false,
+  className = "",
+}: NewsletterSignupProps) {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -35,7 +38,7 @@ export default function NewsletterSignup({ compact = false, className = "" }: Ne
 
   return (
     <form onSubmit={handleSubmit} className={className}>
-      <div className={compact ? "flex flex-col sm:flex-row gap-3" : "space-y-4"}>
+      <div className={compact ? "flex flex-col gap-3 sm:flex-row" : "space-y-4"}>
         <label htmlFor="newsletter-email" className="sr-only">
           Email address
         </label>
@@ -50,14 +53,10 @@ export default function NewsletterSignup({ compact = false, className = "" }: Ne
           autoComplete="email"
         />
         <button type="submit" className="btn-primary whitespace-nowrap">
-          <span className="relative z-20 font-mono">
-            {compact ? "Subscribe" : "Notify me"}
-          </span>
+          <span className="relative z-20 font-mono">{compact ? "Subscribe" : "Notify me"}</span>
         </button>
       </div>
-      <p className="mt-3 text-xs text-text-muted">
-        No spam. Unsubscribe anytime.
-      </p>
+      <p className="mt-3 text-xs text-text-muted">No spam. Unsubscribe anytime.</p>
     </form>
   );
 }

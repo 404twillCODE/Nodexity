@@ -19,19 +19,18 @@ export default function ModrinthInstructions() {
           <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" />
           <div className="grid gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center">
             <div className="space-y-4">
-              <p className="text-xs font-mono uppercase tracking-[0.32em] text-accent/80">
+              <p className="font-mono text-xs uppercase tracking-[0.32em] text-accent/80">
                 Modrinth Import
               </p>
               <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
                 Built for Modrinth. Designed for simplicity.
               </h2>
               <p className="max-w-xl text-base text-text-secondary sm:text-lg">
-                Once your config is downloaded, importing it into Modrinth should feel
-                as clean as the builder itself.
+                Once your config is downloaded, importing it into Modrinth should feel as clean as
+                the builder itself.
               </p>
               <div className="rounded-2xl border border-accent/20 bg-accent/10 p-4 text-sm text-accent">
-                V1 is intentionally focused: Modrinth + Fabric + exportable config
-                generation.
+                V1 is intentionally focused: Modrinth + Fabric + exportable config generation.
               </div>
             </div>
 
@@ -41,7 +40,7 @@ export default function ModrinthInstructions() {
                   key={step}
                   className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-sm font-mono text-accent">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 font-mono text-sm text-accent">
                     0{index + 1}
                   </div>
                   <div>

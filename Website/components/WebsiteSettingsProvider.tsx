@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { WebsiteSettings } from "@/lib/website-settings";
 import {
   defaultWebsiteSettings,
@@ -16,33 +10,24 @@ import {
 
 const WebsiteSettingsContext = createContext<{
   settings: WebsiteSettings;
-  setSetting: <K extends keyof WebsiteSettings>(
-    key: K,
-    value: WebsiteSettings[K]
-  ) => void;
+  setSetting: <K extends keyof WebsiteSettings>(key: K, value: WebsiteSettings[K]) => void;
   setSettings: (partial: Partial<WebsiteSettings>) => void;
 } | null>(null);
 
-export function WebsiteSettingsProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const [settings, setSettingsState] = useState<WebsiteSettings>(
-    defaultWebsiteSettings
-  );
+export function WebsiteSettingsProvider({ children }: { children: React.ReactNode }) {
+  const [settings, setSettingsState] = useState<WebsiteSettings>(defaultWebsiteSettings);
 
   useEffect(() => {
     setSettingsState(getWebsiteSettings());
   }, []);
 
-  const setSetting = useCallback(<K extends keyof WebsiteSettings>(
-    key: K,
-    value: WebsiteSettings[K]
-  ) => {
-    const next = persistSettings({ [key]: value });
-    setSettingsState(next);
-  }, []);
+  const setSetting = useCallback(
+    <K extends keyof WebsiteSettings>(key: K, value: WebsiteSettings[K]) => {
+      const next = persistSettings({ [key]: value });
+      setSettingsState(next);
+    },
+    []
+  );
 
   const setSettings = useCallback((partial: Partial<WebsiteSettings>) => {
     const next = persistSettings(partial);
@@ -50,9 +35,7 @@ export function WebsiteSettingsProvider({
   }, []);
 
   return (
-    <WebsiteSettingsContext.Provider
-      value={{ settings, setSetting, setSettings }}
-    >
+    <WebsiteSettingsContext.Provider value={{ settings, setSetting, setSettings }}>
       {children}
     </WebsiteSettingsContext.Provider>
   );

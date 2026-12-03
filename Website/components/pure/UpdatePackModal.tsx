@@ -11,11 +11,7 @@ interface UpdatePackModalProps {
   onApplyConfig: (selections: PureBuilderSelections) => void;
 }
 
-export default function UpdatePackModal({
-  open,
-  onClose,
-  onApplyConfig,
-}: UpdatePackModalProps) {
+export default function UpdatePackModal({ open, onClose, onApplyConfig }: UpdatePackModalProps) {
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,9 +43,7 @@ export default function UpdatePackModal({
       handleClose();
     } catch (caughtError) {
       const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "We could not read that pack config.";
+        caughtError instanceof Error ? caughtError.message : "We could not read that pack config.";
       setError(message);
       setIsLoading(false);
     }
@@ -81,7 +75,7 @@ export default function UpdatePackModal({
             <div className="relative space-y-6 p-6 sm:p-8">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
-                  <p className="text-xs font-mono uppercase tracking-[0.32em] text-accent/80">
+                  <p className="font-mono text-xs uppercase tracking-[0.32em] text-accent/80">
                     Nodexity Builder Flow
                   </p>
                   <h2
@@ -91,14 +85,14 @@ export default function UpdatePackModal({
                     Update My Pack
                   </h2>
                   <p className="max-w-xl text-sm text-text-secondary sm:text-base">
-                    Upload or load your existing Nodexity Pure pack config to rebuild
-                    it with newer settings.
+                    Upload or load your existing Nodexity Pure pack config to rebuild it with newer
+                    settings.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-mono uppercase tracking-[0.24em] text-text-secondary transition hover:border-accent/40 hover:text-white"
+                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs uppercase tracking-[0.24em] text-text-secondary transition hover:border-accent/40 hover:text-white"
                 >
                   Close
                 </button>
@@ -132,14 +126,14 @@ export default function UpdatePackModal({
                         Import an existing Pure FPS config
                       </p>
                       <p className="text-sm text-text-secondary">
-                        Select a previous JSON export and the builder will preload
-                        version, profile, preset, and toggle choices.
+                        Select a previous JSON export and the builder will preload version, profile,
+                        preset, and toggle choices.
                       </p>
                     </div>
                   </div>
 
                   <div className="relative space-y-2">
-                    <div className="inline-flex rounded-full border border-accent/25 bg-accent/10 px-3 py-1 text-xs font-mono uppercase tracking-[0.24em] text-accent">
+                    <div className="inline-flex rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-accent">
                       JSON only
                     </div>
                     <p className="text-xs text-text-muted">
@@ -157,17 +151,13 @@ export default function UpdatePackModal({
                     type="file"
                     accept=".json,application/json"
                     className="sr-only"
-                    onChange={(event) =>
-                      handleFile(event.target.files?.[0] ?? null)
-                    }
+                    onChange={(event) => handleFile(event.target.files?.[0] ?? null)}
                   />
                 </label>
 
                 <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
                   <div className="space-y-2">
-                    <p className="text-sm font-semibold text-white">
-                      What gets restored
-                    </p>
+                    <p className="text-sm font-semibold text-white">What gets restored</p>
                     <ul className="space-y-2 text-sm text-text-secondary">
                       <li>Minecraft version</li>
                       <li>Pure FPS profile selection</li>
@@ -178,8 +168,8 @@ export default function UpdatePackModal({
                   </div>
 
                   <div className="rounded-2xl border border-white/10 bg-black/25 p-4 text-sm text-text-secondary">
-                    Modrinth and Fabric stay locked in for V1, so imported configs are
-                    rebuilt for the same web-based Pure FPS flow.
+                    Modrinth and Fabric stay locked in for V1, so imported configs are rebuilt for
+                    the same web-based Pure FPS flow.
                   </div>
 
                   {isLoading ? (

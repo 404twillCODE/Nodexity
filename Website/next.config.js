@@ -1,19 +1,19 @@
 /** @type {import('next').NextConfig} */
 // Use /Nodexity basePath only for GitHub Pages; on Vercel use root (VERCEL=1).
-const isProduction = process.env.NODE_ENV === 'production';
-const isVercel = process.env.VERCEL === '1';
-const basePath = isVercel ? '' : (isProduction ? '/Nodexity' : '');
+const isProduction = process.env.NODE_ENV === "production";
+const isVercel = process.env.VERCEL === "1";
+const basePath = isVercel ? "" : isProduction ? "/Nodexity" : "";
 
 /** @type {import('next').NextConfig['headers']} */
 const securityHeaders = [
   // Prevent MIME-type sniffing
-  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: "X-Content-Type-Options", value: "nosniff" },
   // Prevent clickjacking (allow same-origin iframes only)
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   // Control referrer information
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Restrict browser features the site doesn't use
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
 const nextConfig = {
@@ -27,7 +27,7 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: '/(.*)',
+        source: "/(.*)",
         headers: securityHeaders,
       },
     ];
@@ -35,4 +35,3 @@ const nextConfig = {
 };
 
 module.exports = nextConfig;
-

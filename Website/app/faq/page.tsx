@@ -3,42 +3,45 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "FAQ",
-  description: "Frequently asked questions about Nodexity — what it is, how it works, platform support, and how to help.",
+  description:
+    "Frequently asked questions about Nodexity — what it is, how it works, platform support, and how to help.",
 };
 
 const faqItems = [
   {
     question: "What is Nodexity?",
-    answer: "Nodexity is a local first Minecraft server management platform: desktop app in development, launcher and hosting planned."
+    answer:
+      "Nodexity is a local first Minecraft server management platform: desktop app in development, launcher and hosting planned.",
   },
   {
     question: "Is Nodexity open source?",
-    answer: "Yes. The desktop app is AGPL-3.0 and the website is MIT."
+    answer: "Yes. The desktop app is AGPL-3.0 and the website is MIT.",
   },
   {
     question: "Do I need an account?",
-    answer: "No account is required to run the desktop app locally."
+    answer: "No account is required to run the desktop app locally.",
   },
   {
     question: "Where is my data stored?",
-    answer: "All server data stays on your machine by default."
+    answer: "All server data stays on your machine by default.",
   },
   {
     question: "Does Nodexity work offline?",
-    answer: "Yes. The desktop app is built to work offline; everything stays on your machine."
+    answer: "Yes. The desktop app is built to work offline; everything stays on your machine.",
   },
   {
     question: "What platforms are supported?",
-    answer: "The desktop app runs on Windows, macOS (Apple silicon and Intel) and Linux. Windows gets the most testing so far."
+    answer:
+      "The desktop app runs on Windows, macOS (Apple silicon and Intel) and Linux. Windows gets the most testing so far.",
   },
   {
     question: "When is the release?",
-    answer: "We are in active development. Join Discord for updates and early access news."
+    answer: "We are in active development. Join Discord for updates and early access news.",
   },
   {
     question: "How can I help?",
-    answer: "Join Discord, share feedback, report bugs, and star the GitHub repo."
-  }
+    answer: "Join Discord, share feedback, report bugs, and star the GitHub repo.",
+  },
 ];
 
 export default function FaqPage() {
@@ -46,7 +49,7 @@ export default function FaqPage() {
     <section className="full-width-section relative">
       <div className="section-content mx-auto w-full max-w-4xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
         <div className="mb-10">
-          <h1 className="text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl font-mono">
+          <h1 className="font-mono text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl">
             FAQ
           </h1>
         </div>
@@ -79,4 +82,3 @@ export default function FaqPage() {
     </section>
   );
 }
-

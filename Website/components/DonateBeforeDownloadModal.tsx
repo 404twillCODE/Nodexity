@@ -52,28 +52,29 @@ export default function DonateBeforeDownloadModal({
               onClick={(e) => e.stopPropagation()}
               className="z-[51] w-full max-w-md rounded-xl border border-border bg-background-secondary p-6 shadow-xl sm:p-8"
             >
-            <h2 id="donate-modal-title" className="font-mono text-lg font-semibold uppercase tracking-wider text-text-primary sm:text-xl">
-              Before you download
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-text-secondary sm:text-base">
-              Please consider donating — I&apos;m a single developer working hard on this project, the app, and this website. If you can&apos;t or prefer not to, that&apos;s totally okay!
-            </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
-              <Link
-                href="/donate"
-                className="btn-primary inline-flex items-center justify-center font-mono"
-                onClick={onClose}
+              <h2
+                id="donate-modal-title"
+                className="font-mono text-lg font-semibold uppercase tracking-wider text-text-primary sm:text-xl"
               >
-                Donate
-              </Link>
-              <button
-                type="button"
-                onClick={handleContinue}
-                className="btn-secondary font-mono"
-              >
-                Continue to download
-              </button>
-            </div>
+                Before you download
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-text-secondary sm:text-base">
+                Please consider donating — I&apos;m a single developer working hard on this project,
+                the app, and this website. If you can&apos;t or prefer not to, that&apos;s totally
+                okay!
+              </p>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
+                <Link
+                  href="/donate"
+                  className="btn-primary inline-flex items-center justify-center font-mono"
+                  onClick={onClose}
+                >
+                  Donate
+                </Link>
+                <button type="button" onClick={handleContinue} className="btn-secondary font-mono">
+                  Continue to download
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         </>

@@ -28,14 +28,14 @@ export default function CustomCursor() {
       const isFinePointer = window.matchMedia("(pointer: fine)").matches;
       setIsDesktop(isFinePointer);
     };
-    
+
     checkDesktop();
     window.addEventListener("resize", checkDesktop);
 
     const updateCursor = (e: MouseEvent) => {
       cursorX.set(e.clientX);
       cursorY.set(e.clientY);
-      
+
       setTimeout(() => {
         trailX.set(e.clientX);
         trailY.set(e.clientY);
@@ -63,10 +63,10 @@ export default function CustomCursor() {
           x: trailXTransformed,
           y: trailYTransformed,
         }}
-        className="fixed top-0 left-0 w-12 h-12 pointer-events-none z-[9999]"
+        className="pointer-events-none fixed left-0 top-0 z-[9999] h-12 w-12"
       >
-        <div 
-          className="w-full h-full rounded-full border border-accent/40 bg-accent/15 blur-md"
+        <div
+          className="h-full w-full rounded-full border border-accent/40 bg-accent/15 blur-md"
           style={{
             boxShadow: `0 0 20px rgba(46, 242, 162, 0.2), 
                        0 0 40px rgba(46, 242, 162, 0.1),
@@ -74,17 +74,17 @@ export default function CustomCursor() {
           }}
         />
       </motion.div>
-      
+
       {/* Main cursor */}
       <motion.div
         style={{
           x: cursorXTransformed,
           y: cursorYTransformed,
         }}
-        className="fixed top-0 left-0 w-3 h-3 pointer-events-none z-[9999]"
+        className="pointer-events-none fixed left-0 top-0 z-[9999] h-3 w-3"
       >
-        <div 
-          className="w-full h-full rounded-full bg-accent"
+        <div
+          className="h-full w-full rounded-full bg-accent"
           style={{
             boxShadow: `0 0 10px rgba(46, 242, 162, 0.8),
                        0 0 20px rgba(46, 242, 162, 0.4)`,
@@ -94,4 +94,3 @@ export default function CustomCursor() {
     </>
   );
 }
-

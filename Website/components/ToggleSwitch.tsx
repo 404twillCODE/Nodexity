@@ -31,9 +31,7 @@ export default function ToggleSwitch({
       />
       <span
         className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-border shadow-sm transition-transform ${
-          checked
-            ? "translate-x-5 bg-accent"
-            : "translate-x-0.5 bg-text-muted"
+          checked ? "translate-x-5 bg-accent" : "translate-x-0.5 bg-text-muted"
         }`}
       />
     </label>
