@@ -1,7 +1,7 @@
 //! Ported from `java-runtime.js`.
 use crate::config::Store;
 use serde::Serialize;
-use std::{env, path::PathBuf, process::Command};
+use std::{collections::BTreeMap, env, path::PathBuf, process::Command};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Runtime {
@@ -87,9 +87,25 @@ pub fn required_major(server_type: &str, version: &str) -> u32 {
     }
 }
 
+/// The versions the newest installed Java is too old for, with the Java each one needs.
+/// Empty when no Java is installed at all: that is reported on its own.
+pub fn too_new(server_type: &str, versions: &[String], installed: u32) -> BTreeMap<String, u32> {
+    versions.iter()
+        .map(|v| (v.clone(), required_major(server_type, v)))
+        .filter(|(_, needed)| installed > 0 && *needed > installed)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{parse_version, required_major};
+    use super::{parse_version, required_major, too_new};
+
+    #[test]
+    fn marks_versions_this_java_cannot_run() {
+        let list: Vec<String> = ["26.1", "1.21.1", "1.16.5"].map(String::from).to_vec();
+        assert_eq!(too_new("paper", &list, 21).into_iter().collect::<Vec<_>>(), [("26.1".to_string(), 25)]);
+        assert!(too_new("paper", &list, 25).is_empty() && too_new("paper", &list, 0).is_empty());
+    }
 
     #[test]
     fn knows_what_each_server_needs() {

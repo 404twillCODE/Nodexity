@@ -1,5 +1,6 @@
 //! The create / import dialog: its state and what its buttons do. Markup is in `create_view`.
 //! Work carries on if the dialog is removed, so everything after an `await` uses `try_` access.
+use crate::javafit;
 use crate::{api, state::{use_app, App}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
@@ -43,6 +44,8 @@ pub struct Dialog {
     pub preset: RwSignal<Preset>,
     pub preset_version: RwSignal<Option<String>>,
     pub preset_versions: RwSignal<Vec<String>>,
+    pub preset_needs: RwSignal<javafit::Needs>,
+    pub needs: RwSignal<javafit::Needs>,
     pub preset_loading: RwSignal<bool>,
     pub preset_error: RwSignal<Option<String>>,
 }
@@ -85,6 +88,8 @@ impl Dialog {
             preset: RwSignal::new(Preset::PaperPlugins),
             preset_version: RwSignal::new(None),
             preset_versions: RwSignal::new(Vec::new()),
+            preset_needs: RwSignal::new(Default::default()),
+            needs: RwSignal::new(Default::default()),
             preset_loading: RwSignal::new(false),
             preset_error: RwSignal::new(None),
         }
@@ -129,9 +134,11 @@ impl Dialog {
             match fetch_versions(kind).await {
                 // Newest first, so the first one is selected.
                 Ok(list) if !list.is_empty() => {
+                    let needs = javafit::needs(kind, &list).await;
                     if self.version.try_get_untracked() == Some(None) {
-                        self.version.try_set(list.first().cloned());
+                        self.version.try_set(javafit::best(&list, &needs));
                     }
+                    self.needs.try_set(needs);
                     self.versions.try_set(list);
                 }
                 _ => {
@@ -151,7 +158,9 @@ impl Dialog {
         spawn_local(async move {
             match fetch_versions(kind).await {
                 Ok(list) => {
-                    self.preset_version.try_set(list.first().cloned());
+                    let needs = javafit::needs(kind, &list).await;
+                    self.preset_version.try_set(javafit::best(&list, &needs));
+                    self.preset_needs.try_set(needs);
                     self.preset_versions.try_set(list);
                 }
                 Err(_) => {

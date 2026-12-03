@@ -1,4 +1,5 @@
 //! The setup wizard.
+use crate::javafit;
 use super::SetupProgress;
 use crate::{api, parts::ToggleSwitch};
 use leptos::{html, logging, prelude::*, task::spawn_local};
@@ -140,6 +141,7 @@ struct Wizard {
     preset_name: RwSignal<String>,
     preset_version: RwSignal<Option<String>>,
     preset_versions: RwSignal<Vec<String>>,
+    preset_needs: RwSignal<javafit::Needs>,
     preset_loading: RwSignal<bool>,
     preset_error: RwSignal<Option<String>>,
     preset_ram: RwSignal<u32>,
@@ -176,6 +178,7 @@ impl Wizard {
             preset_name: RwSignal::new(String::new()),
             preset_version: RwSignal::new(None),
             preset_versions: RwSignal::new(Vec::new()),
+            preset_needs: RwSignal::new(Default::default()),
             preset_loading: RwSignal::new(false),
             preset_error: RwSignal::new(None),
             preset_ram: RwSignal::new(4),
@@ -255,7 +258,12 @@ impl Wizard {
             }
             match found {
                 Ok(versions) => {
-                    let first = versions.first().cloned();
+                    let needs = javafit::needs(kind, &versions).await;
+                    if self.version_request.try_get_value() != Some(request) {
+                        return;
+                    }
+                    let first = javafit::best(&versions, &needs);
+                    self.preset_needs.try_set(needs);
                     self.preset_versions.try_set(versions);
                     self.preset_version.try_set(first);
                 }
@@ -521,7 +529,7 @@ impl Wizard {
                             {move || self.preset_versions.get().into_iter().map(|version| {
                                 let this = version.clone();
                                 view! {
-                                    <option value=version.clone() prop:selected=move || self.preset_version.with(|v| v.as_deref() == Some(this.as_str()))>{version.clone()}</option>
+                                    <option value=version.clone() prop:selected=move || self.preset_version.with(|v| v.as_deref() == Some(this.as_str()))>{self.preset_needs.with(|n| javafit::label(&version, n))}</option>
                                 }
                             }).collect_view()}
                         </select>

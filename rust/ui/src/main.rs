@@ -4,6 +4,7 @@ mod app;
 mod detail;
 mod discord;
 mod graph;
+mod javafit;
 mod parts;
 mod servers;
 mod settings;

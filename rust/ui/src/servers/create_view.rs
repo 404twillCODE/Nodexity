@@ -1,4 +1,5 @@
 //! Markup of the create / import dialog.
+use crate::javafit;
 use super::create::{Dialog, Preset};
 use crate::setup::SetupProgress;
 use leptos::{portal::Portal, prelude::*};
@@ -238,7 +239,8 @@ fn preset_step(d: Dialog) -> impl IntoView {
                                     list.into_iter().map(|v| {
                                         let value = v.clone();
                                         let mine = v.clone();
-                                        view! { <option value=value prop:selected=move || d.preset_version.with(|p| p.as_ref() == Some(&mine))>{v}</option> }
+                                        let shown = d.preset_needs.with(|n| javafit::label(&v, n));
+                                        view! { <option value=value prop:selected=move || d.preset_version.with(|p| p.as_ref() == Some(&mine))>{shown}</option> }
                                     }).collect_view().into_any()
                                 }
                             }}
@@ -438,6 +440,7 @@ fn version_button(d: Dialog, version: String, latest: bool) -> impl IntoView {
             style="pointer-events: auto">
             <div class="flex flex-col items-center gap-1">
                 <span>{version.clone()}</span>
+                {d.needs.with_untracked(|n| n.get(&version).copied()).map(|java| view! { <span class="text-[10px] text-yellow-400">"Needs Java "{java}</span> })}
                 {compatibility(&version).filter(|_| proxy).map(|text| view! { <span class="text-[10px] text-text-muted opacity-75">{text}</span> })}
             </div>
             {latest.then(|| view! { <span class="absolute -top-1 -right-1 bg-accent text-background text-[10px] px-1.5 py-0.5 rounded font-mono">"LATEST"</span> })}

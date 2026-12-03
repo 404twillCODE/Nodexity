@@ -22,6 +22,11 @@ fn check_java(store: State<Arc<Store>>) -> Value {
     json!({ "installed": found.is_some(), "version": found.map(|r| r.version) })
 }
 
+#[tauri::command(async)]
+fn java_needs(store: State<Arc<Store>>, kind: String, versions: Vec<String>) -> Value {
+    json!(java::too_new(&kind, &versions, java::newest(&store).map_or(0, |r| r.major)))
+}
+
 #[tauri::command]
 fn is_setup_complete(store: State<Arc<Store>>) -> bool {
     store.is_setup_complete()
@@ -226,7 +231,7 @@ fn main() {
         .manage(updates::Updates::default())
         .on_window_event(desktop::window_event)
         .invoke_handler(tauri::generate_handler![
-            check_java, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
+            check_java, java_needs, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
             find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,
