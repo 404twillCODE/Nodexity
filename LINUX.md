@@ -43,21 +43,15 @@ wsl -d Ubuntu -u root --exec /bin/bash /mnt/c/path/to/Nodexity/tests/linux/all.s
 Never use WSLg's visible display: a WSLg window makes Windows play sounds. The scripts always use their own Xvfb.
 Build in the Linux filesystem (the scripts use `/opt`).
 
-## Last result: commit `1394f34` (0.3.1, Leptos screens), Ubuntu 26.04 in WSL, Xvfb
+## Last result: commit `6a0f5ff` (0.4.0), Ubuntu 26.04 in WSL, Xvfb
 
-Passed in `en_US.UTF-8`: 37 of 39 steps, and all 6 update checks. Covered: first-run setup, create, start,
-console, stop, restart, force stop, plugins, world delete, text and NBT editing, game settings, memory,
-settings, close prompt, tray (show, quit), minimize to tray, title bar, updates with FUSE and extract-and-run
+All passed: unit tests, AppImage build, smoke check, all 40 screen steps in `en_US.UTF-8` and again in `LANG=C`,
+and all 6 update checks. Covered: first-run setup, create, start, console, stop, restart, force stop, plugins,
+world delete, text and NBT editing, game settings, memory, settings, close prompt, tray (show, quit), minimize to
+tray, title bar, SIGTERM with a running server, delete server, reset setup, updates with FUSE and extract-and-run
 (bad checksum refused).
 
-Open problems found:
-
-1. Deleting a server and "Reset setup" do nothing: `tauri-plugin-dialog` replaces `window.confirm` with a
-   promise, which Rust reads as "no". Reset setup was found by reading the code, not by clicking.
-2. With `LANG=C` or `C.UTF-8` the page reports `invalid language tag: C`; with `C` the console stays empty.
-3. SIGTERM with a running server ends the app and leaves Java running.
-4. The setup wizard's button text is green on green on hover.
-5. Developer settings show a wrong config path with a backslash.
+No open Linux problems are known from these tests.
 
 Not tested: real desktops and Wayland, ARM64, other distros by hand, file dialogs, web links, start at login,
-Discord bot, mods, backups, importing a server.
+Discord bot, mods, backups, importing a server, Ctrl+C in a terminal.
