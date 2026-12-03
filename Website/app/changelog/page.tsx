@@ -4,6 +4,16 @@ const changelogEntries = [
   {
     date: "2026-12",
     badge: "App",
+    title: "Nodexity 0.6.0",
+    items: [
+      "File editor: colouring, find and replace, and a warning before saving a broken file",
+      "Game settings show defaults and refuse unusable numbers",
+      "Plugin versions and descriptions, and disk use per server",
+    ],
+  },
+  {
+    date: "2026-12",
+    badge: "App",
     title: "Nodexity 0.5.0",
     items: [
       "Create, switch, rename, back up and restore worlds",

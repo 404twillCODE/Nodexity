@@ -9,13 +9,7 @@ The app is written in Rust (Tauri backend, Leptos screens) for Windows, macOS an
 ### Next
 - Test on a real Mac and on a real Linux desktop (so far: WSL, and a start check on macOS)
 - Sign updates with a private key, and sign the Windows and Mac downloads
-- An automated self-test for the Rust app
-
-### Once described on the website, not built
-- File editor: syntax highlighting, search and replace, checking files before saving
-- Game settings: checking values and showing defaults
-- Disk use shown per server
-- Installed plugin version and description in the list
+- Extend the self-test to servers, downloads, setup and updates
 
 ### Ideas
 - Restore a server from its automatic backups

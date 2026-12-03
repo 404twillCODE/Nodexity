@@ -2,6 +2,15 @@
 
 Newest first, plain words.
 
+## 0.6.0
+- File editor: configuration files are coloured, you can find and replace text, and you are warned before saving a file that looks broken (JSON, YAML, TOML or properties). You can still save it anyway.
+- Game settings show Minecraft's defaults and will not save an unusable number or port.
+- Plugins and mods show their version and description.
+- The Advanced tab shows how much disk space the server uses.
+- A damaged data file is now reported, instead of Nodexity looking like it was never set up.
+- What was checked: the new screens on Windows and on Linux (in WSL), and an automatic click-through on Windows, macOS and Linux that now runs with every release.
+- Not checked yet: anything on a real Mac or a real Linux desktop by hand.
+
 ## 0.5.0
 - Worlds: you can now create a new world (with an optional seed), switch between worlds, rename them, back them up and restore a backup. The Overworld, Nether and End are handled together. Stop the server first.
 - Plugins and mods: you can turn them off and on without deleting them, check Modrinth for updates and update them. Only full releases are offered.

@@ -80,6 +80,7 @@ const features = [
       "Enable and disable without deleting",
       "Check for updates and update (full releases only)",
       "Open a plugin's configuration files",
+      "Version and description of what is installed",
       "Mods for Fabric and Forge servers",
     ],
   },
@@ -90,6 +91,8 @@ const features = [
     details: [
       "Browse the server folder",
       "Edit and save text files",
+      "Colouring, find and replace",
+      "A warning before saving a broken file",
       "Edit NBT data files",
       "Hex view for other binary files",
     ],
@@ -101,7 +104,7 @@ const features = [
     details: [
       "CPU use per server",
       "RAM use per server (MB and GB)",
-      "Total disk use",
+      "Disk use per server and in total",
       "Totals across all servers",
       "Graphs of up to the last hour",
     ],
@@ -111,7 +114,8 @@ const features = [
     description: "A form for server.properties, so you do not have to edit the text by hand.",
     details: [
       "Grouped settings with search",
-      "Help text for common settings",
+      "Help text and defaults for common settings",
+      "Unusable numbers and ports are refused",
       "Save changes; they apply after a restart",
     ],
   },
