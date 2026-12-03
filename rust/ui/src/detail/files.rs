@@ -70,6 +70,10 @@ struct Editor {
     /// A load number and the format, so each loaded tree is drawn afresh.
     nbt_format: RwSignal<Option<(u32, String)>>,
     loads: StoredValue<u32>,
+    /// Which file is being shown, so a slow reply for an earlier one is thrown away.
+    ticket: StoredValue<u32>,
+    /// True once what is on screen really came from the file. Nothing can be edited before that.
+    loaded: RwSignal<bool>,
 }
 
 impl Editor {
@@ -78,6 +82,8 @@ impl Editor {
     }
 
     fn clear(&self) {
+        self.ticket.update_value(|t| *t += 1);
+        self.loaded.set(false);
         self.editing.set(false);
         self.content.set(String::new());
         self.base64.set(None);
@@ -87,13 +93,18 @@ impl Editor {
         self.nbt.set(Value::Null);
     }
 
-    async fn read_bytes(self, path: String) {
+    fn current(&self, ticket: u32) -> bool {
+        self.ticket.try_get_value() == Some(ticket)
+    }
+
+    async fn read_bytes(self, path: String, ticket: u32) {
         let Some(server) = self.server.try_get_value() else { return };
         let result = api::reply("read_server_file_binary", json!({ "serverName": server, "filePath": path })).await;
-        if result["success"] == true {
-            if let Some(content) = result["contentBase64"].as_str().filter(|c| !c.is_empty()) {
+        if result["success"] == true && self.current(ticket) {
+            if let Some(content) = result["contentBase64"].as_str() {
                 self.base64.try_set(Some(content.to_string()));
                 self.gzipped.try_set(result["wasGzipped"] == true);
+                self.loaded.try_set(true);
             }
         }
     }
@@ -104,22 +115,28 @@ impl Editor {
         let binary = is_binary_name(name);
         self.binary.set(binary);
         let args = self.args(&path);
+        let ticket = self.ticket.get_value();
         spawn_local(async move {
             if binary {
                 let mut result = api::reply("read_server_file_nbt", args).await;
+                if !self.current(ticket) {
+                    return;
+                }
                 let format = result["type"].as_str().unwrap_or("").to_string();
                 if result["success"] == true && result["parsed"].is_object() && !format.is_empty() {
                     let Some(load) = self.loads.try_get_value() else { return };
                     self.loads.set_value(load + 1);
                     self.nbt.try_set(result["parsed"].take());
                     self.nbt_format.try_set(Some((load + 1, format)));
+                    self.loaded.try_set(true);
                 } else {
-                    self.read_bytes(path).await;
+                    self.read_bytes(path, ticket).await;
                 }
             } else {
                 let result = api::reply("read_server_file", args).await;
-                if result["success"] == true {
+                if result["success"] == true && self.current(ticket) {
                     self.content.try_set(result["content"].as_str().unwrap_or("").to_string());
+                    self.loaded.try_set(true);
                 }
             }
         });
@@ -127,6 +144,9 @@ impl Editor {
 
     fn save(self, app: App) {
         let Some(path) = self.selected.get_untracked() else { return };
+        if !self.loaded.get_untracked() {
+            return;
+        }
         self.saving.set(true);
         let mut args = self.args(&path);
         let mut new_base64 = None;
@@ -181,6 +201,8 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
         nbt: RwSignal::new(Value::Null),
         nbt_format: RwSignal::new(None),
         loads: StoredValue::new(0),
+        ticket: StoredValue::new(0),
+        loaded: RwSignal::new(false),
     };
     let current = RwSignal::new(initial_path);
     let files = RwSignal::new(Vec::<Value>::new());
@@ -252,8 +274,9 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
         view! {
             <button on:click=move |_| {
                     ed.nbt_format.set(None);
+                    ed.loaded.set(false);
                     if let Some(path) = ed.selected.get_untracked() {
-                        spawn_local(ed.read_bytes(path));
+                        spawn_local(ed.read_bytes(path, ed.ticket.get_value()));
                     }
                 }
                 class="btn-secondary text-xs px-3 py-1 press">"VIEW AS HEX"</button>
@@ -283,7 +306,8 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
                     }
                     ed.editing.set(true);
                 }
-                class="btn-secondary text-xs px-3 py-1 press">"EDIT"</button>
+                disabled=move || !ed.loaded.get()
+                class="btn-secondary text-xs px-3 py-1 press disabled:opacity-50">"EDIT"</button>
         }.into_any()
     };
 

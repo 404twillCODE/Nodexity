@@ -53,8 +53,8 @@ pub struct App {
     user_stops: StoredValue<HashMap<String, f64>>,
     notified: StoredValue<HashMap<String, f64>>,
     next_toast: StoredValue<u32>,
-    /// Counts saves, so an older reply never overwrites newer typing.
-    saves: StoredValue<u32>,
+    /// Saves still waiting for their reply. Older values must not overwrite newer typing.
+    saving: StoredValue<u32>,
 }
 
 impl App {
@@ -68,7 +68,7 @@ impl App {
             user_stops: StoredValue::new(HashMap::new()),
             notified: StoredValue::new(HashMap::new()),
             next_toast: StoredValue::new(0),
-            saves: StoredValue::new(0),
+            saving: StoredValue::new(0),
         }
     }
 
@@ -84,14 +84,13 @@ impl App {
                 all.extend(new.clone());
             }
         });
-        let saves = self.saves;
-        let mine = saves.get_value() + 1;
-        saves.set_value(mine);
+        let saving = self.saving;
+        saving.update_value(|n| *n += 1);
         spawn_local(async move {
-            if let Ok(saved) = api::call::<Value>("save_app_settings", json!({ "settings": changes })).await {
-                if saves.try_get_value() == Some(mine) {
-                    settings.try_set(saved);
-                }
+            let reply = api::call::<Value>("save_app_settings", json!({ "settings": changes })).await;
+            saving.try_update_value(|n| *n -= 1);
+            if let (Ok(saved), Some(0)) = (reply, saving.try_get_value()) {
+                settings.try_set(saved);
             }
         });
     }
@@ -177,7 +176,11 @@ impl App {
             let loaded = api::call::<Value>("get_app_settings", json!({})).await.unwrap_or(json!({}));
             self.settings.set(loaded);
         });
-        api::listen("app-settings-updated", move |updated| { self.settings.try_set(updated); });
+        api::listen("app-settings-updated", move |updated| {
+            if self.saving.try_get_value() == Some(0) {
+                self.settings.try_set(updated);
+            }
+        });
         self.check_java();
         let timer = StoredValue::new_local(None::<IntervalHandle>);
         let rate = Memo::new(move |_| self.settings.with(|s| s["statusRefreshRate"].as_f64().unwrap_or(2.0).clamp(1.0, 10.0)));
