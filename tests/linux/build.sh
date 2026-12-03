@@ -2,6 +2,9 @@
 # Tests and builds the AppImage from committed files, then runs the smoke check and the self-test on Xvfb.
 #   bash tests/linux/build.sh [SOURCE]     (git URL or local repo)
 # Output: /opt/nodexity-rust-target/release/bundle/appimage, logs in /opt/nodexity-rust-test/out
+# No window on the Windows desktop: WSL offers its own display (WSLg), so drop it. Anything graphical runs on Xvfb.
+unset WAYLAND_DISPLAY DISPLAY; export GDK_BACKEND=x11 XDG_RUNTIME_DIR=$(mktemp -d /var/tmp/nodexity-run.XXXX)
+trap 'rm -rf "$XDG_RUNTIME_DIR"' EXIT
 set -uo pipefail; renice -n 10 $$ >/dev/null; export CARGO_BUILD_JOBS=6 RAYON_NUM_THREADS=6
 export PATH=/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 SRC="${1:-https://github.com/404twillCODE/Nodexity.git}"
