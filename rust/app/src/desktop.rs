@@ -95,6 +95,16 @@ fn hide_to_tray(window: &Window) {
     let _ = window.hide();
 }
 
+/// The title bar's minimize button. Linux on Wayland does not tell an app it was minimized, so
+/// the tray setting is honoured here rather than only on the window event.
+pub fn minimize(window: &Window) -> tauri::Result<()> {
+    if setting(window.app_handle(), "minimizeToTray") {
+        hide_to_tray(window);
+        return Ok(());
+    }
+    window.minimize()
+}
+
 pub fn window_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     if app.state::<Quitting>().0.load(Ordering::SeqCst) {

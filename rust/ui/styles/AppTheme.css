@@ -7,6 +7,9 @@
 .app-titlebar .titlebar-btn { width: 34px; height: 28px; border-radius: 5px; }
 .app-titlebar .titlebar-btn:hover { background: #ffffff08; }
 .app-titlebar .titlebar-btn--close:hover { background: #b2473925; }
+.app-titlebar.setup-strip { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 32px; padding: 0 8px; justify-content: flex-end; background: transparent; border: 0; }
+.app-titlebar.setup-strip > div:first-child { display: none; }
+.app-titlebar.setup-strip .titlebar-btn { color: #d2d2d2; }
 .app-sidebar { display: flex; flex-direction: column; height: 100%; overflow: hidden; flex-shrink: 0; border-right: 1px solid #363636; background: linear-gradient(160deg, #222222, #181818 70%); }
 .app-workspace-label { display: flex; align-items: center; gap: 11px; min-height: 96px; padding: 24px 22px; }
 .app-workspace-icon { display: grid; place-items: center; width: 33px; height: 33px; flex-shrink: 0; color: #c8c8c8; font-size: 27px; border: 1px solid #4e4e4e; border-radius: 10px; background: #2ef2a206; }

@@ -44,7 +44,7 @@ const child = spawn(app, [], {
     NODEXITY_SELFTEST: "1",
     NODEXITY_DATA_DIR: data,
     WEBVIEW2_USER_DATA_FOLDER: path.join(work, "wv"),
-    // No GPU: overlays such as RivaTuner hook it and can crash the web view mid-test.
+    // No GPU, to keep test runs light. This does not stop overlay hooks (see NODEXITY-NOTES.md).
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--mute-audio --disable-gpu",
   },
 });

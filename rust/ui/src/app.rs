@@ -168,6 +168,8 @@ pub fn Root() -> impl IntoView {
             3 => view! { <setup::Options on_complete=Callback::new(move |()| complete.set(Some(true))) /> }.into_any(),
             _ => view! { <Workspace /> }.into_any(),
         }}
+        // Without this the first-run screens cannot be moved, minimized or closed.
+        {move || (screen.get() < 4).then(|| view! { <TitleBar strip=true /> })}
         <ClosePrompt />
     }
 }

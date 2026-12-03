@@ -139,7 +139,7 @@ fn get_server_config(store: State<Arc<Store>>, server_name: String) -> Value {
 #[tauri::command]
 fn window_action(window: tauri::WebviewWindow, action: String) -> Reply<()> {
     match action.as_str() {
-        "minimize" => window.minimize(),
+        "minimize" => desktop::minimize(&window.as_ref().window()),
         "maximize" if window.is_maximized().map_err(text)? => window.unmaximize(),
         "maximize" => window.maximize(),
         "close" => window.close(),

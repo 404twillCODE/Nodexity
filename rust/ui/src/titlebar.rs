@@ -7,9 +7,12 @@ fn action(name: &str) {
 }
 
 #[component]
-pub fn TitleBar() -> impl IntoView {
+pub fn TitleBar(
+    /// Only a slim strip with the window buttons, over screens that have their own heading.
+    #[prop(optional)] strip: bool,
+) -> impl IntoView {
     view! {
-        <div class="app-titlebar h-10 bg-background-secondary border-b border-border flex items-center justify-between px-4 -webkit-app-region-drag">
+        <div class:setup-strip=strip class="app-titlebar h-10 bg-background-secondary border-b border-border flex items-center justify-between px-4 -webkit-app-region-drag">
             <div class="flex items-center gap-2.5 -webkit-app-region-drag">
                 <span class="app-brand-mark" aria-hidden="true">"N"</span>
                 <span class="text-xs font-mono text-text-secondary tracking-[0.2em]">"NODEXITY"</span>
