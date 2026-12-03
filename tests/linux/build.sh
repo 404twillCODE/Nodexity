@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests and builds the AppImage from committed files, then runs the smoke check on Xvfb.
+# Tests and builds the AppImage from committed files, then runs the smoke check and the self-test on Xvfb.
 #   bash tests/linux/build.sh [SOURCE]     (git URL or local repo)
 # Output: /opt/nodexity-rust-target/release/bundle/appimage, logs in /opt/nodexity-rust-test/out
 set -uo pipefail; renice -n 10 $$ >/dev/null; export CARGO_BUILD_JOBS=6 RAYON_NUM_THREADS=6
@@ -20,3 +20,8 @@ T=$(mktemp -d /var/tmp/nodexity-home.XXXX)
 HOME=$T NODEXITY_DATA_DIR=$T/data NODEXITY_SMOKE_FILE=$O/smoke.json timeout 120 xvfb-run -a "$APP" >$O/smoke.log 2>&1
 rm -rf $T
 grep -qi nodexity $O/smoke.json 2>/dev/null && echo "OK: smoke" || { echo "FAIL: smoke"; tail $O/smoke.log; exit 1; }
+# The self-test of tests/selftest (see SELFTEST.md), with its own throwaway data and home.
+T=$(mktemp -d /var/tmp/nodexity-home.XXXX)
+HOME=$T TMPDIR=$T PULSE_SERVER=none timeout 300 xvfb-run -a node $W/repo/tests/selftest/run.mjs "$APP" $T/work >$O/selftest.log 2>&1; R=$?
+rm -rf $T
+[ $R = 0 ] && echo "OK: self-test ($(grep '^PASS' $O/selftest.log | sort -u | wc -l) steps)" || { echo "FAIL: self-test"; grep -E '^(PASS|FAIL|Self-test)' $O/selftest.log || tail $O/selftest.log; exit 1; }
