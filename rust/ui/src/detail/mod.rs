@@ -2,6 +2,7 @@
 mod advanced;
 mod console;
 mod code;
+mod typing;
 mod console_utils;
 mod files;
 mod mods;

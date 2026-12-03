@@ -1,4 +1,5 @@
 //! The text editor: coloured text drawn behind a see-through text box, with find and replace.
+use super::typing::{self, History};
 use leptos::{html, prelude::*};
 use wasm_bindgen::JsCast;
 
@@ -240,14 +241,24 @@ pub fn CodeEditor(
         });
     };
     // After typing, the sheet has to be as big as the text and the cursor has to be in view.
-    let follow = move |text: web_sys::HtmlTextAreaElement| {
+    // `forward` says which end of a selection is the moving one.
+    let follow = move |text: web_sys::HtmlTextAreaElement, forward: bool| {
         request_animation_frame(move || {
             if text.scroll_width() > text.client_width() {
                 wide.set(text.scroll_width() + 8);
             }
             let Some(area) = scroller.get_untracked() else { return };
-            let at = text.selection_start().ok().flatten().unwrap_or(0) as usize;
-            let line = text.value().encode_utf16().take(at).filter(|&u| u == 10).count() as i32;
+            let end = if forward { text.selection_end() } else { text.selection_start() };
+            let at = end.ok().flatten().unwrap_or(0) as usize;
+            let units: Vec<u16> = text.value().encode_utf16().collect();
+            let at = at.min(units.len());
+            let line = units[..at].iter().filter(|&&u| u == 10).count() as i32;
+            // At the end of the longest line, the very end of the sheet has to show.
+            let column = at - units[..at].iter().rposition(|&u| u == 10).map_or(0, |i| i + 1);
+            let longest = units.split(|&u| u == 10).map(<[u16]>::len).max().unwrap_or(0);
+            if column == longest && units.get(at).is_none_or(|&u| u == 10) && area.scroll_width() > area.client_width() && longest > 40 {
+                area.set_scroll_left(area.scroll_width());
+            }
             let (top, bottom) = (line * LINE + 16, line * LINE + 16 + LINE);
             if bottom > area.scroll_top() + area.client_height() {
                 area.set_scroll_top(bottom - area.client_height());
@@ -257,6 +268,64 @@ pub fn CodeEditor(
         });
     };
     let text_box = NodeRef::<html::Textarea>::new();
+
+    // Undo of its own: not every system's text box has one, and none keeps Replace.
+    let history = StoredValue::new(History::default());
+    let last = StoredValue::new(content.get_untracked());
+    Effect::new(move |_| {
+        let now = content.get();
+        let editing = editing.get();
+        let before = last.get_value();
+        if !editing {
+            history.update_value(History::clear);
+        } else if before != now {
+            history.update_value(|h| h.changed(before, js_sys::Date::now()));
+        }
+        last.set_value(now);
+    });
+    let step_back = move |text: web_sys::HtmlTextAreaElement, redo: bool| {
+        let current = content.get_untracked();
+        let mut found = None;
+        history.update_value(|h| found = if redo { h.redo(&current) } else { h.undo(&current) });
+        let Some(found) = found else { return };
+        let cursor = typing::changed_end(&current, &found);
+        // Set first, so the effect above does not take this for typing.
+        last.set_value(found.clone());
+        text.set_value(&found);
+        content.set(found);
+        let _ = text.set_selection_range(cursor, cursor);
+        follow(text, true);
+    };
+    let keys = move |e: web_sys::KeyboardEvent| {
+        let text = event_target::<web_sys::HtmlTextAreaElement>(&e);
+        let key = e.key();
+        let command = (e.ctrl_key() || e.meta_key()) && !e.alt_key();
+        if command && editing.get_untracked() && (key.eq_ignore_ascii_case("z") || key.eq_ignore_ascii_case("y")) {
+            e.prevent_default();
+            step_back(text, key.eq_ignore_ascii_case("y") || e.shift_key());
+        } else if (key == "PageUp" || key == "PageDown") && !command && !e.alt_key() {
+            let Some(area) = scroller.get_untracked() else { return };
+            e.prevent_default();
+            let page = (area.client_height() / LINE - 1).max(1);
+            let down = key == "PageDown";
+            let start = text.selection_start().ok().flatten().unwrap_or(0);
+            let end = text.selection_end().ok().flatten().unwrap_or(start);
+            let backwards = text.selection_direction().ok().flatten().as_deref() == Some("backward");
+            let (anchor, moving) = if start == end {
+                (start, start)
+            } else if backwards {
+                (end, start)
+            } else {
+                (start, end)
+            };
+            let to = typing::page_move(&text.value(), moving, if down { page } else { -page });
+            let anchor = if e.shift_key() { anchor } else { to };
+            let direction = if to < anchor { "backward" } else { "forward" };
+            let _ = text.set_selection_range_with_direction(anchor.min(to), anchor.max(to), direction);
+            area.set_scroll_top((area.scroll_top() + if down { page * LINE } else { -page * LINE }).max(0));
+            follow(text, to >= anchor);
+        }
+    };
     // A file may arrive already wider than expected.
     Effect::new(move |_| {
         content.track();
@@ -368,8 +437,9 @@ pub fn CodeEditor(
                         prop:value=move || content.get()
                         on:input=move |e| {
                             content.set(event_target_value(&e));
-                            follow(event_target::<web_sys::HtmlTextAreaElement>(&e));
+                            follow(event_target::<web_sys::HtmlTextAreaElement>(&e), true);
                         }
+                        on:keydown=keys
                         on:scroll=move |e| {
                             let area = event_target::<web_sys::Element>(&e);
                             shift.set((area.scroll_left(), area.scroll_top()));

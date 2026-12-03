@@ -35,6 +35,12 @@
   }
 
   /* Linux repaints for it all the time: most of a CPU core without 3D, even one step a second. */
+  @media (prefers-reduced-motion: reduce) {
+    body::before {
+      animation: none;
+    }
+  }
+
   html[data-linux] body::before {
     animation: none;
   }

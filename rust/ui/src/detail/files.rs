@@ -1,5 +1,5 @@
 //! File browser and editor: text, hex and NBT.
-use super::{code::CodeEditor, nbt::NbtEditor};
+use super::{code::CodeEditor, nbt::NbtEditor, typing};
 use crate::{api, state::{use_app, App, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
@@ -61,6 +61,8 @@ struct Editor {
     server: StoredValue<String>,
     selected: RwSignal<Option<String>>,
     content: RwSignal<String>,
+    /// The file on disk has Windows line endings.
+    crlf: StoredValue<bool>,
     base64: RwSignal<Option<String>>,
     hex: RwSignal<String>,
     editing: RwSignal<bool>,
@@ -140,7 +142,9 @@ impl Editor {
             } else {
                 let result = api::reply("read_server_file", args).await;
                 if result["success"] == true && self.current(ticket) {
-                    self.content.try_set(result["content"].as_str().unwrap_or("").to_string());
+                    let (text, crlf) = typing::from_file(result["content"].as_str().unwrap_or(""));
+                    self.crlf.try_set_value(crlf);
+                    self.content.try_set(text);
                     self.loaded.try_set(true);
                 }
             }
@@ -202,7 +206,7 @@ impl Editor {
             new_base64 = Some(content);
             "write_server_file_binary"
         } else {
-            args["content"] = json!(self.content.get_untracked());
+            args["content"] = json!(typing::to_file(&self.content.get_untracked(), self.crlf.get_value()));
             "write_server_file"
         };
         spawn_local(async move {
@@ -229,6 +233,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
         server: StoredValue::new(server_name),
         selected: RwSignal::new(None),
         content: RwSignal::new(String::new()),
+        crlf: StoredValue::new(false),
         base64: RwSignal::new(None),
         hex: RwSignal::new(String::new()),
         editing: RwSignal::new(false),
