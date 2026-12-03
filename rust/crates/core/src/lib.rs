@@ -1,5 +1,6 @@
 //! Nodexity backend without any UI toolkit, ported from `App/Minecraft/electron/modules`.
 pub mod addons;
+pub mod check;
 pub mod config;
 pub mod discord;
 pub mod files;

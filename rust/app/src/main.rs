@@ -17,6 +17,11 @@ fn text<E: std::fmt::Display>(e: E) -> String {
 }
 
 #[tauri::command(async)]
+fn check_text(file_name: String, content: String) -> Option<String> {
+    nodexity_core::check::problem(&file_name, &content)
+}
+
+#[tauri::command(async)]
 fn check_java(store: State<Arc<Store>>) -> Value {
     let found = java::newest(&store);
     json!({ "installed": found.is_some(), "version": found.map(|r| r.version) })
@@ -231,7 +236,7 @@ fn main() {
         .manage(updates::Updates::default())
         .on_window_event(desktop::window_event)
         .invoke_handler(tauri::generate_handler![
-            check_java, java_needs, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
+            check_text, check_java, java_needs, is_setup_complete, get_app_settings, save_app_settings, complete_setup,
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
             find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,

@@ -1,5 +1,5 @@
 //! File browser and editor: text, hex and NBT.
-use super::nbt::NbtEditor;
+use super::{code::CodeEditor, nbt::NbtEditor};
 use crate::{api, state::{use_app, App, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
@@ -76,6 +76,8 @@ struct Editor {
     ticket: StoredValue<u32>,
     /// True once what is on screen really came from the file. Nothing can be edited before that.
     loaded: RwSignal<bool>,
+    /// What looked wrong when Save was pressed, and the text it was said about.
+    warning: RwSignal<Option<(String, String)>>,
 }
 
 impl Editor {
@@ -87,6 +89,7 @@ impl Editor {
         self.ticket.update_value(|t| *t += 1);
         self.loaded.set(false);
         self.editing.set(false);
+        self.warning.set(None);
         self.content.set(String::new());
         self.base64.set(None);
         self.hex.set(String::new());
@@ -139,6 +142,38 @@ impl Editor {
                 if result["success"] == true && self.current(ticket) {
                     self.content.try_set(result["content"].as_str().unwrap_or("").to_string());
                     self.loaded.try_set(true);
+                }
+            }
+        });
+    }
+
+    /// Text files get a second look first; a second press of Save keeps them as they are.
+    fn check_then_save(self, app: App) {
+        let Some(path) = self.selected.get_untracked() else { return };
+        let plain = !self.binary.get_untracked() && self.nbt_format.with_untracked(Option::is_none);
+        let content = self.content.get_untracked();
+        let seen = self.warning.with_untracked(|w| w.as_ref().is_some_and(|w| w.1 == content));
+        if !plain || seen || !self.loaded.get_untracked() {
+            self.warning.set(None);
+            return self.save(app);
+        }
+        self.saving.set(true);
+        let ticket = self.ticket.get_value();
+        spawn_local(async move {
+            let name = path.rsplit('/').next().unwrap_or("").to_string();
+            let found = api::call::<Option<String>>("check_text", json!({ "fileName": name, "content": content })).await;
+            if !self.current(ticket) {
+                self.saving.try_set(false);
+                return;
+            }
+            match found.ok().flatten() {
+                Some(problem) => {
+                    self.warning.try_set(Some((problem, content)));
+                    self.saving.try_set(false);
+                }
+                None => {
+                    self.warning.try_set(None);
+                    self.save(app);
                 }
             }
         });
@@ -205,6 +240,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
         loads: StoredValue::new(0),
         ticket: StoredValue::new(0),
         loaded: RwSignal::new(false),
+        warning: RwSignal::new(None),
     };
     let current = RwSignal::new(initial_path);
     let files = RwSignal::new(Vec::<Value>::new());
@@ -239,9 +275,9 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
     let has_nbt = Memo::new(move |_| ed.nbt_format.with(Option::is_some));
     let has_selection = Memo::new(move |_| ed.selected.with(Option::is_some));
     let save_button = move || view! {
-        <button on:click=move |_| ed.save(app) disabled=move || ed.saving.get()
+        <button on:click=move |_| ed.check_then_save(app) disabled=move || ed.saving.get()
             class=move || if ed.saving.get() { "btn-primary text-xs px-3 py-1 disabled:opacity-50" } else { "btn-primary text-xs px-3 py-1 disabled:opacity-50 press" }>
-            {move || if ed.saving.get() { "SAVING..." } else { "SAVE" }}
+            {move || if ed.saving.get() { "SAVING..." } else if ed.warning.with(Option::is_some) { "SAVE ANYWAY" } else { "SAVE" }}
         </button>
     };
 
@@ -336,11 +372,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
         }
     } else {
         view! {
-            <textarea prop:value=move || ed.content.get() on:input=move |e| ed.content.set(event_target_value(&e))
-                disabled=move || !ed.editing.get()
-                class=move || format!("flex-1 w-full p-4 font-mono text-sm bg-background text-text-primary resize-none focus:outline-none custom-scrollbar {}",
-                    if ed.editing.get() { "" } else { "opacity-75 cursor-not-allowed" })
-                style="font-family: monospace"></textarea>
+            <CodeEditor path=ed.selected.get().unwrap_or_default() content=ed.content editing=ed.editing />
         }.into_any()
     };
 
@@ -376,6 +408,9 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
                             <div class="text-sm font-mono text-text-primary">{move || ed.selected.get()}</div>
                             <div class="flex gap-2">{buttons}</div>
                         </div>
+                        {move || ed.warning.get().map(|(problem, _)| view! {
+                            <p class="px-4 py-2 text-xs font-mono text-yellow-400 border-b border-border" role="alert">{problem}</p>
+                        })}
                         {body}
                     }.into_any()
                 }}

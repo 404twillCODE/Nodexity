@@ -260,3 +260,28 @@
 .create-flow-picker button[aria-pressed="true"] { color: #2ef2a2; border-color: #2ef2a24d; background: #2ef2a212; }
 @media (max-width: 1050px) { .overview-graphs { grid-template-columns: minmax(0, 1fr); } .join-guide-heading, .join-guide-footer { align-items: start; flex-direction: column; gap: 12px; } }
 @media (max-width: 760px) { .server-overview { padding: 16px; } .join-addresses { grid-template-columns: 1fr; } .game-settings-toolbar { flex-direction: column; } }
+
+/* The text editor: coloured text drawn under a see-through text box. Both layers share every text measure. */
+.code-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.code-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid #262626; }
+.code-find button { padding: 4px 8px !important; min-height: 0 !important; line-height: 16px; }
+.code-find input { width: 150px; padding: 4px 8px; font-size: 12px; font-family: ui-monospace, monospace; background: transparent; color: inherit; border: 1px solid #262626; border-radius: 4px; }
+.code-count { min-width: 76px; font-size: 11px; color: #a0a0a0; }
+.code-scroll { flex: 1; min-height: 0; overflow: auto; }
+.code-sheet { position: relative; min-width: 100%; min-height: 100%; font: 13px/20px Consolas, "DejaVu Sans Mono", Menlo, monospace; }
+.code-sheet pre, .code-sheet textarea, .code-line {
+  margin: 0; border: 0; font: inherit; letter-spacing: 0; font-variant-ligatures: none; tab-size: 4; white-space: pre;
+}
+.code-sheet pre, .code-sheet textarea { position: absolute; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 16px; }
+.code-line { position: absolute; left: 16px; height: 20px; margin-top: 16px; color: #e5e5e5; }
+.code-sheet textarea { background: transparent; color: transparent; caret-color: #e5e5e5; resize: none; overflow: hidden; outline: none; }
+.code-sheet textarea.code-plain { color: #e5e5e5; }
+.code-sheet textarea.code-locked { opacity: 0.75; }
+.code-sheet textarea::selection { background: rgba(120, 160, 255, 0.35); }
+.hl-key { color: #7dd3fc; }
+.hl-string { color: #86efac; }
+.hl-number { color: #fcd34d; }
+.hl-word { color: #c4b5fd; }
+.hl-comment { color: #737373; }
+.hl-found { background: rgba(250, 204, 21, 0.28); }
+.hl-current { background: rgba(250, 204, 21, 0.6); }

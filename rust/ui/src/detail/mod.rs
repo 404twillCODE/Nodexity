@@ -1,6 +1,7 @@
 //! One server's screen: header, tabs and their contents.
 mod advanced;
 mod console;
+mod code;
 mod console_utils;
 mod files;
 mod mods;
