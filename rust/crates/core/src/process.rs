@@ -79,6 +79,42 @@ pub fn java_alive(pid: u32) -> bool {
         .is_some_and(|p| p.name().to_string_lossy().to_lowercase().contains("java"))
 }
 
+/// Asks a server we have no console for to save and exit, as Ctrl+C would. `false` if it could
+/// not be asked.
+#[cfg(unix)]
+fn ask_to_stop(pid: u32) -> bool {
+    processes(Some(pid)).process(Pid::from_u32(pid)).and_then(|p| p.kill_with(Signal::Term)) == Some(true)
+}
+
+/// The server has a hidden console of its own, which is joined just long enough to send Ctrl+C.
+/// Not possible while this program has a console itself.
+#[cfg(windows)]
+fn ask_to_stop(pid: u32) -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn AttachConsole(process: u32) -> i32;
+        fn FreeConsole() -> i32;
+        fn GenerateConsoleCtrlEvent(event: u32, group: u32) -> i32;
+        fn SetConsoleCtrlHandler(handler: *const std::ffi::c_void, add: i32) -> i32;
+    }
+    // A process can only be joined to one console at a time.
+    static JOINED: Mutex<()> = Mutex::new(());
+    let _one = JOINED.lock().unwrap_or_else(|e| e.into_inner());
+    // SAFETY: plain console calls with no pointers but the null that means "ignore Ctrl+C".
+    unsafe {
+        if AttachConsole(pid) == 0 {
+            return false;
+        }
+        // The event reaches everything on the console, this program included.
+        SetConsoleCtrlHandler(std::ptr::null(), 1);
+        let sent = GenerateConsoleCtrlEvent(0, 0) != 0;
+        thread::sleep(Duration::from_millis(500));
+        FreeConsole();
+        SetConsoleCtrlHandler(std::ptr::null(), 0);
+        sent
+    }
+}
+
 fn kill_tree(pid: u32) {
     let system = processes(None);
     let mut targets = vec![Pid::from_u32(pid)];
@@ -455,8 +491,20 @@ impl Manager {
             // Left over from an earlier run of the app.
             None => {
                 if let Some(pid) = self.stored_pid(name).filter(|p| java_alive(*p)) {
-                    kill_tree(pid);
-                    thread::sleep(Duration::from_secs(1));
+                    let stopped = patience.is_some_and(|limit| {
+                        let until = Instant::now() + limit;
+                        if !ask_to_stop(pid) {
+                            return false;
+                        }
+                        while java_alive(pid) && Instant::now() < until {
+                            thread::sleep(Duration::from_millis(200));
+                        }
+                        !java_alive(pid)
+                    });
+                    if !stopped {
+                        kill_tree(pid);
+                        thread::sleep(Duration::from_secs(1));
+                    }
                 }
             }
         }
