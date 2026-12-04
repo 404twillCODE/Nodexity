@@ -12,6 +12,21 @@ use tauri::{AppHandle, LogicalSize, Manager as _, PhysicalPosition, PhysicalSize
 #[derive(Default)]
 pub struct Replacing(pub AtomicBool);
 
+/// Holds the flag, and lets go of it however the work ends.
+struct Hold(AppHandle);
+
+impl Hold {
+    fn take(app: &AppHandle) -> Option<Hold> {
+        (!app.state::<Replacing>().0.swap(true, Ordering::SeqCst)).then(|| Hold(app.clone()))
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.0.state::<Replacing>().0.store(false, Ordering::SeqCst);
+    }
+}
+
 /// Set once the first window is up. A second launch can arrive before that.
 static STARTED: AtomicBool = AtomicBool::new(false);
 
@@ -43,7 +58,8 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
         // Web links open in the browser, never in place of the app.
         .on_navigation(desktop::allow_navigation);
     let window = selftest::attach(window).build()?;
-    fit(&window)?;
+    // A screen that cannot be measured is no reason to have no window.
+    let _ = fit(&window);
     if let Some([x, y, w, h]) = test_window() {
         window.set_min_size(None::<tauri::Size>)?;
         window.set_position(PhysicalPosition::new(x, y))?;
@@ -85,11 +101,13 @@ fn fit(window: &WebviewWindow) -> tauri::Result<()> {
 /// Opens the window again after it was given up on. From a thread of its own: making a window
 /// inside a tray or second-launch handler can hang on Windows.
 pub fn reopen(app: &AppHandle) {
-    if !STARTED.load(Ordering::SeqCst) || app.state::<Replacing>().0.swap(true, Ordering::SeqCst) {
+    if !STARTED.load(Ordering::SeqCst) {
         return;
     }
+    let Some(hold) = Hold::take(app) else { return };
     let app = app.clone();
     thread::spawn(move || {
+        let _hold = hold;
         if app.get_webview_window("main").is_none() {
             match create(&app, Place::default()) {
                 Ok(window) => {
@@ -98,13 +116,12 @@ pub fn reopen(app: &AppHandle) {
                 Err(e) => eprintln!("Could not open the window: {e}"),
             }
         }
-        app.state::<Replacing>().0.store(false, Ordering::SeqCst);
     });
 }
 
 #[cfg(windows)]
 mod recover {
-    use super::{create, Place, Replacing};
+    use super::{create, Hold, Place};
     use crate::desktop;
     use std::{
         sync::{atomic::Ordering, Mutex},
@@ -167,6 +184,13 @@ mod recover {
         if app.state::<desktop::Quitting>().0.load(Ordering::SeqCst) {
             return;
         }
+        // A window being reopened is finished first.
+        let _hold = loop {
+            match Hold::take(app) {
+                Some(hold) => break hold,
+                None => thread::sleep(Duration::from_millis(100)),
+            }
+        };
         let Some(old) = app.get_webview_window("main") else { return };
         let minimized = old.is_minimized().unwrap_or(false);
         let maximized = old.is_maximized().unwrap_or(false);
@@ -177,7 +201,6 @@ mod recover {
             minimized,
             hidden: !old.is_visible().unwrap_or(true),
         };
-        app.state::<Replacing>().0.store(true, Ordering::SeqCst);
         let _ = old.destroy();
         // The name is free once the old window has really gone.
         for _ in 0..100 {
@@ -195,6 +218,5 @@ mod recover {
             // The loss of the last window is reported a moment later.
             thread::sleep(Duration::from_secs(2));
         }
-        app.state::<Replacing>().0.store(false, Ordering::SeqCst);
     }
 }

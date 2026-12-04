@@ -74,6 +74,8 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
             let result = api::reply("install_javas", json!({ "majors": majors })).await;
             if result["success"] == true {
                 app.notify(Tone::Success, "Java is ready", "Nodexity picks the right one for each server.");
+            } else if result["results"].as_array().is_some_and(|all| all.iter().any(|r| r["error"] == "Download stopped")) {
+                app.notify(Tone::Info, "Java download", "Stopped. You can start it again any time.");
             } else {
                 let error = result["error"].as_str().unwrap_or("Some downloads failed. The list shows which.");
                 app.notify(Tone::Error, "Java download", error);

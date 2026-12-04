@@ -29,8 +29,11 @@ impl Drop for Running<'_> {
 /// download is running.
 #[tauri::command(async)]
 pub fn java_offers(store: State<Arc<Store>>, busy: State<Downloading>) -> Value {
-    if !busy.0.load(Ordering::SeqCst) {
+    // Held while tidying, so a download cannot begin in a folder being removed.
+    if !busy.0.swap(true, Ordering::SeqCst) {
+        let running = Running(&busy.0);
         javaget::tidy(&store);
+        drop(running);
     }
     let rows: Vec<Value> = javaget::MAJORS.iter().map(|&major| {
         if javaget::have(&store, major) {
