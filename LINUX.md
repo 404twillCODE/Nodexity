@@ -299,7 +299,7 @@ Same ten clicks, 20 s wait. Counted: pictures that changed in more than a scroll
 | Both that and `WEBKIT_DISABLE_DMABUF_RENDERER=1` | 1, 2 |
 
 The third compositing-only run was meant to use both; the app had not restarted, and the check of the web process showed
-one variable. The last both-variables run was checked before its clicks. Old boot-screen frames appeared again.
+one variable. The last both-variables run was checked before its clicks; the check failed to type in the first two runs. Old boot-screen frames appeared again.
 
 This VM has no 3D, yet `/dev/dri` holds `card1` and `renderD128` (driver `vmwgfx`), so their presence does not tell it
 apart. The app's log does: `libEGL warning: egl: failed to create dri2 screen` (5), `DRI2: failed to create screen` (4),
