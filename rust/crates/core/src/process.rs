@@ -90,27 +90,62 @@ fn ask_to_stop(pid: u32) -> bool {
 /// Not possible while this program has a console itself.
 #[cfg(windows)]
 fn ask_to_stop(pid: u32) -> bool {
+    use std::ffi::c_void;
+    type Handler = unsafe extern "system" fn(u32) -> i32;
     #[link(name = "kernel32")]
     extern "system" {
         fn AttachConsole(process: u32) -> i32;
         fn FreeConsole() -> i32;
         fn GenerateConsoleCtrlEvent(event: u32, group: u32) -> i32;
-        fn SetConsoleCtrlHandler(handler: *const std::ffi::c_void, add: i32) -> i32;
+        fn SetConsoleCtrlHandler(handler: Option<Handler>, add: i32) -> i32;
+        fn GetConsoleProcessList(list: *mut u32, count: u32) -> u32;
+        fn GetStdHandle(which: u32) -> *mut c_void;
+        fn SetStdHandle(which: u32, handle: *mut c_void) -> i32;
     }
+    // The event reaches everything on the console, this program included. A handler stays in
+    // place however late the event arrives, and unlike the "ignore" switch is not passed on to
+    // servers started afterwards.
+    unsafe extern "system" fn stay(event: u32) -> i32 {
+        i32::from(event <= 1)
+    }
+    // Input, output and error. Joining a console can replace them.
+    const STANDARD: [u32; 3] = [-10i32 as u32, -11i32 as u32, -12i32 as u32];
     // A process can only be joined to one console at a time.
     static JOINED: Mutex<()> = Mutex::new(());
     let _one = JOINED.lock().unwrap_or_else(|e| e.into_inner());
-    // SAFETY: plain console calls with no pointers but the null that means "ignore Ctrl+C".
+    // SAFETY: console calls; the only buffer is passed with its own length.
     unsafe {
+        let before = STANDARD.map(|which| GetStdHandle(which));
         if AttachConsole(pid) == 0 {
             return false;
         }
-        // The event reaches everything on the console, this program included.
-        SetConsoleCtrlHandler(std::ptr::null(), 1);
-        let sent = GenerateConsoleCtrlEvent(0, 0) != 0;
-        thread::sleep(Duration::from_millis(500));
+        // A process number can be reused, say by Java run by hand in a terminal. Everything on
+        // that terminal would get the Ctrl+C, so only a console of the server's own will do.
+        let mut list = [0u32; 64];
+        let count = GetConsoleProcessList(list.as_mut_ptr(), list.len() as u32) as usize;
+        let system = processes(None);
+        let ours = |mut p: Pid| {
+            for _ in 0..16 {
+                if p.as_u32() == pid {
+                    return true;
+                }
+                match system.process(p).and_then(|found| found.parent()) {
+                    Some(parent) => p = parent,
+                    None => break,
+                }
+            }
+            false
+        };
+        let own_console = (1..=list.len()).contains(&count)
+            && list[..count].iter().all(|&p| p == std::process::id() || ours(Pid::from_u32(p)));
+        let sent = own_console && SetConsoleCtrlHandler(Some(stay), 1) != 0 && GenerateConsoleCtrlEvent(0, 0) != 0;
+        if sent {
+            thread::sleep(Duration::from_millis(500));
+        }
         FreeConsole();
-        SetConsoleCtrlHandler(std::ptr::null(), 0);
+        for (which, handle) in STANDARD.into_iter().zip(before) {
+            SetStdHandle(which, handle);
+        }
         sent
     }
 }
@@ -492,10 +527,10 @@ impl Manager {
             None => {
                 if let Some(pid) = self.stored_pid(name).filter(|p| java_alive(*p)) {
                     let stopped = patience.is_some_and(|limit| {
-                        let until = Instant::now() + limit;
                         if !ask_to_stop(pid) {
                             return false;
                         }
+                        let until = Instant::now() + limit;
                         while java_alive(pid) && Instant::now() < until {
                             thread::sleep(Duration::from_millis(200));
                         }
