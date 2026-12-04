@@ -55,14 +55,15 @@ fn Workspace() -> impl IntoView {
             app.notify(Tone::Info, "Update available", format!("Nodexity {version} is available."));
         }
     });
-    let boot = Memo::new(move |_| app.setting_bool("showBootSequence", true));
+    // Decided once, as the app opens: turning the setting on must not replay it over the screen.
+    let boot = app.settings.with_untracked(|s| s["showBootSequence"].as_bool().unwrap_or(true));
     let booted = RwSignal::new(false);
     view! {
         <UpdateCenter />
         <div class="nodexity-app h-screen w-screen flex flex-col bg-background overflow-hidden"
             class:reduce-motion=move || app.setting_bool("reduceAnimations", false)>
-            {move || boot.get().then(|| view! { <setup::BootSequence on_complete=Callback::new(move |()| booted.set(true)) /> })}
-            <Show when=move || !boot.get() || booted.get()>
+            {boot.then(|| view! { <setup::BootSequence on_complete=Callback::new(move |()| booted.set(true)) /> })}
+            <Show when=move || !boot || booted.get()>
                 <div class="flex flex-col h-full min-h-0 fade-in">
                     <TitleBar />
                     <div class="app-workspace flex flex-1 min-h-0 overflow-hidden">

@@ -26,7 +26,8 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 ## Known problems
 1. Updates are checked against GitHub's published checksum but not signed with a private key.
 2. Downloads are not signed by Apple or Microsoft.
-3. The website's GitHub Pages and Website CI workflows fail; the live site is nodexity.com.
-4. The web view sometimes vanishes while the app stays running (Windows). Every crash dump read so far (4) is an access violation at the same place in RTSSHooks64.dll, the overlay of RivaTuner Statistics Server (MSI Afterburner), injected into WebView2. It happens with --disable-gpu too. A user can set RTSS detection to None for msedgewebview2.exe (not tried here). Nodexity does not yet recover by itself.
-5. Editor: files with Windows line endings are saved with Unix ones; no undo beyond the web view's own; PageUp and PageDown scroll without moving the cursor; on an extremely wide line the last character typed can sit just out of view (Linux).
-6. Not yet released: switches newer Minecraft ignores are hidden; the whitelist default follows 26.3 turning it on; Nodexity downloads Java 8, 17, 21 and 25 itself (checked by starting real servers on Windows: Paper 1.8.8 to 26.3, vanilla 26.3, Waterfall).
+3. The live website is nodexity.com (Vercel). The old GitHub Pages workflow was removed: the site needs a server.
+4. RivaTuner Statistics Server (MSI Afterburner) can crash the Windows web view (access violation in RTSSHooks64.dll, also with --disable-gpu). Nodexity now opens a new window and keeps servers running; after three crashes in five minutes it leaves only the tray icon. Tested by forcing crashes, not with RivaTuner.
+5. Linux in a VM without 3D: the picture can stay old after a click until the pointer moves; no WEBKIT_* variable cures it. Not known on real hardware. On a 1280x800 screen "restore down" can leave the window's left edge off screen. The dock shows a generic icon when the AppImage has no desktop entry.
+6. If the app itself is force-ended (Task Manager), running Java servers keep running.
+7. Not yet released: Nodexity downloads Java itself; whitelist default for Minecraft 26.3; first-run window buttons; tray minimize on Linux; crash recovery on Windows; editor undo, Page Up/Down and Windows line endings; stoppable Java downloads; lower idle CPU.
