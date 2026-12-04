@@ -63,7 +63,9 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
         .on_navigation(desktop::allow_navigation);
     let window = selftest::attach(window).build()?;
     // A screen that cannot be measured is no reason to have no window.
-    let _ = fit(&window);
+    if !small {
+        let _ = fit(&window);
+    }
     if let Some([x, y, w, h]) = test_window() {
         window.set_min_size(None::<tauri::Size>)?;
         window.set_position(PhysicalPosition::new(x, y))?;
