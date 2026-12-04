@@ -28,6 +28,7 @@ Run as root. Only committed files are built.
 | `setup-ubuntu.sh` | Installs build and test packages, Rust, trunk. |
 | `build.sh [SOURCE]` | Unit tests, screens, AppImage, smoke check, self-test ([SELFTEST.md](SELFTEST.md)). |
 | `ui-test.sh` | Runs a driver against the AppImage on a private Xvfb with a throwaway home, openbox and a tray. `DRV=ui-drive.mjs` (default): every screen, a real Paper server, tray, quitting. `DRV=ui-worlds.mjs`: worlds, plugin updates, version pickers, quitting during a large restore. `DRV=ui-editor.mjs`: the text editor (colours compared pixel by pixel with the text box), game settings, plugin details, disk size. `DRV=ui-damaged.mjs`: the screen for an unreadable `servers.json`. `DRV=ui-update.mjs`: the AppImage updates itself from a local feed, with FUSE and without. `DRV=ui-typing.mjs`: the editor's undo and redo, page keys, line endings and very wide lines. `TLANG` sets the locale. |
+| `ui-leftover.mjs` | `DRV=ui-leftover.mjs` with `ui-test.sh`: force-ends the test app under a running server, relaunches, presses Stop and checks the server saved. Downloads Paper. |
 | `java-test.sh` | After `build.sh`: downloads Java inside the app and starts one Paper server per Java (`ui-java.mjs`). Not part of `all.sh`. |
 | `javafail-test.sh` | After `build.sh`: Java downloads cut, stalled, unticked or interrupted, through its own local proxy (`ui-javafail.mjs`). Needs the internet. Not part of `all.sh`. |
 | `all.sh [SOURCE]` | All of the above. |
@@ -367,6 +368,18 @@ builder's size was), asking the app for the monitors before the window is built,
   for before the window is built there.
 - At 1100 wide the "Create server" button and the Java badge on the server list wrap to two lines.
 - Not tested: other screen sizes, scaling above 100%, more than one screen, a real PC.
+
+## Stop on a server left over from a force-ended app (`264b217`): saves, works
+
+WSL, Xvfb, throwaway data, one real Paper 1.21.11 server with 1 GB on 127.0.0.1 (`ui-leftover.mjs`):
+
+- Server running, then `kill -9` on the test app only: Java stayed alive and kept running.
+- After relaunch the status was RUNNING and the Stop button was there.
+- Stop: Java was gone after 1.6 s, status STOPPED, port free, and `logs/latest.log` gained "Stopping server",
+  "Saving players", "Saving worlds" and "All dimensions are saved".
+- Unit tests (core, UI), smoke and self-test (9 steps) passed. No WSLg window, nothing left running.
+- Not tested: a server too slow to save within the time limit (the forced kill after it), a world with players or
+  many loaded chunks.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
