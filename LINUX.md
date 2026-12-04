@@ -262,11 +262,11 @@ Ten clicks (tabs, one switch, Servers, Create server), picture taken with the po
 | Default settings, 1 | 20 s | opening Settings; opening Create server |
 | Default settings, 2 | 40 s | clicking SERVERS |
 | `WEBKIT_DISABLE_DMABUF_RENDERER=1`, 1 | 20 s | none |
-| `WEBKIT_DISABLE_DMABUF_RENDERER=1`, 2 | 20 s | opening Create server; and one switch click, see below |
+| `WEBKIT_DISABLE_DMABUF_RENDERER=1`, 2 | 20 s | opening Create server |
 
 **`WEBKIT_DISABLE_DMABUF_RENDERER=1` alone does not fix it** (checked that the web process had the variable). In its
-second run, moving the pointer after a switch click brought up the boot screen, about 20 minutes after launch; the next
-click showed Settings again. Faint boot-screen text was also seen once behind Settings. Both look like old frames.
+second run a switch click also brought up the boot screen. That is not counted: turning "Show boot sequence" on replays
+the boot animation at once (`rust/ui/src/app.rs`), so it says nothing certain about repainting.
 Some switch and sidebar clicks in these runs showed no change at all; whether the click or the repaint was lost is not
 known. Four switch clicks in a row (variable set) each repainted within 20 s.
 
@@ -286,7 +286,7 @@ steps passed (`ui-typing` after a mistake in the test itself was fixed).
 - Editor: Ctrl+Z works straight after REPLACE ALL; the end of a very wide line is visible.
 - Java: a silent connection gave up after 60 s with a message; "Stop download" stopped in about 0.2 s, also while
   silent; "Check again" cleared the row errors; retries worked and nothing half-installed was left.
-- VM 1280x800: the window starts filling the screen. "Restore down" now leaves the title buttons on screen, but the
+- VM 1280x800: the window starts filling the screen, which looks the same as before the fix. "Restore down" now leaves the title buttons on screen, but the
   window sits shifted left: its left edge is under the dock and off screen. Maximize puts it back.
 
 ### Stale picture: no variable tested fixes it
@@ -295,11 +295,15 @@ Same ten clicks, 20 s wait. Counted: pictures that changed in more than a scroll
 
 | Variables | Runs, stale of 10 |
 |---|---|
-| `WEBKIT_DISABLE_COMPOSITING_MODE=1` | 2, 2, 0 |
-| Both that and `WEBKIT_DISABLE_DMABUF_RENDERER=1` | 1, 2 |
+| `WEBKIT_DISABLE_COMPOSITING_MODE=1` | 1, 2, 0 |
+| Both that and `WEBKIT_DISABLE_DMABUF_RENDERER=1` | 1, 1 |
 
-The third compositing-only run was meant to use both; the app had not restarted, and the check of the web process showed
-one variable. The last both-variables run was checked before its clicks; the check failed to type in the first two runs. Old boot-screen frames appeared again.
+The switch clicks are left out of the count, because turning "Show boot sequence" on replays the boot animation at once
+(probably not intended) and the animation was sometimes still on screen 20 s later.
+
+Variables checked in the web process: the second and third compositing-only runs (one process: the third was meant to
+use both, but the app had not restarted), and both runs with both variables. The first compositing-only run was not
+checked.
 
 This VM has no 3D, yet `/dev/dri` holds `card1` and `renderD128` (driver `vmwgfx`), so their presence does not tell it
 apart. The app's log does: `libEGL warning: egl: failed to create dri2 screen` (5), `DRI2: failed to create screen` (4),
