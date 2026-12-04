@@ -357,6 +357,17 @@ Suggestion: when the screen is smaller than 1400x900, take it from `available_mo
 close to the whole usable width. Not tested: calling `set_size` from `fit()` before the window is shown (only the
 builder's size was), asking the app for the monitors before the window is built, other screen sizes, Windows and Mac.
 
+## Smaller window on small screens (`ce18840`): works
+
+- WSL: unit tests (core, UI), smoke and self-test (9 steps) passed. No WSLg window.
+- Xvfb, without `NODEXITY_TEST_WINDOW`, window size read with `xwininfo`, with openbox and with no window manager:
+  1920x1080 gives 1400x900; 1280x800 gives 1100x680.
+- VM (GNOME Wayland, 1280x800, headless): opens maximized; "restore down" gives 1100x680 at x 123 to 1223, y 76 to
+  756 (screenshot), so the whole window and its title buttons are on screen. This confirms the monitor can be asked
+  for before the window is built there.
+- At 1100 wide the "Create server" button and the Java badge on the server list wrap to two lines.
+- Not tested: other screen sizes, scaling above 100%, more than one screen, a real PC.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
