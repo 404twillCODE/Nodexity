@@ -278,6 +278,40 @@ known. Four switch clicks in a row (variable set) each repainted within 20 s.
 - The window made by "restore down" is larger than the 1280x800 screen, so its minimize, maximize and close buttons
   are off screen. Super+Up brought it back; one double-click on the title bar did not.
 
+## Retest of the fixes (`35154c8`): WSL with Xvfb, and the VM (headless)
+
+Unit tests, smoke check, self-test passed. `ui-drive`, `ui-worlds`, `ui-editor`, `ui-typing`, `javafail-test.sh`: all
+steps passed (`ui-typing` after a mistake in the test itself was fixed).
+
+- Editor: Ctrl+Z works straight after REPLACE ALL; the end of a very wide line is visible.
+- Java: a silent connection gave up after 60 s with a message; "Stop download" stopped in about 0.2 s, also while
+  silent; "Check again" cleared the row errors; retries worked and nothing half-installed was left.
+- VM 1280x800: the window starts filling the screen. "Restore down" now leaves the title buttons on screen, but the
+  window sits shifted left: its left edge is under the dock and off screen. Maximize puts it back.
+
+### Stale picture: no variable tested fixes it
+
+Same ten clicks, 20 s wait. Counted: pictures that changed in more than a scrollbar after the pointer moved.
+
+| Variables | Runs, stale of 10 |
+|---|---|
+| `WEBKIT_DISABLE_COMPOSITING_MODE=1` | 2, 2, 0 |
+| Both that and `WEBKIT_DISABLE_DMABUF_RENDERER=1` | 1, 2 |
+
+The third compositing-only run was meant to use both; the app had not restarted, and the check of the web process showed
+one variable. The last both-variables run was checked before its clicks. Old boot-screen frames appeared again.
+
+This VM has no 3D, yet `/dev/dri` holds `card1` and `renderD128` (driver `vmwgfx`), so their presence does not tell it
+apart. The app's log does: `libEGL warning: egl: failed to create dri2 screen` (5), `DRI2: failed to create screen` (4),
+`failed to get driver name for fd -1` (2), `MESA-LOADER: failed to retrieve device information` (1), and
+`MESA: error: ZINK: failed to choose pdev` (1). A machine with working 3D was not available to compare.
+
+### Windows on the Windows desktop
+
+`build.sh` used to run its smoke check and self-test with WSL's own display still set, and the windows appeared on the
+Windows desktop (seen in `/mnt/wslg/weston.log`). It now removes that display; the log showed no window after the fix.
+Start the VM with `--type headless`.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
