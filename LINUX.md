@@ -334,7 +334,8 @@ during part of the control runs. A real PC has not been tried.
 VM screen 1280x800, usable 1214x768 (dock 66 px, top bar 32 px). All in throwaway builds, no app code committed.
 
 Why `fit()` in `rust/app/src/window.rs` does nothing here: when it runs (window still hidden), `current_monitor()` and
-`primary_monitor()` both return none. `available_monitors()` does return the screen (1280x800). Later,
+`primary_monitor()` both return none. `available_monitors()`, called on the same built window, does return the screen
+(1280x800). Later,
 `current_monitor()` works but gives the work area as the whole 1280x800. GNOME maximizes the window by itself.
 
 - 95% inside the real `fit()`: no change (it returns early).
@@ -345,13 +346,16 @@ Why `fit()` in `rust/app/src/window.rs` does nothing here: when it runs (window 
 | --- | --- | --- |
 | 1100x680 | x 123 to 1223, y 76 to 756 | yes |
 | 1150x720 | x 98 to 1248, y 56 to 776 | yes |
-| 1216x760 (95% of screen) | about x 65 to 1265, y 36 to 785 | yes, right against the dock |
+| 1216x760 (95% of screen) | about x 65 to 1265, y 36 to 785 (about 1200x750) | borderline: touches the dock; came out smaller than asked, and the log of this run was not read |
 | 1400x900 (current) | 1200 wide, left edge -27 | no |
+
+Sizes that were honoured exactly and stayed on screen: 1100x680 and 1150x720. At both, the "Create server" button and
+the Java badge on the server list wrap to two lines.
 
 Suggestion: when the screen is smaller than 1400x900, take it from `available_monitors()` and create the window at about
 90% (1152x720 here), with the minimum size no bigger than that. The minimum has to come down too: it is 1200 wide now,
 close to the whole usable width. Not tested: calling `set_size` from `fit()` before the window is shown (only the
-builder's size was), other screen sizes, Windows and Mac.
+builder's size was), asking the app for the monitors before the window is built, other screen sizes, Windows and Mac.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
