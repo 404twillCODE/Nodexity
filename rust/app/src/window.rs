@@ -49,10 +49,14 @@ fn test_window() -> Option<[i32; 4]> {
 }
 
 pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
+    // Linux cannot say which screen a hidden window is on, and "restore down" returns to the size
+    // it was created with, so a small screen has to be allowed for here.
+    let small = cfg!(target_os = "linux") && small_screen(app);
+    let (size, least) = if small { ((1100.0, 680.0), (1100.0, 680.0)) } else { ((1400.0, 900.0), (1200.0, 700.0)) };
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Nodexity")
-        .inner_size(1400.0, 900.0)
-        .min_inner_size(1200.0, 700.0)
+        .inner_size(size.0, size.1)
+        .min_inner_size(least.0, least.1)
         .decorations(false)
         .visible(false)
         // Web links open in the browser, never in place of the app.
@@ -84,6 +88,15 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
     recover::watch(&window);
     STARTED.store(true, Ordering::SeqCst);
     Ok(window)
+}
+
+/// Whether the usual window, with a dock and a top bar beside it, would not fit the main screen.
+fn small_screen(app: &AppHandle) -> bool {
+    let main = app.primary_monitor().ok().flatten().or_else(|| app.available_monitors().ok()?.into_iter().next());
+    main.is_some_and(|monitor| {
+        let screen: LogicalSize<f64> = monitor.size().to_logical(monitor.scale_factor());
+        screen.width < 1500.0 || screen.height < 960.0
+    })
 }
 
 /// A screen smaller than the usual window gets one that fits, its buttons within reach.
