@@ -316,6 +316,43 @@ apart. The app's log does: `libEGL warning: egl: failed to create dri2 screen` (
 Windows desktop (seen in `/mnt/wslg/weston.log`). It now removes that display; the log showed no window after the fix.
 Start the VM with `--type headless`.
 
+## Two questions before release (`4ad03b1`)
+
+`4ad03b1`: unit tests, smoke and self-test (9 steps) passed in WSL with Xvfb. No WSLg windows.
+
+### Stale picture: a control app is stale too
+
+A plain Python Gtk3 + WebKit2 4.1 window (WebKitGTK 2.52.3, no Tauri or Nodexity code; undecorated, maximized, buttons
+at the same places, short fade-in) ran the same 10-click screenshot test in the same VM, three times: 5 of 30 clicks left
+a stale picture until the pointer moved. Nodexity with default settings had 2 of 10 and 1 of 10 earlier.
+So this comes from the VM with WebKitGTK, not from Nodexity's code. Limits: the control is WebKitGTK too (no
+non-WebKit app was tried); Epiphany is not installed and Help (yelp, GTK4) was not used; a build was running on the PC
+during part of the control runs. A real PC has not been tried.
+
+### "Restore down" left edge off screen
+
+VM screen 1280x800, usable 1214x768 (dock 66 px, top bar 32 px). All in throwaway builds, no app code committed.
+
+Why `fit()` in `rust/app/src/window.rs` does nothing here: when it runs (window still hidden), `current_monitor()` and
+`primary_monitor()` both return none. `available_monitors()` does return the screen (1280x800). Later,
+`current_monitor()` works but gives the work area as the whole 1280x800. GNOME maximizes the window by itself.
+
+- 95% inside the real `fit()`: no change (it returns early).
+- Resizing to 1152x720 a few seconds after the window appears: restore down is 1152x720 but the left edge is still at -27.
+- Size and minimum size set **when the window is created** (window starts maximized in every case), then restore down:
+
+| Created at | Restored window (screenshot) | Fully on screen |
+| --- | --- | --- |
+| 1100x680 | x 123 to 1223, y 76 to 756 | yes |
+| 1150x720 | x 98 to 1248, y 56 to 776 | yes |
+| 1216x760 (95% of screen) | about x 65 to 1265, y 36 to 785 | yes, right against the dock |
+| 1400x900 (current) | 1200 wide, left edge -27 | no |
+
+Suggestion: when the screen is smaller than 1400x900, take it from `available_monitors()` and create the window at about
+90% (1152x720 here), with the minimum size no bigger than that. The minimum has to come down too: it is 1200 wide now,
+close to the whole usable width. Not tested: calling `set_size` from `fit()` before the window is shown (only the
+builder's size was), other screen sizes, Windows and Mac.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
