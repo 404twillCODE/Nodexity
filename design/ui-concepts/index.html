@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nodexity: 50 looks</title>
-<meta name="claude:search" content="A gallery of fifty UI design concepts for Nodexity, a Minecraft server manager. Enlarge a design, flip through them, and star favourites. Mockups with made-up servers and players.">
+<meta name="claude:search" content="A gallery of UI design concepts, with a tab of ten dark mixes and a tab of fifty first-round looks, for Nodexity, a Minecraft server manager. Enlarge a design, flip through them, and star favourites. Mockups with made-up servers and players.">
 <style>
   body { margin: 0; background: #17181b; color: #ececec; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
   header { position: sticky; top: 0; z-index: 5; background: #17181bf2; padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #2c2e33; }
@@ -39,7 +39,8 @@
 </head>
 <body>
 <header>
-  <h1>Nodexity: 50 looks</h1>
+  <h1>Nodexity looks</h1>
+  <nav id="tabs"><button data-round="2" aria-pressed="true">Round 2: Dark mixes</button> <button data-round="1" aria-pressed="false">Round 1: 50 looks</button></nav>
   <span id="picked">Star the ones you like</span>
   <button id="only" aria-pressed="false">Show starred only</button>
 </header>
@@ -480,6 +481,103 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
 `<div class="ab p"><div class="r" style="background:#ffffff0f"><div><b>Survival</b><small>3 players · copy address</small></div><em class="on"></em></div><div class="r"><div><b>Creative</b><small>Off</small></div><em></em></div><div class="r"><div><b>Skyblock</b><small>Starting…</small></div><em class="on" style="background:#f59e0b"></em></div><div class="f"><span>Open full window</span><span>⚙</span></div></div><div class="ab tb"><i></i><span>9:09 PM</span></div>`);
 </script>
 <script>
+// Round 2: dark mixes of the liked ideas (bento, islands, horizon, today, billboard, console).
+(() => {
+  const base = `background:#0c0e11;color:#eef2f5;font-family:"Segoe UI",system-ui,sans-serif;
+ .t{background:#15181d;border:1px solid #242932;border-radius:18px;padding:18px 22px;overflow:hidden}
+ .k{color:#848d99;font-size:13px}.n{font-size:34px;font-weight:700;line-height:1.2}.n small{font-size:15px;color:#848d99;font-weight:400;margin-left:6px}
+ .g{color:#5ee08a}.y{color:#ffc14d}
+ .btn{display:inline-block;border-radius:99px;padding:11px 28px;background:#5ee08a;color:#06220f;font-weight:700}
+ .btn.q{background:#ffffff14;color:#eef2f5;font-weight:500}
+ .bar{height:8px;border-radius:9px;background:#272c35;overflow:hidden;margin-top:10px!important}.bar i{display:block;height:100%;border-radius:9px}
+ .log{font:14px/2 Consolas,Menlo,monospace;color:#c3c9d2;white-space:nowrap}.log span{color:#59616d;margin-right:14px}.log b{color:#7dd3fc;font-weight:400}.log em{color:#ffc14d;font-style:normal}
+ .cmd{position:absolute;left:22px;right:22px;bottom:14px;border:1px solid #2b313b;border-radius:10px;padding:9px 14px;font:13px Consolas,monospace;color:#6a7380;background:#0c0e11}
+ .ev{display:flex;gap:12px;padding:8px 0;font-size:15px;align-items:baseline}.ev i{width:9px;height:9px;border-radius:9px;background:#8b7cff;flex:none}.ev span{margin-left:auto;color:#6a7380;font-size:12px}
+ .isle{position:relative;display:inline-block;width:var(--s);height:calc(var(--s) * .9);flex:none}
+ .isle i{position:absolute;left:14%;top:2%;width:72%;height:80%;transform:scaleY(.62) rotate(45deg);transform-origin:50% 50%;background:var(--c);box-shadow:calc(var(--s) * .09) calc(var(--s) * .09) 0 var(--d);border:calc(var(--s) * .025) solid #ffffff22}`;
+  const mix = (name, idea, css, html) => LOOKS.push({ round: 2, name, idea, css: base + css, html });
+  const ab = (x, y, w, h, extra = "") => `class="ab t" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}"`;
+  const COL = { on: ["#4fae52", "#6d4527"], off: ["#4a515c", "#2c3038"], wait: ["#d0a23c", "#6d4527"] };
+  const isle = (state, s) => `<span class="isle" style="--s:${s}px;--c:${COL[state][0]};--d:${COL[state][1]}"><i></i></span>`;
+  const SERVERS = [["Survival", "on", "3 playing", "g"], ["Creative", "off", "off", "k"], ["Skyblock", "wait", "starting", "y"]];
+  const spark = (c, w, h, d = "M0 30L20 26L40 28L60 18L80 22L100 14L120 19L140 10L160 15L180 12L200 16") =>
+    `<svg width="${w}" height="${h}" viewBox="0 0 200 40" preserveAspectRatio="none" style="display:block;margin-top:8px"><path d="${d}L200 40L0 40Z" fill="${c}" opacity=".14"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+  const meter = (label, value, unit, pct, c) => `<div class="k">${label}</div><div class="n">${value}<small>${unit}</small></div><div class="bar"><i style="width:${pct}%;background:${c}"></i></div>`;
+  const log = (n) => `<div class="log">${[
+    `<span>18:50</span>Done (12.4s)! For help, type "help"`, `<span>19:30</span><b>Alex joined the game</b>`, `<span>20:25</span><b>Sam joined the game</b>`,
+    `<span>21:00</span>Saved the game`, `<span>21:05</span>&lt;Alex&gt; nice base`, `<span>21:07</span><b>Kit joined the game</b>`, `<span>21:08</span>&lt;Sam&gt; who has iron`,
+    `<span>21:09</span><em>Can't keep up! Running 2100ms behind</em>`].slice(-n).map((l) => `<div>${l}</div>`).join("")}</div>`;
+  const events = (n) => [["Kit joined Survival", "2 min", "#7dd3fc"], ["World backed up · 214 MB", "9 min", "#5ee08a"], ["Plugin update ready", "57 min", "#ffc14d"], ["Alex joined Survival", "1 h", "#7dd3fc"], ["You started Survival", "2 h", "#8b7cff"], ["Creative stopped", "Sun", "#6a7380"]]
+    .slice(0, n).map(([t, w, c]) => `<div class="ev"><i style="background:${c}"></i>${t}<span>${w}</span></div>`).join("");
+  const heads = (size) => [["A", "#d9605a"], ["S", "#4b86e8"], ["K", "#3fae6a"]].map(([l, c]) => `<span style="display:inline-block;width:${size}px;height:${size}px;border-radius:${size / 5}px;background:${c};text-align:center;line-height:${size}px;font-weight:700;margin-right:8px;font-size:${size / 2.2}px">${l}</span>`).join("");
+  const HILL = [1, 2, 3, 3, 4, 3, 2, 1, 1, 2, 2, 3, 4, 5, 4, 3, 2, 2, 1, 1];
+  const scene = (w, h, step) => {
+    const cw = w / HILL.length;
+    const stars = Array.from({ length: 34 }, (_, i) => `<rect x="${Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 * w}" y="${Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1 * h * 0.55}" width="3" height="3" fill="#fff" opacity="${0.25 + (i % 4) * 0.15}"/>`).join("");
+    return `<svg width="${w}" height="${h}" style="position:absolute;left:0;top:0"><defs><linearGradient id="sky${w}x${h}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0b1026"/><stop offset="1" stop-color="#243a5e"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#sky${w}x${h})"/>${stars}<rect x="${w - 130}" y="36" width="46" height="46" fill="#e8ecff"/>${HILL.map((n, i) => { const top = h - n * step - step; return `<rect x="${i * cw}" y="${top}" width="${cw + 1}" height="${h - top}" fill="#4a2f1d"/><rect x="${i * cw}" y="${top}" width="${cw + 1}" height="${step * 0.55}" fill="#2f6b34"/>`; }).join("")}</svg>`;
+  };
+  const switcher = (x, y) => `<div class="ab row" style="left:${x}px;top:${y}px;gap:10px">${SERVERS.map(([n, s, t, cl], i) => `<div class="t row" style="padding:8px 18px 8px 10px;gap:10px;border-radius:14px;${i ? "" : "border-color:#5ee08a;background:#17231c"}">${isle(s, 44)}<div><b>${n}</b><div class="${cl}" style="font-size:12px">${t}</div></div></div>`).join("")}<div class="t" style="padding:17px 22px;border-style:dashed;border-radius:14px;color:#848d99">+ New</div></div>`;
+
+  mix("My best mix", "Islands to switch servers, a Minecraft sky up top, bento stats, console and today below.", ``,
+    `${switcher(32, 26)}<div ${ab(32, 112, 1216, 250, "padding:0")}>${scene(1214, 248, 15)}<div class="ab" style="left:36px;top:28px"><div class="g" style="font-weight:600">● Running · 2 h 14 m</div><div style="font-size:76px;font-weight:800;letter-spacing:-3px;line-height:1.1">Survival</div><div style="margin-top:14px"><span class="btn">Stop</span> <span class="btn q">Restart</span> <span class="btn q">192.168.1.20:25565 ⧉</span></div></div></div>
+     <div ${ab(32, 378, 292, 128)}><div class="k">Players</div><div class="n">3<small>of 20</small></div>${heads(28)}</div><div ${ab(340, 378, 292, 128)}>${meter("Memory", "2.4", "of 4 GB", 60, "#8b7cff")}</div><div ${ab(648, 378, 292, 128)}><div class="k">Processor</div><div class="n">12<small>%</small></div>${spark("#5ee08a", 246, 34)}</div><div ${ab(956, 378, 292, 128)}><div class="k">Tick rate</div><div class="n">19.8<small>of 20 TPS</small></div>${spark("#7dd3fc", 246, 34, "M0 8L40 8L60 9L80 8L100 24L110 8L150 8L200 9")}</div>
+     <div ${ab(32, 522, 800, 252)}><div class="k" style="margin-bottom:4px">Console</div>${log(5)}<div class="cmd">Type a command…</div></div><div ${ab(848, 522, 400, 252)}><div class="k">Today</div>${events(5)}</div>`);
+
+  mix("Night Horizon", "The Minecraft scene is the whole window. Panels float over it.", `.t{background:#12151acc;border-color:#ffffff1f}`,
+    `${scene(1280, 800, 52)}<div class="ab" style="left:48px;top:44px"><div class="g" style="font-weight:600">● Running</div><div style="font-size:112px;font-weight:800;letter-spacing:-5px;line-height:1">Survival</div><div style="margin-top:20px"><span class="btn">Stop server</span> <span class="btn q">Copy address</span></div></div>
+     <div ${ab(880, 130, 352, 108)}>${meter("Memory", "2.4", "of 4 GB", 60, "#8b7cff")}</div><div ${ab(880, 252, 352, 108)}>${meter("Processor", "12", "%", 12, "#5ee08a")}</div><div ${ab(880, 374, 352, 132)}><div class="k">Playing now</div><div style="margin-top:14px">${heads(46)}</div><div class="k" style="margin-top:10px">Alex, Sam, Kit</div></div>
+     <div ${ab(48, 566, 580, 200)}><div class="k">Console</div>${log(3)}<div class="cmd">Type a command…</div></div><div ${ab(644, 566, 340, 200)}><div class="k">Today</div>${events(4)}</div><div ${ab(1000, 566, 232, 200)}><div class="k" style="margin-bottom:8px">Other worlds</div><div class="row" style="gap:10px">${isle("off", 60)}<div><b>Creative</b><div class="k">off</div></div></div><div class="row" style="gap:10px;margin-top:8px">${isle("wait", 60)}<div><b>Skyblock</b><div class="y" style="font-size:13px">starting</div></div></div></div>`);
+
+  mix("Island Home", "Your servers as islands, each with its memory and processor, and today underneath.", `background:radial-gradient(ellipse at 50% 20%,#18233a,#0a0c10 70%);`,
+    `<div class="ab" style="left:48px;top:36px"><div style="font-size:30px;font-weight:700">Your worlds</div><div class="k">1 running · 3 friends online</div></div><span class="ab btn q" style="right:48px;top:60px">+ New server</span>
+     ${[["Survival", "on", "g", "● 3 playing", "2.4 GB", 60, "12%", 12, "Stop"], ["Creative", "off", "k", "○ off", "–", 0, "–", 0, "Start"], ["Skyblock", "wait", "y", "◐ starting", "0.8 GB", 20, "44%", 44, "Cancel"]].map(([n, s, cl, st, r, rp, c, cp, b], i) => `<div class="ab" style="left:${110 + i * 380}px;top:110px;width:300px;text-align:center">${isle(s, 230)}<div style="font-size:36px;font-weight:800;margin-top:6px">${n}</div><div class="${cl}">${st}</div><div class="t row" style="margin-top:14px;gap:20px;text-align:left"><div style="flex:1"><div class="k">RAM ${r}</div><div class="bar"><i style="width:${rp}%;background:#8b7cff"></i></div></div><div style="flex:1"><div class="k">CPU ${c}</div><div class="bar"><i style="width:${cp}%;background:#5ee08a"></i></div></div></div><span class="btn${b === "Start" ? "" : " q"}" style="margin-top:14px">${b}</span></div>`).join("")}
+     <div ${ab(48, 588, 1184, 182)}><div class="k">Today</div><div style="display:grid;grid-template-columns:1fr 1fr;column-gap:60px">${events(6)}</div></div>`);
+
+  mix("Billboard Stats", "Big bold type, now with huge memory and processor numbers.", `background:#0a0b0d;.w{font-size:92px;font-weight:800;letter-spacing:-4px;line-height:1.2;color:#30343c}.h{font-size:84px;font-weight:800;letter-spacing:-3px;line-height:1.05}.h small{font-size:22px;color:#848d99;letter-spacing:0;margin-left:10px;font-weight:500}`,
+    `<div class="ab" style="left:52px;top:52px"><div class="w" style="color:#fff">Survival</div><div class="w">Creative</div><div class="w" style="color:#7a6330">Skyblock</div><div style="margin-top:28px"><span class="btn">Stop Survival</span> <span class="btn q">Restart</span> <span class="btn q">Console</span> <span class="btn q">Files</span></div></div>
+     <div class="ab" style="left:640px;top:70px;width:590px">${[["Players", "3", "of 20", 15, "#7dd3fc"], ["Memory", "2.4", "of 4 GB", 60, "#8b7cff"], ["Processor", "12%", "of this PC", 12, "#5ee08a"]].map(([l, v, u, p, c]) => `<div style="border-top:2px solid #23272f;padding:14px 0 22px"><div class="k">${l}</div><div class="h">${v}<small>${u}</small></div><div class="bar" style="height:12px"><i style="width:${p}%;background:${c}"></i></div></div>`).join("")}</div>
+     <div ${ab(52, 570, 1178, 200)}><div class="k">Console</div>${log(4)}<div class="cmd">Type a command…</div></div>`);
+
+  mix("Console Deck", "The dark console takes the room. Stats and recent activity sit beside it.", `.log{font-size:16px;line-height:2.35}`,
+    `${switcher(32, 26)}<div ${ab(32, 112, 880, 662, "background:#07080a")}><div class="row" style="justify-content:space-between;margin-bottom:16px"><b style="font-size:24px">Survival console</b><div><span class="btn q">Search</span> <span class="btn">Stop</span></div></div>${log(8)}<div class="cmd" style="padding:15px 18px;font-size:15px">&gt; say restarting at 10_</div></div>
+     <div ${ab(928, 112, 320, 104)}>${meter("Memory", "2.4", "of 4 GB", 60, "#8b7cff")}</div><div ${ab(928, 232, 320, 118)}><div class="k">Processor</div><div class="n">12<small>%</small></div>${spark("#5ee08a", 276, 28)}</div><div ${ab(928, 366, 320, 120)}><div class="k" style="margin-bottom:10px">3 playing</div>${heads(44)}</div><div ${ab(928, 502, 320, 272)}><div class="k">Today</div>${events(5)}</div>`);
+
+  mix("Bold Bento", "Bento with billboard-sized numbers and colour blocks.", `.t{border:0;border-radius:26px;padding:24px 28px}.x{font-size:96px;font-weight:800;letter-spacing:-5px;line-height:1.1}.x small{font-size:22px;letter-spacing:0;margin-left:8px;opacity:.65;font-weight:600}`,
+    `<div ${ab(28, 34, 620, 360, "background:#103a23;padding:0")}>${scene(620, 360, 26)}<div class="ab" style="left:32px;top:28px"><div class="g">● Running</div><div style="font-size:88px;font-weight:800;letter-spacing:-4px">Survival</div><span class="btn">Stop</span> <span class="btn q">Restart</span></div></div>
+     <div ${ab(662, 34, 288, 360, "background:#231b45")}><div style="color:#b9aeff">Memory</div><div class="x">60<small>%</small></div><div style="color:#b9aeff">2.4 of 4 GB</div>${spark("#8b7cff", 232, 110, "M0 34L30 30L60 26L90 24L120 20L150 17L180 16L200 15")}</div>
+     <div ${ab(964, 34, 288, 360, "background:#0f3330")}><div style="color:#7fe3d6">Processor</div><div class="x">12<small>%</small></div><div style="color:#7fe3d6">8 cores</div>${spark("#4fd6c4", 232, 110)}</div>
+     <div ${ab(28, 408, 288, 180, "background:#14283f")}><div style="color:#8fc3ff">Playing</div><div class="x" style="font-size:72px">3</div>${heads(30)}</div>
+     <div ${ab(330, 408, 318, 180, "background:#3a2c10")}><div style="color:#ffd88a">Friends join at</div><div style="font-size:30px;font-weight:800;margin-top:18px">192.168.1.20<br>:25565 ⧉</div></div>
+     <div ${ab(662, 408, 590, 366, "background:#15181d")}><div class="k">Console</div>${log(8)}<div class="cmd">Type a command…</div></div>
+     <div ${ab(28, 602, 620, 172, "background:#15181d")}><div class="k">Today</div>${events(3)}</div>`);
+
+  mix("One Island", "A server page: its island in the middle, friends standing on it, numbers around.", `background:radial-gradient(ellipse at 45% 35%,#1b2a44,#0a0c10 65%);`,
+    `${switcher(32, 26)}<div class="ab" style="left:300px;top:130px">${isle("on", 380)}</div><div class="ab" style="left:420px;top:210px">${heads(40)}</div><div class="ab" style="left:240px;top:440px;width:500px;text-align:center"><div style="font-size:60px;font-weight:800;letter-spacing:-2px">Survival</div><div class="g">● Running · 192.168.1.20:25565 ⧉</div><div style="margin-top:14px"><span class="btn">Stop</span> <span class="btn q">Settings</span> <span class="btn q">Worlds</span> <span class="btn q">Plugins</span></div></div>
+     <div ${ab(900, 112, 348, 110)}>${meter("Memory", "2.4", "of 4 GB", 60, "#8b7cff")}</div><div ${ab(900, 236, 348, 120)}><div class="k">Processor</div><div class="n">12<small>%</small></div>${spark("#5ee08a", 300, 30)}</div><div ${ab(900, 370, 348, 230)}><div class="k">Today</div>${events(4)}</div>
+     <div ${ab(32, 616, 1216, 158)}><div class="k">Console</div>${log(2)}<div class="cmd">Type a command…</div></div>`);
+
+  mix("Sidebar Bento", "Islands down the left, a calm bento of the chosen server on the right.", ``,
+    `<div class="ab" style="left:0;top:0;width:230px;height:800px;background:#111318;border-right:1px solid #232830;padding:30px 16px"><b style="font-size:18px">Nodexity</b>${SERVERS.map(([n, s, t, cl], i) => `<div style="text-align:center;margin-top:18px;padding:10px;border-radius:16px;${i ? "" : "background:#1b2a20"}">${isle(s, 96)}<div><b>${n}</b></div><div class="${cl}" style="font-size:12px">${t}</div></div>`).join("")}<div class="k" style="position:absolute;left:24px;bottom:24px">+ New server<br><br>Settings</div></div>
+     <div class="ab" style="left:262px;top:40px"><div style="font-size:52px;font-weight:800;letter-spacing:-2px">Survival</div><div class="g">● Running for 2 h 14 m</div></div><div class="ab" style="right:32px;top:62px"><span class="btn q">192.168.1.20:25565 ⧉</span> <span class="btn q">Restart</span> <span class="btn">Stop</span></div>
+     <div ${ab(262, 156, 322, 150)}>${meter("Memory", "2.4", "of 4 GB", 60, "#8b7cff")}${spark("#8b7cff", 276, 30)}</div><div ${ab(600, 156, 322, 150)}>${meter("Processor", "12", "%", 12, "#5ee08a")}${spark("#5ee08a", 276, 30)}</div><div ${ab(938, 156, 310, 150)}><div class="k">Players</div><div class="n">3<small>of 20</small></div><div style="margin-top:8px">${heads(36)}</div></div>
+     <div ${ab(262, 322, 660, 452)}><div class="k" style="margin-bottom:8px">Console</div>${log(8)}<div class="cmd">Type a command…</div></div><div ${ab(938, 322, 310, 452)}><div class="k">Today</div>${events(6)}</div>`);
+
+  mix("Your Panels", "The Desktop '97 idea done modern: drag, resize and add panels, snapped to a grid.", `background-color:#0c0e11;background-image:radial-gradient(#ffffff12 1.5px,transparent 1.5px);background-size:24px 24px;.t{box-shadow:0 14px 34px #0007;padding:0}.hd{display:flex;justify-content:space-between;padding:10px 16px;background:#1c2027;font-size:13px;font-weight:600}.hd span{color:#6a7380;letter-spacing:3px}.in{padding:14px 18px}.rs{position:absolute;right:5px;bottom:5px;width:11px;height:11px;border-right:2px solid #6a7380;border-bottom:2px solid #6a7380}`,
+    `${switcher(24, 20)}<div class="ab" style="right:24px;top:40px"><span class="btn q">+ Add panel</span> <span class="btn q">Reset layout</span> <span class="btn">Stop Survival</span></div>
+     <div ${ab(24, 108, 744, 408)}><div class="hd">Console<span>⠿ ✕</span></div><div class="in">${log(8)}</div><div class="cmd">Type a command…</div><i class="rs"></i></div>
+     <div ${ab(792, 108, 464, 168)}><div class="hd">Performance<span>⠿ ✕</span></div><div class="in row" style="gap:24px"><div style="flex:1">${meter("Memory", "2.4", "GB", 60, "#8b7cff")}</div><div style="flex:1">${meter("Processor", "12", "%", 12, "#5ee08a")}</div></div><i class="rs"></i></div>
+     <div ${ab(792, 300, 464, 216)}><div class="hd">Today<span>⠿ ✕</span></div><div class="in">${events(4)}</div><i class="rs"></i></div>
+     <div ${ab(24, 540, 360, 236)}><div class="hd">Players<span>⠿ ✕</span></div><div class="in"><div style="margin:14px 0">${heads(56)}</div><div class="k">Alex · Sam · Kit</div></div><i class="rs"></i></div>
+     <div ${ab(408, 540, 360, 236, "padding:0;border-color:#5ee08a;border-style:dashed")}><div class="hd">World view<span>⠿ ✕</span></div><div style="position:relative;height:200px">${scene(358, 200, 18)}</div><i class="rs"></i></div>
+     <div ${ab(792, 540, 464, 236, "background:transparent;border:2px dashed #2f3540;box-shadow:none")}><div class="in" style="text-align:center;padding-top:60px;color:#848d99">Drop a panel here<br><br><span class="btn q">Files</span> <span class="btn q">Plugins</span> <span class="btn q">Backups</span></div></div>`);
+
+  mix("Quiet Mix", "The least busy one: big name, island, three numbers, and one panel you flip between.", `background:#0a0b0d;.tab{display:inline-block;margin-right:26px;color:#6a7380;padding-bottom:8px}.tab.on{color:#fff;border-bottom:3px solid #5ee08a}`,
+    `${switcher(32, 26)}<div class="ab" style="left:80px;top:140px">${isle("on", 150)}</div><div class="ab" style="left:270px;top:146px"><div style="font-size:84px;font-weight:800;letter-spacing:-3px;line-height:1.1">Survival</div><div class="g">● Running · 192.168.1.20:25565 ⧉</div></div><span class="ab btn" style="right:80px;top:190px;padding:18px 56px;font-size:20px">Stop</span>
+     ${[["Players", "3", "of 20", 15, "#7dd3fc"], ["Memory", "2.4", "of 4 GB", 60, "#8b7cff"], ["Processor", "12", "%", 12, "#5ee08a"]].map(([l, v, u, p, c], i) => `<div class="ab" style="left:${80 + i * 385}px;top:318px;width:350px">${meter(l, v, u, p, c)}</div>`).join("")}
+     <div class="ab" style="left:80px;top:450px"><span class="tab on">Console</span><span class="tab">Today</span><span class="tab">Players</span><span class="tab">Files</span><span class="tab">Settings</span></div><div ${ab(80, 496, 1120, 272)}>${log(6)}<div class="cmd">Type a command…</div></div>`);
+})();
+</script>
+<script>
 (() => {
   const $ = (s) => document.querySelector(s);
   let stars = new Set();
@@ -487,31 +585,38 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
   const art = (i) => `<div class="art d${i}">${LOOKS[i].html}<span class="win">–▢✕</span></div>`;
   $("#designs").textContent = LOOKS.map((l, i) => `.d${i}{${l.css}}`).join("\n");
   $("#grid").innerHTML = LOOKS.map((l, i) => `<section class="card" data-i="${i}"><div class="shot" tabindex="0" role="button" aria-label="Enlarge ${l.name}">${art(i)}</div>
-    <div class="meta"><div><b>${i + 1}. ${l.name}</b><span>${l.idea}</span></div><button aria-pressed="false">Star</button></div></section>`).join("");
+    <div class="meta"><div><b data-name></b><span>${l.idea}</span></div><button aria-pressed="false">Star</button></div></section>`).join("");
 
+  const names = () => document.querySelectorAll(".card").forEach((c) => { const i = +c.dataset.i; c.querySelector("[data-name]").textContent = `${label(i)}. ${LOOKS[i].name}`; });
   const fit = () => document.querySelectorAll(".shot").forEach((s) => { s.firstElementChild.style.transform = `scale(${s.clientWidth / 1280})`; });
   new ResizeObserver(fit).observe($("#grid"));
 
-  let open = 0;
+  let open = 0, round = location.hash === "#round1" ? 1 : 2;
+  const roundOf = (i) => LOOKS[i].round || 1;
+  // Round 1 keeps its numbers; round 2 is M1, M2 and so on.
+  const label = (i) => roundOf(i) === 1 ? String(i + 1) : "M" + (i + 1 - LOOKS.findIndex((l) => l.round === 2));
+  const inRound = () => LOOKS.map((_, i) => i).filter((i) => roundOf(i) === round);
   const show = (i) => {
-    open = (i + LOOKS.length) % LOOKS.length;
+    open = i;
     const k = Math.min(1, (innerWidth - 24) / 1280, (innerHeight - 80) / 800);
     $("#stage").style.cssText = `width:${1280 * k}px;height:${800 * k}px`;
     $("#stage").innerHTML = art(open);
     $("#stage").firstElementChild.style.transform = `scale(${k})`;
-    $("#bar b").textContent = `${open + 1}. ${LOOKS[open].name}`;
+    $("#bar b").textContent = `${label(open)}. ${LOOKS[open].name}`;
     mark();
   };
+  const step = (by) => { const list = inRound(); show(list[(list.indexOf(open) + by + list.length) % list.length]); };
   const mark = () => {
+    document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.round === round));
     document.querySelectorAll(".card").forEach((c) => {
       const on = stars.has(+c.dataset.i);
       const b = c.querySelector(".meta button");
       b.setAttribute("aria-pressed", on);
       b.textContent = on ? "Starred" : "Star";
-      c.hidden = $("#only").getAttribute("aria-pressed") === "true" && !on;
+      c.hidden = roundOf(+c.dataset.i) !== round || ($("#only").getAttribute("aria-pressed") === "true" && !on);
     });
     $("#star").setAttribute("aria-pressed", stars.has(open));
-    $("#picked").textContent = stars.size ? "Your picks: " + [...stars].sort((a, b) => a - b).map((i) => i + 1).join(", ") : "Star the ones you like";
+    $("#picked").textContent = stars.size ? "Your picks: " + [...stars].sort((a, b) => a - b).map(label).join(", ") : "Star the ones you like";
     fit();
   };
   const toggle = (i) => {
@@ -529,16 +634,18 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
   });
   $("#grid").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("shot")) e.target.click(); });
   $("#bar").addEventListener("click", (e) => {
-    if (e.target.dataset.go) show(open + +e.target.dataset.go);
+    if (e.target.dataset.go) step(+e.target.dataset.go);
     if (e.target.id === "star") toggle(open);
     if (e.target.id === "close") $("#big").close();
   });
   addEventListener("keydown", (e) => {
     if (!$("#big").open) return;
-    if (e.key === "ArrowRight") show(open + 1);
-    if (e.key === "ArrowLeft") show(open - 1);
+    if (e.key === "ArrowRight") step(1);
+    if (e.key === "ArrowLeft") step(-1);
   });
   $("#only").addEventListener("click", () => { $("#only").setAttribute("aria-pressed", $("#only").getAttribute("aria-pressed") !== "true"); mark(); });
+  $("#tabs").addEventListener("click", (e) => { if (!e.target.dataset.round) return; round = +e.target.dataset.round; mark(); scrollTo(0, 0); });
+  names();
   mark();
 })();
 </script>
