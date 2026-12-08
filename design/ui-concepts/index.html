@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nodexity: 50 looks</title>
-<meta name="claude:search" content="A gallery of UI design concepts, with a tab of ten dark mixes and a tab of fifty first-round looks, for Nodexity, a Minecraft server manager. Enlarge a design, flip through them, and star favourites. Mockups with made-up servers and players.">
+<meta name="claude:search" content="A gallery of UI design concepts, with a tab of sidebar-and-panel layouts, a tab of ten dark mixes and a tab of fifty first-round looks, for Nodexity, a Minecraft server manager. Enlarge a design, flip through them, and star favourites. Mockups with made-up servers and players.">
 <style>
   body { margin: 0; background: #17181b; color: #ececec; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
   header { position: sticky; top: 0; z-index: 5; background: #17181bf2; padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #2c2e33; }
@@ -40,7 +40,7 @@
 <body>
 <header>
   <h1>Nodexity looks</h1>
-  <nav id="tabs"><button data-round="2" aria-pressed="true">Round 2: Dark mixes</button> <button data-round="1" aria-pressed="false">Round 1: 50 looks</button></nav>
+  <nav id="tabs"><button data-round="3" aria-pressed="true">Round 3: Panels</button> <button data-round="2" aria-pressed="false">Round 2: Dark mixes</button> <button data-round="1" aria-pressed="false">Round 1: 50 looks</button></nav>
   <span id="picked">Star the ones you like</span>
   <button id="only" aria-pressed="false">Show starred only</button>
 </header>
@@ -578,6 +578,82 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
 })();
 </script>
 <script>
+// Round 3: a sidebar with panels. Processor comes first, stat panels are filled, no server row on top.
+(() => {
+  const base = `background:#0c0e11;color:#eef2f5;font-family:"Segoe UI",system-ui,sans-serif;
+ .pn{position:absolute;background:#15181d;border:1px solid #242932;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+ .hd{display:flex;justify-content:space-between;align-items:center;padding:9px 14px 0;font-size:13px;color:#848d99;cursor:grab;flex:none}
+ .hd em{font-style:normal;letter-spacing:4px;color:#555e6b}.hd u{text-decoration:none;cursor:pointer;padding:0 2px}
+ .bd{flex:1;min-height:0;padding:4px 16px 14px;display:flex;flex-direction:column;position:relative}
+ .fill{flex:1;min-height:0;width:100%;display:block;margin-top:6px}
+ .n{font-size:40px;font-weight:800;line-height:1.1;letter-spacing:-1px}.n small{font-size:14px;color:#848d99;font-weight:400;margin-left:6px;letter-spacing:0}
+ .k{color:#848d99;font-size:13px}.g{color:#5ee08a}.y{color:#ffc14d}
+ .btn{display:inline-block;border-radius:12px;padding:10px 22px;background:#5ee08a;color:#06220f;font-weight:700;cursor:pointer}.btn.q{background:#ffffff12;color:#eef2f5;font-weight:500}
+ .log{flex:1;min-height:0;overflow:hidden;font:14px/2 Consolas,Menlo,monospace;color:#c3c9d2;white-space:nowrap;display:flex;flex-direction:column;justify-content:flex-end}.log div{flex:none}.log span{color:#59616d;margin-right:14px}.log b{color:#7dd3fc;font-weight:400}.log em{color:#ffc14d;font-style:normal}
+ .cmd{border:1px solid #2b313b;border-radius:10px;padding:9px 14px;font:13px Consolas,monospace;color:#6a7380;background:#0c0e11;margin-top:10px!important;flex:none}
+ .ev{display:flex;gap:12px;font-size:14px;align-items:center;flex:1;min-height:24px}.ev i{width:9px;height:9px;border-radius:9px;flex:none}.ev span{margin-left:auto;color:#6a7380;font-size:12px}
+ .side{position:absolute;left:0;top:0;bottom:0;background:#111318;border-right:1px solid #232830;display:flex;flex-direction:column;padding:20px 14px;gap:4px}
+ .nav{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px;color:#aeb6c1;font-size:15px}.nav.on{background:#1c2a22;color:#fff}.nav small{display:block;font-size:12px}
+ .sec{color:#5d6672;font-size:11px;letter-spacing:2px;text-transform:uppercase;padding:14px 10px 4px}
+ .isle{position:relative;display:inline-block;width:var(--s);height:calc(var(--s) * .9);flex:none}
+ .isle i{position:absolute;left:14%;top:2%;width:72%;height:80%;transform:scaleY(.62) rotate(45deg);background:var(--c);box-shadow:calc(var(--s) * .09) calc(var(--s) * .09) 0 var(--d);border:calc(var(--s) * .025) solid #ffffff22}`;
+  const mix = (name, idea, css, html) => LOOKS.push({ round: 3, name, idea, css: base + css, html });
+  const COL = { on: ["#4fae52", "#6d4527"], off: ["#4a515c", "#2c3038"], wait: ["#d0a23c", "#6d4527"] };
+  const isle = (s, size) => `<span class="isle" style="--s:${size}px;--c:${COL[s][0]};--d:${COL[s][1]}"><i></i></span>`;
+  const SERVERS = [["Survival", "on", "3 playing", "g"], ["Creative", "off", "off", "k"], ["Skyblock", "wait", "starting", "y"]];
+  const panel = (x, y, w, h, title, body, style = "") => `<div class="pn" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${style}"><div class="hd" draggable="true">${title}<em>⠿<u data-close>✕</u></em></div><div class="bd">${body}</div></div>`;
+  const chart = (c, d) => `<svg class="fill" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="${d}L200 40L0 40Z" fill="${c}" opacity=".18"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`;
+  const CPU = "M0 31L16 27L32 30L48 18L64 24L80 12L96 21L112 9L128 19L144 14L160 26L176 11L200 17";
+  const RAM = "M0 30L20 27L40 25L60 21L80 22L100 18L120 17L140 15L160 16L180 14L200 15";
+  const cpu = (x, y, w, h, s = "") => panel(x, y, w, h, "Processor", `<div class="n">12<small>% of 8 cores</small></div>${chart("#5ee08a", CPU)}`, s);
+  const ram = (x, y, w, h, s = "") => panel(x, y, w, h, "Memory", `<div class="n">2.4<small>of 4 GB</small></div>${chart("#8b7cff", RAM)}`, s);
+  const heads = (size) => [["A", "#d9605a"], ["S", "#4b86e8"], ["K", "#3fae6a"]].map(([l, c]) => `<span style="display:inline-block;width:${size}px;height:${size}px;border-radius:${size / 5}px;background:${c};text-align:center;line-height:${size}px;font-weight:700;font-size:${size / 2.2}px;flex:none">${l}</span>`).join("");
+  const players = (x, y, w, h, s = "") => panel(x, y, w, h, "Players · 3 of 20", ["Alex|1 h 50 m|#d9605a", "Sam|42 m|#4b86e8", "Kit|8 m|#3fae6a"].map((p) => { const [n, t, c] = p.split("|"); return `<div class="ev"><i style="background:${c};width:24px;height:24px;border-radius:6px"></i><b>${n}</b><span>${t}</span></div>`; }).join(""), s);
+  const log = () => `<div class="log">${[`<span>18:49</span>Starting minecraft server version 1.21.11`, `<span>18:49</span>Loading 6 plugins`, `<span>18:49</span>Preparing level "world"`, `<span>18:50</span>Preparing spawn area: 62%`, `<span>18:50</span>Preparing spawn area: 100%`, `<span>18:50</span>Timings reset`, `<span>18:50</span>Running delayed init tasks`, `<span>18:50</span>Done (12.4s)! For help, type "help"`, `<span>19:30</span><b>Alex joined the game</b>`, `<span>20:25</span><b>Sam joined the game</b>`, `<span>21:00</span>Saved the game`, `<span>21:05</span>&lt;Alex&gt; nice base`, `<span>21:07</span><b>Kit joined the game</b>`, `<span>21:08</span>&lt;Sam&gt; who has iron`, `<span>21:09</span><em>Can't keep up! Running 2100ms behind</em>`].map((l) => `<div>${l}</div>`).join("")}</div><div class="cmd">Type a command…</div>`;
+  const consolePanel = (x, y, w, h, s = "") => panel(x, y, w, h, "Console", log(), s);
+  const today = (x, y, w, h, n = 5, s = "") => panel(x, y, w, h, "Today", [["Kit joined Survival", "2 min", "#7dd3fc"], ["World backed up · 214 MB", "9 min", "#5ee08a"], ["Plugin update ready", "57 min", "#ffc14d"], ["Alex joined Survival", "1 h", "#7dd3fc"], ["You started Survival", "2 h", "#8b7cff"], ["Creative stopped", "Sun", "#6a7380"]].slice(0, n).map(([t, w2, c]) => `<div class="ev"><i style="background:${c}"></i>${t}<span>${w2}</span></div>`).join(""), s);
+  const HILL = [1, 2, 3, 3, 4, 3, 2, 1, 1, 2, 2, 3, 4, 5, 4, 3, 2, 2, 1, 1];
+  const scene = (step) => `<svg style="position:absolute;left:0;top:0;width:100%;height:100%" viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice"><rect width="400" height="200" fill="#101a35"/>${Array.from({ length: 26 }, (_, i) => `<rect x="${Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1 * 400}" y="${Math.abs(Math.sin(i * 78.233) * 43758.5) % 1 * 110}" width="2" height="2" fill="#fff" opacity=".5"/>`).join("")}<rect x="340" y="22" width="22" height="22" fill="#e8ecff"/>${HILL.map((n, i) => `<rect x="${i * 20}" y="${200 - n * step - step}" width="21" height="200" fill="#4a2f1d"/><rect x="${i * 20}" y="${200 - n * step - step}" width="21" height="${step * 0.55}" fill="#2f6b34"/>`).join("")}</svg>`;
+  const world = (x, y, w, h) => panel(x, y, w, h, "World · 214 MB", `<div style="position:relative;flex:1;border-radius:10px;overflow:hidden">${scene(12)}</div>`);
+
+  // The sidebar: servers first, then the chosen server's pages.
+  const side = (home) => `<div class="side" style="width:220px"><div class="row" style="gap:10px;padding:0 10px 8px"><b style="font-size:19px">Nodexity</b></div>
+    <div class="nav${home ? " on" : ""}">⌂ &nbsp;Home</div><div class="sec">Servers</div>
+    ${SERVERS.map(([n, s, t, cl], i) => `<div class="nav${!home && !i ? " on" : ""}">${isle(s, 40)}<div>${n}<small class="${cl}">${t}</small></div></div>`).join("")}<div class="nav" style="color:#6a7380">＋ &nbsp;New server</div>
+    ${home ? "" : `<div class="sec">Survival</div>${["Dashboard", "Console", "Players", "Worlds", "Plugins", "Files"].map((n, i) => `<div class="nav${i ? "" : " on"}" style="padding:7px 12px">${n}</div>`).join("")}`}
+    <div class="nav" style="margin-top:auto">⚙ &nbsp;Settings</div></div>`;
+  const rail = () => `<div class="side" style="width:92px;align-items:center;padding:18px 8px;gap:12px"><b style="font-size:22px">N</b><div class="nav">⌂</div>${SERVERS.map(([n, s], i) => `<div class="nav${i ? "" : " on"}" style="flex-direction:column;gap:2px;padding:8px 4px;width:74px;font-size:11px">${isle(s, 52)}${n}</div>`).join("")}<div class="nav" style="font-size:22px">＋</div><div class="nav" style="margin-top:auto;font-size:20px">⚙</div></div>`;
+  const title = (x = 244) => `<div class="ab row" style="left:${x}px;top:30px;right:24px;gap:10px"><div style="margin-right:auto"><div style="font-size:42px;font-weight:800;letter-spacing:-1.5px;line-height:1.1">Survival</div><div class="g" style="font-size:14px">● Running for 2 h 14 m · 192.168.1.20:25565 ⧉</div></div><span class="btn q" data-add>＋ Add panel</span><span class="btn q">Restart</span><span class="btn">Stop</span></div>`;
+
+  mix("Home", "Island Home as the first screen, with the same sidebar as the server pages.", `background:radial-gradient(ellipse at 60% 20%,#18233a,#0a0c10 70%);`,
+    `${side(true)}<div class="ab" style="left:252px;top:36px"><div style="font-size:38px;font-weight:800">Your worlds</div><div class="k">1 running · 3 friends online</div></div>
+     ${[["Survival", "on", "g", "● 3 playing", "12%", 12, "2.4 GB", 60, "Stop"], ["Creative", "off", "k", "○ off", "–", 0, "–", 0, "Start"], ["Skyblock", "wait", "y", "◐ starting", "44%", 44, "0.8 GB", 20, "Cancel"]].map(([n, s, cl, st, c, cp, r, rp, b], i) => `<div class="ab" style="left:${256 + i * 336}px;top:118px;width:312px;height:440px;background:#15181dcc;border:1px solid #242932;border-radius:22px;text-align:center;padding:22px">${isle(s, 190)}<div style="font-size:32px;font-weight:800">${n}</div><div class="${cl}">${st}</div>${[["Processor", c, cp, "#5ee08a"], ["Memory", r, rp, "#8b7cff"]].map(([l, v, p, col]) => `<div style="text-align:left;margin-top:14px"><div class="row" style="justify-content:space-between"><span class="k">${l}</span><b>${v}</b></div><div style="height:7px;border-radius:9px;background:#272c35;margin-top:4px"><div style="width:${p}%;height:7px;border-radius:9px;background:${col}"></div></div></div>`).join("")}<span class="btn${b === "Start" ? "" : " q"}" style="margin-top:16px;width:100%">${b}</span></div>`).join("")}
+     ${today(256, 578, 984, 198, 4)}`);
+
+  mix("Sidebar Panels", "The main one: Bento Side's sidebar with your panels. Drag them around when enlarged.", ``,
+    `${side()}${title()}${cpu(244, 112, 332, 190)}${ram(592, 112, 332, 190)}${players(940, 112, 316, 190)}${consolePanel(244, 318, 680, 458)}${today(940, 318, 316, 262)}${world(940, 596, 316, 180)}`);
+
+  mix("Colour Panels", "The same layout with Bold Bento's colour blocks and bigger numbers.", `.pn{border:0}.n{font-size:52px}`,
+    `${side()}${title()}${cpu(244, 112, 332, 214, "background:#0f2f2a")}${ram(592, 112, 332, 214, "background:#231b45")}${players(940, 112, 316, 214, "background:#14283f")}${consolePanel(244, 342, 680, 434)}${panel(940, 342, 316, 172, "Friends join at", `<div style="font-size:30px;font-weight:800;margin:auto 0">192.168.1.20<br>:25565 ⧉</div>`, "background:#3a2c10")}${today(940, 530, 316, 246, 5)}`);
+
+  mix("Wide Console", "Console across the middle, everything else in two tidy rows.", ``,
+    `${side()}${title()}${cpu(244, 112, 249, 156)}${ram(509, 112, 249, 156)}${players(774, 112, 232, 156)}${world(1022, 112, 234, 156)}${consolePanel(244, 284, 1012, 322)}${today(244, 622, 498, 154, 3)}${panel(758, 622, 498, 154, "Quick actions", `<div class="row" style="gap:10px;flex-wrap:wrap;margin:auto 0"><span class="btn q">Back up now</span><span class="btn q">Whitelist</span><span class="btn q">Say something</span><span class="btn q">Plugins</span></div>`)}`);
+
+  mix("Billboard Panels", "Billboard's huge numbers, as panels beside the console.", `.n{font-size:76px;letter-spacing:-3px}.pn .fill{max-height:44px}`,
+    `${side()}${title()}${cpu(244, 112, 372, 214)}${ram(244, 342, 372, 214)}${panel(244, 572, 372, 204, "Players", `<div class="n">3<small>of 20</small></div><div class="row" style="gap:10px;margin-top:auto">${heads(46)}</div>`)}${consolePanel(632, 112, 624, 444)}${today(632, 572, 624, 204, 4)}`);
+
+  mix("Slim Rail", "The sidebar shrinks to island icons, so panels get more room.", ``,
+    `${rail()}${title(116)}${cpu(116, 112, 372, 200)}${ram(504, 112, 372, 200)}${players(892, 112, 364, 200)}${consolePanel(116, 328, 760, 448)}${today(892, 328, 364, 262)}${world(892, 606, 364, 170)}`);
+
+  mix("World View", "Sidebar and panels, with the Minecraft night scene as one big panel.", ``,
+    `${side()}${title()}${panel(244, 112, 680, 262, "World", `<div style="position:relative;flex:1;border-radius:10px;overflow:hidden">${scene(14)}<div class="row" style="position:absolute;left:14px;top:14px;gap:8px">${heads(34)}</div></div>`)}${cpu(940, 112, 316, 123)}${ram(940, 251, 316, 123)}${consolePanel(244, 390, 680, 386)}${today(940, 390, 316, 386, 6)}`);
+
+  mix("Add a Panel", "What editing looks like: pick panels from a tray and drop them in.", `.slot{position:absolute;border:2px dashed #3a4250;border-radius:16px;display:grid;place-items:center;color:#6a7380}`,
+    `${side()}${title()}${cpu(244, 112, 332, 190)}${ram(592, 112, 332, 190)}<div class="slot" style="left:940px;top:112px;width:316px;height:190px">Drop here</div>${consolePanel(244, 318, 680, 300)}${today(940, 318, 316, 300)}
+     <div style="position:absolute;left:244px;top:636px;width:1012px;height:140px;border-radius:18px;background:#1b1f26;border:1px solid #333b48;padding:16px 20px"><div class="k">Add a panel</div><div class="row" style="gap:12px;margin-top:12px">${["Players", "World", "Plugins", "Backups", "Files", "Quick actions"].map((n, i) => `<div style="width:150px;height:66px;border-radius:12px;background:#252b35;display:grid;place-items:center;${i ? "" : "border:2px solid #5ee08a;transform:rotate(-4deg) translateY(-8px)"}">${n}</div>`).join("")}</div></div>`);
+})();
+</script>
+<script>
 (() => {
   const $ = (s) => document.querySelector(s);
   let stars = new Set();
@@ -591,10 +667,10 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
   const fit = () => document.querySelectorAll(".shot").forEach((s) => { s.firstElementChild.style.transform = `scale(${s.clientWidth / 1280})`; });
   new ResizeObserver(fit).observe($("#grid"));
 
-  let open = 0, round = location.hash === "#round1" ? 1 : 2;
+  let open = 0, round = +(location.hash.match(/^#round([12])$/)?.[1] || 3);
   const roundOf = (i) => LOOKS[i].round || 1;
-  // Round 1 keeps its numbers; round 2 is M1, M2 and so on.
-  const label = (i) => roundOf(i) === 1 ? String(i + 1) : "M" + (i + 1 - LOOKS.findIndex((l) => l.round === 2));
+  // Round 1 keeps its numbers; round 2 is M1, M2 and so on, round 3 is P1, P2.
+  const label = (i) => roundOf(i) === 1 ? String(i + 1) : (roundOf(i) === 2 ? "M" : "P") + (i + 1 - LOOKS.findIndex((l) => l.round === roundOf(i)));
   const inRound = () => LOOKS.map((_, i) => i).filter((i) => roundOf(i) === round);
   const show = (i) => {
     open = i;
@@ -642,6 +718,22 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
     if (!$("#big").open) return;
     if (e.key === "ArrowRight") step(1);
     if (e.key === "ArrowLeft") step(-1);
+  });
+  let held = null;
+  const stage = $("#stage");
+  stage.addEventListener("dragstart", (e) => { held = e.target.closest?.(".pn"); e.dataTransfer?.setData("text", ""); });
+  stage.addEventListener("dragover", (e) => { if (held && e.target.closest(".pn")) e.preventDefault(); });
+  stage.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const over = e.target.closest(".pn");
+    if (!held || !over || over === held) return;
+    // The two trade places and sizes.
+    for (const key of ["left", "top", "width", "height"]) [held.style[key], over.style[key]] = [over.style[key], held.style[key]];
+    held = null;
+  });
+  stage.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) e.target.closest(".pn").style.display = "none";
+    if (e.target.closest("[data-add]")) { const gone = [...stage.querySelectorAll(".pn")].find((p) => p.style.display === "none"); if (gone) gone.style.display = ""; }
   });
   $("#only").addEventListener("click", () => { $("#only").setAttribute("aria-pressed", $("#only").getAttribute("aria-pressed") !== "true"); mark(); });
   $("#tabs").addEventListener("click", (e) => { if (!e.target.dataset.round) return; round = +e.target.dataset.round; mark(); scrollTo(0, 0); });
