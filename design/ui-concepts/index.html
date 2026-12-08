@@ -40,7 +40,7 @@
 <body>
 <header>
   <h1>Nodexity looks</h1>
-  <nav id="tabs"><button data-round="3" aria-pressed="true">Round 3: Panels</button> <button data-round="2" aria-pressed="false">Round 2: Dark mixes</button> <button data-round="1" aria-pressed="false">Round 1: 50 looks</button></nav>
+  <nav id="tabs"><button data-round="4" aria-pressed="true">Round 4: Favourites combined</button> <button data-round="3" aria-pressed="false">Round 3: Panels</button> <button data-round="2" aria-pressed="false">Round 2: Dark mixes</button> <button data-round="1" aria-pressed="false">Round 1: 50 looks</button></nav>
   <span id="picked">Star the ones you like</span>
   <button id="only" aria-pressed="false">Show starred only</button>
 </header>
@@ -654,6 +654,77 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
 })();
 </script>
 <script>
+// Round 4: slim island rail + Billboard Panels' big numbers + the big banner or full-screen Minecraft scene.
+(() => {
+  const base = `background:#0b0d11;color:#eef2f5;font-family:"Segoe UI",system-ui,sans-serif;
+ .pn{position:absolute;background:#14171ce0;border:1px solid #ffffff17;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+ .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 0;font-size:13px;color:#9aa4b1;cursor:grab;flex:none}
+ .hd em{font-style:normal;letter-spacing:4px;color:#5b6573}.hd u{text-decoration:none;cursor:pointer;padding:0 2px}
+ .bd{flex:1;min-height:0;padding:2px 18px 14px;display:flex;flex-direction:column}
+ .big{font-size:66px;font-weight:800;line-height:1.08;letter-spacing:-3px}.big small{font-size:15px;color:#9aa4b1;font-weight:400;margin-left:8px;letter-spacing:0}
+ .fill{flex:1;min-height:0;width:100%;display:block;margin-top:4px}
+ .btn{display:inline-block;border-radius:99px;padding:12px 28px;background:#5ee08a;color:#06220f;font-weight:700;cursor:pointer;white-space:nowrap}.btn.q{background:#0b0d11b8;border:1px solid #ffffff22;color:#eef2f5;font-weight:500;padding:11px 22px}
+ .log{flex:1;min-height:0;overflow:hidden;font:14px/2 Consolas,Menlo,monospace;color:#c3c9d2;white-space:nowrap;display:flex;flex-direction:column;justify-content:flex-end}.log div{flex:none}.log{-webkit-mask-image:linear-gradient(transparent,#000 36px)}.log span{color:#5f6874;margin-right:14px}.log b{color:#7dd3fc;font-weight:400}.log em{color:#ffc14d;font-style:normal}
+ .cmd{border:1px solid #2b313b;border-radius:10px;padding:9px 14px;font:13px Consolas,monospace;color:#6a7380;background:#0a0c10;margin-top:10px!important;flex:none}
+ .ev{display:flex;gap:12px;font-size:14px;align-items:center;flex:1;min-height:22px}.ev i{width:9px;height:9px;border-radius:9px;flex:none}.ev span{margin-left:auto;color:#78828f;font-size:12px}
+ .rail{position:absolute;left:0;top:0;bottom:0;width:92px;background:#0d0f13f0;border-right:1px solid #ffffff14;display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:10px;z-index:2}
+ .r{width:76px;border-radius:14px;padding:7px 0;text-align:center;font-size:11px;color:#aeb6c1}.r.on{background:#5ee08a1f;box-shadow:inset 0 0 0 1px #5ee08a66;color:#fff}.r b{display:block;font-size:20px;font-weight:400}
+ .isle{position:relative;display:inline-block;width:var(--s);height:calc(var(--s) * .9);flex:none}
+ .isle i{position:absolute;left:14%;top:2%;width:72%;height:80%;transform:scaleY(.62) rotate(45deg);background:var(--c);box-shadow:calc(var(--s) * .09) calc(var(--s) * .09) 0 var(--d);border:calc(var(--s) * .025) solid #ffffff22}
+ .name{font-weight:800;letter-spacing:-4px;line-height:1.05;text-shadow:0 4px 24px #0009}.state{color:#5ee08a;font-weight:600;text-shadow:0 2px 8px #000}`;
+  const mix = (name, idea, css, html) => LOOKS.push({ round: 4, name, idea, css: base + css, html });
+  const COL = { on: ["#4fae52", "#6d4527"], off: ["#4a515c", "#2c3038"], wait: ["#d0a23c", "#6d4527"] };
+  const isle = (s, size) => `<span class="isle" style="--s:${size}px;--c:${COL[s][0]};--d:${COL[s][1]}"><i></i></span>`;
+  const rail = (on = 1) => `<div class="rail"><b style="font-size:22px">N</b><div class="r${on === 0 ? " on" : ""}"><b>⌂</b>Home</div>${[["Survival", "on"], ["Creative", "off"], ["Skyblock", "wait"]].map(([n, s], i) => `<div class="r${on === i + 1 ? " on" : ""}">${isle(s, 50)}<div>${n}</div></div>`).join("")}<div class="r"><b>＋</b>New</div><div class="r" style="margin-top:auto"><b>⚙</b>Settings</div></div>`;
+
+  // A blocky landscape in three layers, with a few trees.
+  const rand = (i, s) => Math.abs(Math.sin(i * s) * 43758.5453) % 1;
+  const layer = (ys, top, soil, H) => ys.map((y, i) => `<rect x="${i * 32}" y="${y}" width="33" height="${H - y}" fill="${soil}"/><rect x="${i * 32}" y="${y}" width="33" height="10" fill="${top}"/>`).join("");
+  const tree = (x, y, c) => `<rect x="${x + 12}" y="${y - 30}" width="9" height="30" fill="#2e1f14"/><rect x="${x}" y="${y - 62}" width="33" height="34" fill="${c}"/><rect x="${x + 8}" y="${y - 76}" width="17" height="16" fill="${c}"/>`;
+  const scene = (w, h, o = {}) => {
+    const { day = false, ground = 0.28 } = o;
+    const n = Math.ceil(w / 32), base = h * (1 - ground);
+    const wave = (k, a, lift) => Array.from({ length: n }, (_, i) => Math.round((base - lift + Math.sin(i / k + k) * a + Math.sin(i / 2.3 + k * 2) * a * 0.3) / 16) * 16);
+    const far = wave(5, 34, 66), mid = wave(3.4, 30, 28), near = wave(6.5, 22, -22);
+    const c = day ? { sky: ["#34507c", "#8aa9d0"], far: ["#3d5f6e", "#35525f"], mid: ["#3f7a45", "#5c4130"], near: ["#4b9a4a", "#5a3a24"], tree: "#2f6b38", orb: "#ffe9a0" }
+      : { sky: ["#070b1c", "#1f3358"], far: ["#17283f", "#142238"], mid: ["#1f4a33", "#2f2219"], near: ["#2f6b34", "#3f281a"], tree: "#1d4a2c", orb: "#e8ecff" };
+    const id = `s${w}${h}${day ? 1 : 0}`;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;top:0"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c.sky[0]}"/><stop offset=".75" stop-color="${c.sky[1]}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#${id})"/>${day ? "" : Array.from({ length: 70 }, (_, i) => `<rect x="${rand(i, 12.9898) * w}" y="${rand(i, 78.233) * h * 0.55}" width="${i % 7 ? 2 : 3}" height="${i % 7 ? 2 : 3}" fill="#fff" opacity="${0.2 + rand(i, 3.1) * 0.6}"/>`).join("")}<rect x="${w * 0.6}" y="${h * 0.12}" width="52" height="52" fill="${c.orb}"/>${layer(far, ...c.far, h)}${layer(mid, ...c.mid, h)}${[3, 9, 22, 31].filter((i) => i < n).map((i) => tree(i * 32, mid[i], c.tree)).join("")}${layer(near, ...c.near, h)}</svg>`;
+  };
+
+  const panel = (x, y, w, h, title, body, style = "") => `<div class="pn" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${style}"><div class="hd" draggable="true">${title}<em>⠿<u data-close>✕</u></em></div><div class="bd">${body}</div></div>`;
+  const chart = (c, d) => `<svg class="fill" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="${d}L200 40L0 40Z" fill="${c}" opacity=".18"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`;
+  const cpu = (x, y, w, h) => panel(x, y, w, h, "Processor", `<div class="big">12<small>% of 8 cores</small></div>${chart("#5ee08a", "M0 31L16 27L32 30L48 18L64 24L80 12L96 21L112 9L128 19L144 14L160 26L176 11L200 17")}`);
+  const ram = (x, y, w, h) => panel(x, y, w, h, "Memory", `<div class="big">2.4<small>of 4 GB</small></div>${chart("#8b7cff", "M0 30L20 27L40 25L60 21L80 22L100 18L120 17L140 15L160 16L180 14L200 15")}`);
+  const players = (x, y, w, h) => panel(x, y, w, h, "Players", `<div class="big">3<small>of 20</small></div><div class="row" style="gap:8px;margin-top:auto">${[["Alex", "#d9605a"], ["Sam", "#4b86e8"], ["Kit", "#3fae6a"]].map(([n, c]) => `<span class="row" style="gap:7px;background:#ffffff0f;border-radius:9px;padding:5px 10px 5px 5px;font-size:13px"><i style="width:22px;height:22px;border-radius:6px;background:${c}"></i>${n}</span>`).join("")}</div>`);
+  const LINES = ["<span>18:49</span>Starting minecraft server version 1.21.11", "<span>18:49</span>Loading 6 plugins", `<span>18:50</span>Preparing level "world"`, "<span>18:50</span>Preparing spawn area: 100%", `<span>18:50</span>Done (12.4s)! For help, type "help"`, "<span>19:30</span><b>Alex joined the game</b>", "<span>20:25</span><b>Sam joined the game</b>", "<span>21:00</span>Saved the game", "<span>21:05</span>&lt;Alex&gt; nice base", "<span>21:07</span><b>Kit joined the game</b>", "<span>21:08</span>&lt;Sam&gt; who has iron", "<span>21:09</span><em>Can't keep up! Running 2100ms behind</em>"];
+  const consolePanel = (x, y, w, h) => panel(x, y, w, h, "Console", `<div class="log">${LINES.map((l) => `<div>${l}</div>`).join("")}</div><div class="cmd">Type a command…</div>`);
+  const today = (x, y, w, h, n = 4) => panel(x, y, w, h, "Today", [["Kit joined Survival", "2 min", "#7dd3fc"], ["World backed up · 214 MB", "9 min", "#5ee08a"], ["Plugin update ready", "57 min", "#ffc14d"], ["Alex joined Survival", "1 h", "#7dd3fc"], ["You started Survival", "2 h", "#8b7cff"], ["Creative stopped", "Sun", "#6a7380"]].slice(0, n).map(([t, w2, c]) => `<div class="ev"><i style="background:${c}"></i>${t}<span>${w2}</span></div>`).join(""));
+  const hero = (x, y, size, on = true) => `<div class="ab" style="left:${x}px;top:${y}px"><div class="state"${on ? "" : ' style="color:#9aa4b1"'}>${on ? "● Running · 2 h 14 m" : "○ Stopped since Sunday"}</div><div class="name" style="font-size:${size}px">${on ? "Survival" : "Creative"}</div><div class="row" style="gap:10px;margin-top:16px">${on ? `<span class="btn">Stop</span><span class="btn q">Restart</span><span class="btn q">192.168.1.20:25565 ⧉</span>` : `<span class="btn" style="padding:16px 52px;font-size:19px">Start</span><span class="btn q">Settings</span>`}</div></div>`;
+  const add = `<span class="ab btn q" data-add style="right:24px;top:40px">＋ Add panel</span>`;
+  const box = (x, y, w, h, inner) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:22px;overflow:hidden;border:1px solid #ffffff1c">${inner}</div>`;
+
+  mix("Banner", "My best mix's big banner, the slim rail, and Billboard Panels' numbers.", ``,
+    `${rail()}${box(112, 22, 1148, 266, scene(1146, 264, { ground: 0.24 }))}${hero(148, 54, 88)}${add}${cpu(112, 304, 372, 156)}${ram(500, 304, 372, 156)}${players(888, 304, 372, 156)}${consolePanel(112, 476, 760, 302)}${today(888, 476, 372, 302, 5)}`);
+
+  mix("Full Screen", "Night Horizon's full background behind see-through panels.", `.pn{background:#0e1116cc}`,
+    `${scene(1280, 800, { ground: 0.4 })}${rail()}${hero(128, 40, 108)}${add}${cpu(900, 112, 356, 172)}${ram(900, 300, 356, 172)}${players(900, 488, 356, 130)}${consolePanel(128, 446, 756, 330)}${today(900, 634, 356, 142, 3)}`);
+
+  mix("Fade", "Both at once: the scene fills the top and fades into dark where the panels sit.", `.fade{position:absolute;left:0;right:0;top:0;height:470px;background:linear-gradient(#0b0d1100 55%,#0b0d11)}`,
+    `${scene(1280, 470, { ground: 0.3 })}<div class="fade"></div>${rail()}${hero(128, 48, 108)}${add}${cpu(112, 312, 372, 164)}${ram(500, 312, 372, 164)}${players(888, 312, 372, 164)}${consolePanel(112, 492, 760, 286)}${today(888, 492, 372, 286, 5)}`);
+
+  mix("Scenery First", "The calmest: the world, the name, and three numbers. Console opens when you want it.", `.pn{background:#0e1116c4}.big{font-size:76px}.drawer{position:absolute;left:112px;right:24px;bottom:16px;border-radius:14px;background:#0a0c10e8;border:1px solid #ffffff1c;padding:12px 18px;font:13px Consolas,monospace;color:#9aa4b1;display:flex;justify-content:space-between}`,
+    `${scene(1280, 800, { ground: 0.36 })}${rail()}${hero(144, 90, 132)}${cpu(144, 486, 356, 220)}${ram(518, 486, 356, 220)}${players(892, 486, 356, 220)}<div class="drawer"><span>21:09 &nbsp;Can't keep up! Running 2100ms behind</span><span>▲ Open console</span></div>`);
+
+  mix("Stopped", "The same screen when a server is off: daytime-grey, one big Start.", `.pn{background:#0e1116cc}.dim{position:absolute;inset:0;background:#0b0d11a6}.big{color:#5f6874}`,
+    `${scene(1280, 800, { day: true, ground: 0.36 })}<div class="dim"></div>${rail(2)}${hero(144, 90, 132, false)}${panel(144, 486, 356, 220, "Last played", `<div class="big" style="color:#eef2f5">Sun<small>6:40 PM</small></div>`)}${panel(518, 486, 356, 220, "World", `<div class="big" style="color:#eef2f5">88<small>MB · backed up</small></div>`)}${panel(892, 486, 356, 220, "Memory when started", `<div class="big" style="color:#eef2f5">2<small>GB</small></div>`)}`);
+
+  mix("Home", "A home to match: full background, your islands standing in it.", `.isl{position:absolute;top:290px;width:340px;text-align:center;background:#0e1116d6;border:1px solid #ffffff1c;border-radius:24px;padding:20px 22px}.isl b{display:block;font-size:38px;font-weight:800;letter-spacing:-1px}.two{display:flex;justify-content:space-around;margin:12px 0 16px!important}.two span{font-size:26px;font-weight:800}.two small{display:block;color:#9aa4b1;font-size:12px;font-weight:400}`,
+    `${scene(1280, 800, { ground: 0.34 })}${rail(0)}<div class="ab" style="left:136px;top:56px"><div class="name" style="font-size:84px">Your worlds</div><div class="state">1 running · 3 friends online</div></div>
+     ${[["Survival", "on", "● 3 playing", "#5ee08a", "12%", "2.4 GB", "Stop"], ["Creative", "off", "○ off", "#9aa4b1", "–", "–", "Start"], ["Skyblock", "wait", "◐ starting", "#ffc14d", "44%", "0.8 GB", "Cancel"]].map(([n, s, st, col, c, r, btn], i) => `<div class="isl" style="left:${136 + i * 372}px">${isle(s, 180)}<b>${n}</b><div style="color:${col}">${st}</div><div class="two"><span>${c}<small>processor</small></span><span>${r}<small>memory</small></span></div><span class="btn${btn === "Start" ? "" : " q"}" style="width:100%">${btn}</span></div>`).join("")}`);
+})();
+</script>
+<script>
 (() => {
   const $ = (s) => document.querySelector(s);
   let stars = new Set();
@@ -667,10 +738,10 @@ look("Tray Popover", "Lives by the clock. No big window needed.",
   const fit = () => document.querySelectorAll(".shot").forEach((s) => { s.firstElementChild.style.transform = `scale(${s.clientWidth / 1280})`; });
   new ResizeObserver(fit).observe($("#grid"));
 
-  let open = 0, round = +(location.hash.match(/^#round([12])$/)?.[1] || 3);
+  let open = 0, round = +(location.hash.match(/^#round([123])$/)?.[1] || 4);
   const roundOf = (i) => LOOKS[i].round || 1;
-  // Round 1 keeps its numbers; round 2 is M1, M2 and so on, round 3 is P1, P2.
-  const label = (i) => roundOf(i) === 1 ? String(i + 1) : (roundOf(i) === 2 ? "M" : "P") + (i + 1 - LOOKS.findIndex((l) => l.round === roundOf(i)));
+  // Round 1 keeps its numbers; round 2 is M1, M2 and so on, round 3 is P1, P2, round 4 F1, F2.
+  const label = (i) => roundOf(i) === 1 ? String(i + 1) : { 2: "M", 3: "P", 4: "F" }[roundOf(i)] + (i + 1 - LOOKS.findIndex((l) => l.round === roundOf(i)));
   const inRound = () => LOOKS.map((_, i) => i).filter((i) => roundOf(i) === round);
   const show = (i) => {
     open = i;
