@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nodexity: 50 looks</title>
+<meta name="claude:search" content="A gallery of fifty UI design concepts for Nodexity, a Minecraft server manager. Enlarge a design, flip through them, and star favourites. Mockups with made-up servers and players.">
+<style>
+  body { margin: 0; background: #17181b; color: #ececec; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: #17181bf2; padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #2c2e33; }
+  header h1 { font-size: 17px; margin: 0 auto 0 0; font-weight: 600; }
+  button { font: inherit; color: inherit; background: #26282d; border: 1px solid #3a3d44; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #f2c14e; border-color: #f2c14e; color: #17181b; }
+  #picked { color: #a9abb0; user-select: all; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 24px; padding: 24px; }
+  .card { min-width: 0; }
+  .shot { aspect-ratio: 1280 / 800; overflow: hidden; border-radius: 8px; border: 1px solid #34363c; cursor: zoom-in; position: relative; }
+  .meta { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
+  .meta b { display: block; }
+  .meta span { color: #a9abb0; }
+  .meta button { margin-left: auto; flex: none; }
+  .art { width: 1280px; height: 800px; position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; text-align: left; }
+  .art, .art * { box-sizing: border-box; }
+  .art div, .art p { margin: 0; }
+  .art h1, .art h2, .art h3 { margin: 0; line-height: 1.1; }
+  .art button { border-radius: 0; background: none; border: 0; padding: 0; cursor: default; }
+  .art .ab { position: absolute; }
+  .art .row { display: flex; align-items: center; }
+  .art .col { display: flex; flex-direction: column; }
+  .art .win { position: absolute; right: 16px; top: 10px; font: 14px system-ui; letter-spacing: 12px; opacity: .45; z-index: 9; }
+  #big { border: 0; padding: 0; background: #000; max-width: 100vw; max-height: 100vh; }
+  #big::backdrop { background: #000d; }
+  #stage { position: relative; overflow: hidden; }
+  #bar { display: flex; gap: 12px; align-items: center; padding: 10px 14px; background: #17181b; color: #ececec; }
+  #bar b { margin-right: auto; }
+  @media (max-width: 520px) { #grid { grid-template-columns: 1fr; padding: 12px; } }
+</style>
+<style id="designs"></style>
+</head>
+<body>
+<header>
+  <h1>Nodexity: 50 looks</h1>
+  <span id="picked">Star the ones you like</span>
+  <button id="only" aria-pressed="false">Show starred only</button>
+</header>
+<main id="grid"></main>
+<dialog id="big">
+  <div id="bar"><b></b><button data-go="-1">Previous</button><button data-go="1">Next</button><button id="star">Star</button><button id="close">Close</button></div>
+  <div id="stage"></div>
+</dialog>
+<script>window.LOOKS = []; window.look = (name, idea, css, html) => LOOKS.push({ name, idea, css, html });</script>
+<script>
+// 1-10
+look("One Thing", "One server, one big button. Everything else is a swipe away.",
+`background:#0f1110;color:#eef2ee;font-family:system-ui;
+ .mid{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+ h1{font-size:64px;font-weight:300}
+ .go{width:210px;height:210px;border-radius:50%;border:2px solid #6ee7a0;color:#6ee7a0;display:grid;place-items:center;font-size:26px;box-shadow:0 0 80px #6ee7a033}
+ .dim{color:#7d857f;font-size:17px}
+ .dots{position:absolute;bottom:34px;left:0;right:0;display:flex;gap:10px;justify-content:center}
+ .dots i{width:8px;height:8px;border-radius:9px;background:#3a403c}.dots i:first-child{width:28px;background:#eef2ee}`,
+`<div class="mid"><div class="dim">Running for 2 h 14 m</div><h1>Survival</h1><div class="go">Stop</div><div class="dim">3 friends online &nbsp;·&nbsp; 192.168.1.20:25565 &nbsp;⧉</div></div><div class="dots"><i></i><i></i><i></i></div>`);
+
+look("Just Ask", "No menus at all. Type what you want.",
+`background:#fafafa;color:#161616;font-family:system-ui;
+ .box{left:290px;top:210px;width:700px;border-radius:18px;background:#fff;box-shadow:0 30px 80px #0002;overflow:hidden}
+ .in{padding:26px 30px;font-size:28px;border-bottom:1px solid #eee}.in i{color:#3b6cff;font-style:normal}
+ .it{padding:17px 30px;font-size:18px;display:flex;justify-content:space-between;color:#555}
+ .it.on{background:#3b6cff;color:#fff}.it small{opacity:.6}
+ .foot{left:0;right:0;bottom:30px;text-align:center;color:#999}`,
+`<div class="ab box"><div class="in">st<i>|</i></div><div class="it on">Start Creative<small>Enter</small></div><div class="it">Stop Survival<small>3 players</small></div><div class="it">Start Skyblock</div><div class="it">Storage used by backups<small>2.1 GB</small></div></div><div class="ab foot">● Survival is running &nbsp; ○ Creative &nbsp; ○ Skyblock</div>`);
+
+look("Terminal", "Text only, keyboard first, like a hacker tool.",
+`background:#0a0d0a;color:#b8e6b8;font:18px/1.75 Consolas,Menlo,monospace;padding:48px 56px;
+ b{color:#fff;font-weight:400}.d{color:#5d7a5d}.sel{background:#b8e6b8;color:#0a0d0a}.y{color:#e6d37a}
+ .keys{position:absolute;left:56px;bottom:30px;color:#5d7a5d}.keys b{border:1px solid #5d7a5d;padding:0 7px;margin-right:6px}
+ pre{font:inherit;margin:0}`,
+`<pre>nodexity <span class="d">0.7</span>
+
+<span class="d">  NAME        STATE      PLAYERS   MEMORY    PORT</span>
+<span class="sel">▸ survival    running    3/20      2.4 GB    25565 </span>
+  creative    stopped    -         -         25566
+  skyblock    <span class="y">starting</span>   -         0.8 GB    25567
+
+<span class="d">─── survival ─────────────────────────────────────────────</span>
+<span class="d">21:04:11</span>  Alex joined the game
+<span class="d">21:05:02</span>  &lt;Alex&gt; nice base
+<span class="d">21:07:40</span>  Saved the game
+<b>&gt; _</b></pre><div class="keys"><b>S</b>start/stop &nbsp; <b>R</b>restart &nbsp; <b>F</b>files &nbsp; <b>N</b>new &nbsp; <b>?</b>help</div>`);
+
+look("The Daily Block", "Your servers as a newspaper front page.",
+`background:#f3eee2;color:#1d1a14;font-family:Georgia,serif;padding:34px 64px;
+ .mast{text-align:center;font-size:64px;font-weight:700;border-bottom:4px double #1d1a14;padding-bottom:8px}
+ .date{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid #1d1a14;padding:6px 0;text-transform:uppercase;letter-spacing:2px}
+ .cols{display:grid;grid-template-columns:2fr 1fr;gap:40px;margin-top:28px}
+ h2{font-size:54px}p{font-size:19px;line-height:1.55;margin-top:16px!important}
+ .btn{display:inline-block;border:2px solid #1d1a14;padding:9px 26px;margin:22px 10px 0 0;font-size:16px}
+ .side{border-left:1px solid #1d1a14;padding-left:30px}.side h3{font-size:26px;margin-top:6px}.side div{padding-bottom:20px;border-bottom:1px solid #bfb6a0;margin-bottom:18px;font-size:16px}`,
+`<div class="mast">The Daily Block</div><div class="date"><span>Nodexity</span><span>Tuesday evening</span><span>3 servers</span></div><div class="cols"><div><h2>Survival is thriving as three friends log on</h2><p>The server has been up for two hours and fourteen minutes. Alex arrived first, followed by Sam and Kit. Memory holds steady at 2.4 of 4 gigabytes, and the world was last backed up at nine o'clock.</p><p>Join at <b>192.168.1.20:25565</b>.</p><span class="btn">Stop server</span><span class="btn">Read the console</span></div><div class="side"><div><h3>Creative rests</h3>Quiet since Sunday. Start it →</div><div><h3>Skyblock waking</h3>Starting now, about 20 seconds left.</div><div><h3>Notices</h3>A plugin update is ready for Survival.</div></div></div>`);
+
+look("Ledger", "A single calm table. Nothing else on screen.",
+`background:#fff;color:#111;font-family:system-ui;padding:90px 110px;
+ h1{font-size:30px;font-weight:600}
+ .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:44px}.new{background:#111;color:#fff;border-radius:99px;padding:11px 22px}
+ .r{display:grid;grid-template-columns:40px 2fr 1fr 1fr 1fr 120px;align-items:center;height:84px;border-top:1px solid #e8e8e8;font-size:18px;color:#666}
+ .r b{color:#111;font-size:22px;font-weight:500}.r i{width:11px;height:11px;border-radius:9px;background:#d5d5d5}.r i.g{background:#18a558}.r i.y{background:#f0a500}
+ .a{justify-self:end;border:1px solid #ddd;border-radius:99px;padding:8px 24px;color:#111;font-size:15px}`,
+`<div class="top"><h1>Servers</h1><span class="new">New server</span></div><div class="r"><i class="g"></i><b>Survival</b><span>Paper 1.21.11</span><span>3 online</span><span>2.4 GB</span><span class="a">Stop</span></div><div class="r"><i></i><b>Creative</b><span>Fabric 1.21.11</span><span>–</span><span>–</span><span class="a">Start</span></div><div class="r"><i class="y"></i><b>Skyblock</b><span>Paper 1.20.6</span><span>Starting</span><span>0.8 GB</span><span class="a">Stop</span></div>`);
+
+look("Floating Islands", "Each server is an island. Lit islands are running.",
+`background:linear-gradient(#8fc7f4,#e4f3ff);color:#1c3147;font-family:system-ui;
+ h1{position:absolute;left:44px;top:36px;font-size:28px}
+ .isle{position:absolute;width:270px;text-align:center}
+ .top{width:190px;height:190px;margin:0 auto;transform:rotateX(60deg) rotateZ(45deg);background:#6cbb4a;box-shadow:22px 22px 0 #8a5a36,44px 44px 40px #0002;border:6px solid #7fd05b}
+ .off .top{background:#a9b4a4;border-color:#b9c3b4;box-shadow:22px 22px 0 #8d837a,44px 44px 40px #0001}
+ h2{font-size:30px;margin-top:6px!important}.pill{display:inline-block;margin-top:12px;background:#fff;border-radius:99px;padding:9px 24px;box-shadow:0 4px 0 #0001}
+ .plus{position:absolute;right:44px;bottom:36px;background:#1c3147;color:#fff;border-radius:99px;padding:14px 26px}`,
+`<h1>Your world</h1><div class="isle" style="left:150px;top:200px"><div class="top"></div><h2>Survival</h2><div>3 online · running</div><span class="pill">Visit</span></div><div class="isle off" style="left:520px;top:330px"><div class="top"></div><h2>Creative</h2><div>asleep</div><span class="pill">Wake</span></div><div class="isle" style="left:880px;top:140px"><div class="top" style="background:#e5c75a;border-color:#f2d978"></div><h2>Skyblock</h2><div>waking up…</div><span class="pill">Visit</span></div><span class="plus">+ New island</span>`);
+
+look("Rack", "Servers are real hardware units with lights.",
+`background:#1b1d21;color:#cfd3da;font-family:system-ui;
+ .rack{left:240px;top:60px;width:800px;height:680px;border:14px solid #34373e;border-width:14px 34px;border-radius:8px;background:#111215;padding:14px}
+ .u{height:150px;margin-bottom:12px;border-radius:4px;background:linear-gradient(#3a3e46,#2a2d33);display:flex;align-items:center;padding:0 30px;gap:24px}
+ .led{width:16px;height:16px;border-radius:9px;background:#555}.g{background:#3dff8b;box-shadow:0 0 16px #3dff8b}.y{background:#ffc93d;box-shadow:0 0 16px #ffc93d}
+ h2{font-size:27px;width:220px}small{display:block;color:#8d93a0;font-size:14px;margin-top:6px;font-weight:400}
+ .vent{flex:1;height:54px;background:repeating-linear-gradient(90deg,#17181b 0 6px,transparent 6px 14px)}
+ .pw{width:64px;height:64px;border-radius:50%;border:3px solid #6b7180;display:grid;place-items:center;font-size:26px}
+ .empty{height:150px;border:2px dashed #3a3e46;display:grid;place-items:center;color:#6b7180}`,
+`<div class="ab rack"><div class="u"><i class="led g"></i><h2>Survival<small>3 players · 2.4 GB</small></h2><div class="vent"></div><div class="pw" style="border-color:#3dff8b">⏻</div></div><div class="u"><i class="led"></i><h2>Creative<small>off</small></h2><div class="vent"></div><div class="pw">⏻</div></div><div class="u"><i class="led y"></i><h2>Skyblock<small>booting</small></h2><div class="vent"></div><div class="pw" style="border-color:#ffc93d">⏻</div></div><div class="empty">+ Slide in a new server</div></div>`);
+
+look("Orbit", "Your PC in the middle, servers circling it.",
+`background:radial-gradient(circle at 50% 50%,#1b2147,#07091a 70%);color:#dfe4ff;font-family:system-ui;
+ .ring{position:absolute;border:1px solid #ffffff22;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+ .p{position:absolute;text-align:center;width:180px}.p i{display:block;margin:0 auto 10px;border-radius:50%}.p b{font-size:20px;display:block}.p span{opacity:.6}
+ .sun{position:absolute;left:570px;top:330px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#fff3c4,#ffb02e);box-shadow:0 0 90px #ffb02e88;display:grid;place-items:center;color:#4a2b00;font-weight:700}
+ .tip{position:absolute;left:40px;bottom:30px;opacity:.55}`,
+`<div class="ring" style="width:360px;height:360px"></div><div class="ring" style="width:560px;height:560px"></div><div class="ring" style="width:760px;height:760px"></div><div class="sun">This PC</div><div class="p" style="left:740px;top:225px"><i style="width:96px;height:96px;background:radial-gradient(circle at 30% 30%,#8dffc0,#12864a);box-shadow:0 0 40px #3dff8b66"></i><b>Survival</b><span>3 moons = 3 players</span></div><div class="p" style="left:240px;top:460px"><i style="width:70px;height:70px;background:#4a5075"></i><b>Creative</b><span>dormant</span></div><div class="p" style="left:850px;top:560px"><i style="width:60px;height:60px;background:radial-gradient(circle at 30% 30%,#ffe08a,#b07a00)"></i><b>Skyblock</b><span>igniting</span></div><div class="tip">Click a planet to manage it · drag one out to delete</div>`);
+
+look("Metro Line", "Setup and startup as stops on a train line.",
+`background:#f6f6f4;color:#16181d;font-family:"Segoe UI",system-ui;padding:60px 80px;
+ h1{font-size:26px;margin-bottom:30px!important}
+ .line{height:190px;position:relative}.line h2{font-size:24px}.line small{color:#777;font-size:15px}
+ .track{position:absolute;left:230px;right:40px;top:44px;height:12px;border-radius:9px;background:#d8d8d4}.fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px}
+ .s{position:absolute;top:34px;width:32px;height:32px;border-radius:50%;background:#fff;border:7px solid #d8d8d4}
+ .l{position:absolute;top:80px;width:120px;margin-left:-44px;text-align:center;color:#666}`,
+`<h1>All lines</h1>${[["Survival", "#0a9d58", 100, "3 players on board"], ["Creative", "#999", 0, "At the depot. Click to depart."], ["Skyblock", "#f29900", 55, "Loading the world"]].map(([n, c, w, t]) => `<div class="line"><div class="ab" style="left:0;top:28px"><h2 style="color:${c}">${n}</h2><small>${t}</small></div><div class="track"><div class="fill" style="width:${w}%;background:${c}"></div></div>${["Off", "Java", "World", "Plugins", "Open"].map((s, i) => `<i class="s" style="left:${222 + i * 205}px;${i * 25 <= w && w ? `border-color:${c}` : ""}"></i><span class="l" style="left:${222 + i * 205}px">${s}</span>`).join("")}</div>`).join("")}`);
+
+look("Group Chat", "The server talks to you like a friend would.",
+`background:#fff;color:#1b1b1f;font-family:system-ui;display:flex;
+ .list{width:300px;background:#f4f4f6;padding:46px 14px;height:100%}
+ .c{display:flex;gap:12px;padding:14px;border-radius:14px;align-items:center}.c.on{background:#fff;box-shadow:0 2px 10px #0000000f}
+ .av{width:46px;height:46px;border-radius:14px;background:#2fbf71}.c small{display:block;color:#888}
+ .chat{flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:30px 60px;gap:14px;height:100%}
+ .m{max-width:520px;padding:14px 20px;border-radius:20px;font-size:17px;background:#f1f1f4}.me{align-self:flex-end;background:#4c5bff;color:#fff}
+ .sys{align-self:center;color:#999;font-size:13px}.q{display:flex;gap:10px}.q span{border:1px solid #ddd;border-radius:99px;padding:9px 18px}
+ .in{border:1px solid #ddd;border-radius:99px;padding:16px 24px;color:#999}`,
+`<div class="list"><div class="c on"><i class="av"></i><div><b>Survival</b><small>Alex joined</small></div></div><div class="c"><i class="av" style="background:#c9c9d1"></i><div><b>Creative</b><small>Stopped Sunday</small></div></div><div class="c"><i class="av" style="background:#f5b73a"></i><div><b>Skyblock</b><small>Starting…</small></div></div></div><div class="chat"><div class="sys">Today 18:50</div><div class="m me">Start the server</div><div class="m">Done. I'm up at 192.168.1.20:25565.</div><div class="m">Alex, Sam and Kit are playing.</div><div class="m me">Back up the world</div><div class="m">Backed up. 214 MB saved.</div><div class="q"><span>Who's online?</span><span>Restart</span><span>Stop</span></div><div class="in">Message Survival, or type a /command</div></div>`);
+</script>
+<script>
+// 11-20
+look("Now Playing", "A music player, but the track is your server.",
+`background:linear-gradient(150deg,#3d1f5c,#12101c 70%);color:#fff;font-family:system-ui;
+ .cover{left:170px;top:170px;width:380px;height:380px;border-radius:16px;background:conic-gradient(from 40deg,#2fbf71,#1c6b8f,#7b3fbf,#2fbf71);box-shadow:0 40px 90px #0008}
+ .info{left:640px;top:200px;width:480px}h1{font-size:60px}.info p{opacity:.65;font-size:19px;margin-top:8px!important}
+ .bar{height:6px;border-radius:9px;background:#ffffff2a;margin:44px 0 10px!important}.bar div{width:60%;height:100%;border-radius:9px;background:#fff}
+ .tm{display:flex;justify-content:space-between;opacity:.55;font-size:13px}
+ .ctl{display:flex;gap:34px;align-items:center;margin-top:30px!important;font-size:28px}.pl{width:84px;height:84px;border-radius:50%;background:#fff;color:#17111f;display:grid;place-items:center}
+ .queue{left:0;right:0;bottom:0;height:96px;background:#0006;display:flex;gap:44px;align-items:center;padding:0 40px}.queue span{opacity:.6}`,
+`<div class="ab cover"></div><div class="ab info"><h1>Survival</h1><p>Alex, Sam, Kit · Paper 1.21.11</p><div class="bar"><div></div></div><div class="tm"><span>2.4 GB used</span><span>4 GB</span></div><div class="ctl"><span>⟲</span><span class="pl">■</span><span>⌘</span></div></div><div class="ab queue"><b>Up next</b><span>Creative · stopped</span><span>Skyblock · starting</span><span>+ New server</span></div>`);
+
+look("Switchboard", "Big physical toggles. On or off, that's it.",
+`background:#d9d2c3;color:#2b2822;font-family:"Segoe UI",system-ui;
+ .plate{top:110px;width:320px;height:560px;border-radius:20px;background:linear-gradient(#eee9dc,#cfc8b6);box-shadow:0 18px 40px #0003,inset 0 2px 0 #fff;text-align:center;padding-top:40px}
+ .lamp{width:30px;height:30px;border-radius:50%;margin:0 auto 34px!important;background:#8d877a}
+ .slot{width:120px;height:240px;border-radius:70px;background:#3a362e;margin:0 auto!important;position:relative;box-shadow:inset 0 6px 14px #0008}
+ .knob{position:absolute;left:12px;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b9b3a4)}
+ h2{font-size:30px;margin-top:40px!important}p{opacity:.6;margin-top:6px!important}
+ .hd{left:150px;top:46px;font-size:15px;letter-spacing:6px;text-transform:uppercase}`,
+`<div class="ab hd">Main power panel</div>${[["Survival", "3 players", "#37d67a", 12], ["Creative", "off", "#8d877a", 132], ["Skyblock", "warming up", "#ffb020", 12]].map(([n, s, c, y], i) => `<div class="ab plate" style="left:${140 + i * 340}px"><div class="lamp" style="background:${c};box-shadow:0 0 24px ${c}"></div><div class="slot"><i class="knob" style="top:${y}px"></i></div><h2>${n}</h2><p>${s}</p></div>`).join("")}`);
+
+look("Departures", "An airport board that flips when things change.",
+`background:#101010;color:#f5d76e;font-family:Consolas,monospace;padding:70px 60px;
+ h1{color:#fff;font:700 34px system-ui;margin-bottom:44px!important}
+ .r{display:flex;gap:30px;margin-bottom:22px;align-items:center}
+ .f{display:flex;gap:4px}.f i{font-style:normal;width:38px;height:56px;display:grid;place-items:center;font-size:30px;background:linear-gradient(#262626 49%,#000 49% 51%,#202020 51%);border-radius:4px}
+ .hd{color:#777;font:13px system-ui;letter-spacing:3px;display:flex;margin-bottom:14px!important}.hd span{display:inline-block}`,
+`<h1>✈ Departures</h1><div class="hd"><span style="width:446px">SERVER</span><span style="width:450px">STATUS</span><span>PLAYERS</span></div>${[["SURVIVAL", "BOARDING", "#7CFC9A", "03"], ["CREATIVE", "CANCELLED", "#ff6b6b", "00"], ["SKYBLOCK", "DELAYED", "#f5d76e", "00"]].map(([a, b, c, p]) => `<div class="r">${[[a, 10, ""], [b, 10, c], [p, 2, ""]].map(([t, n, col]) => `<div class="f" style="color:${col || "#f5d76e"}">${[...t.padEnd(n)].map((x) => `<i>${x}</i>`).join("")}</div>`).join("")}</div>`).join("")}<div style="color:#999;font:18px system-ui;margin-top:60px">Gate 25565 · Click a row to board, hold to ground it.</div>`);
+
+look("Receipt", "A narrow printed slip. All the facts, nothing extra.",
+`background:#6f675d;font:17px/1.9 "Courier New",monospace;color:#222;
+ .paper{left:430px;top:40px;width:420px;height:760px;background:#fdfcf7;padding:40px 36px;box-shadow:0 20px 50px #0005}
+ h1{font-size:28px;text-align:center;letter-spacing:6px}.c{text-align:center}.hr{border-top:2px dashed #999;margin:16px 0!important}
+ .l{display:flex;justify-content:space-between}.btn{border:2px solid #222;text-align:center;padding:10px;font-weight:700;margin-top:12px!important}
+ .code{height:60px;background:repeating-linear-gradient(90deg,#222 0 3px,transparent 3px 7px,#222 7px 8px,transparent 8px 13px);margin-top:20px!important}`,
+`<div class="ab paper"><h1>NODEXITY</h1><div class="c">server: SURVIVAL</div><div class="hr"></div><div class="l"><span>STATE</span><span>RUNNING</span></div><div class="l"><span>UP FOR</span><span>2h 14m</span></div><div class="l"><span>MEMORY</span><span>2.4 / 4 GB</span></div><div class="hr"></div><div class="l"><span>1x Alex</span><span>1h 50m</span></div><div class="l"><span>1x Sam</span><span>0h 42m</span></div><div class="l"><span>1x Kit</span><span>0h 08m</span></div><div class="l"><b>TOTAL PLAYERS</b><b>3</b></div><div class="hr"></div><div class="c">192.168.1.20:25565</div><div class="btn">STOP SERVER</div><div class="code"></div></div>`);
+
+look("Corkboard", "Polaroids and sticky notes pinned to a board.",
+`background:#b98a55 radial-gradient(#0000001f 1px,transparent 1px) 0 0/7px 7px;color:#2a2118;font-family:"Segoe Print","Comic Sans MS",cursive;
+ .pol{width:300px;background:#fff;padding:16px 16px 12px;box-shadow:0 14px 26px #0005}.ph{height:220px}
+ .pol h2{font-size:30px;margin-top:10px!important}.pin{position:absolute;left:140px;top:-10px;width:22px;height:22px;border-radius:50%;background:#d6453d;box-shadow:0 4px 4px #0006}
+ .note{width:220px;height:200px;padding:22px;font-size:20px;box-shadow:0 10px 18px #0004}`,
+`<div class="ab pol" style="left:90px;top:100px;transform:rotate(-4deg)"><i class="pin"></i><div class="ph" style="background:linear-gradient(#8fd0ff 55%,#5aa845 55%)"></div><h2>Survival</h2>on! 3 friends inside</div><div class="ab pol" style="left:480px;top:190px;transform:rotate(3deg)"><i class="pin"></i><div class="ph" style="background:linear-gradient(#aaa 55%,#777 55%)"></div><h2>Creative</h2>sleeping · tap to wake</div><div class="ab pol" style="left:870px;top:80px;transform:rotate(-2deg)"><i class="pin"></i><div class="ph" style="background:linear-gradient(#ffb36b 55%,#caa046 55%)"></div><h2>Skyblock</h2>starting…</div><div class="ab note" style="left:180px;top:540px;background:#ffe97a;transform:rotate(3deg)">join us:<br>192.168.1.20<br>:25565</div><div class="ab note" style="left:900px;top:500px;background:#ffb3c7;transform:rotate(-5deg)">back up before<br>Saturday!</div>`);
+
+look("Columns", "Drill left to right, like a file browser.",
+`background:#fff;color:#1d1d1f;font:16px system-ui;display:flex;padding-top:36px;
+ .c{width:250px;border-right:1px solid #e5e5e8;height:100%;padding:10px}.i{padding:11px 14px;border-radius:8px;display:flex;justify-content:space-between}
+ .i.on{background:#0a66ff;color:#fff}.i.was{background:#ececef}
+ .pre{flex:1;padding:70px 60px}h1{font-size:34px;margin-bottom:10px!important}.pre p{color:#777;margin-bottom:30px!important}
+ .sw{display:flex;justify-content:space-between;padding:18px 0;border-bottom:1px solid #eee}`,
+`<div class="c"><div class="i was">Survival <span>›</span></div><div class="i">Creative <span>›</span></div><div class="i">Skyblock <span>›</span></div><div class="i">New server…</div></div><div class="c"><div class="i">Overview <span>›</span></div><div class="i">Console <span>›</span></div><div class="i was">Settings <span>›</span></div><div class="i">Plugins <span>›</span></div><div class="i">Worlds <span>›</span></div><div class="i">Files <span>›</span></div></div><div class="c"><div class="i on">Game rules <span>›</span></div><div class="i">Players <span>›</span></div><div class="i">Network <span>›</span></div><div class="i">Memory <span>›</span></div></div><div class="pre"><h1>Game rules</h1><p>Changes apply after a restart.</p><div class="sw"><span>Difficulty</span><b>Normal ▾</b></div><div class="sw"><span>Game mode</span><b>Survival ▾</b></div><div class="sw"><span>Friendly fire</span><b>Off</b></div><div class="sw"><span>Whitelist</span><b>On</b></div></div>`);
+
+look("Launcher", "Icons and a dock, like a phone home screen.",
+`background:linear-gradient(160deg,#233b6e,#6b3a74 60%,#c9645a);color:#fff;font-family:system-ui;
+ .apps{left:240px;top:150px;width:800px;display:grid;grid-template-columns:repeat(4,1fr);row-gap:60px;text-align:center;font-size:17px}
+ .ic{width:128px;height:128px;border-radius:32px;margin:0 auto 14px!important;display:grid;place-items:center;font-size:54px;font-weight:700;box-shadow:0 16px 30px #0004;position:relative}
+ .bd{position:absolute;right:-8px;top:-8px;background:#ff3b30;border-radius:99px;font-size:16px;padding:3px 11px}
+ .dock{left:390px;bottom:34px;width:500px;height:92px;border-radius:28px;background:#ffffff30;display:flex;justify-content:space-around;align-items:center;font-size:15px}`,
+`<div class="ab apps"><div><div class="ic" style="background:#2fbf71">S<span class="bd">3</span></div>Survival ●</div><div><div class="ic" style="background:#7b8190">C</div>Creative</div><div><div class="ic" style="background:#f0a52e">K</div>Skyblock …</div><div><div class="ic" style="background:#ffffff2e">+</div>New server</div></div><div class="ab dock"><span>Console</span><span>Backups</span><span>Sharing</span><span>Settings</span></div>`);
+
+look("Horizon", "A full pixel landscape. Day when running, night when off.",
+`background:linear-gradient(#79c2ff,#cfeaff 70%);color:#10243a;font-family:system-ui;
+ .sun{left:1020px;top:90px;width:96px;height:96px;background:#ffe27a;box-shadow:0 0 0 18px #ffe27a55}
+ .g{bottom:0}
+ .t{left:70px;top:80px}h1{font-size:84px;letter-spacing:-2px}.t p{font-size:22px;margin-top:8px!important}
+ .btn{display:inline-block;margin:26px 12px 0 0;padding:15px 34px;background:#10243a;color:#fff;font-size:18px}.btn.l{background:#fff;color:#10243a}
+ .sw{right:40px;bottom:30px;color:#fff;display:flex;gap:14px}.sw span{padding:10px 18px;background:#0006}`,
+`<div class="ab sun"></div>${Array.from({ length: 20 }, (_, i) => { const h = 200 + [0, 32, 64, 64, 96, 64, 32, 0, 0, 32, 32, 64, 96, 128, 96, 64, 32, 32, 0, 0][i]; return `<div class="ab g" style="left:${i * 64}px;width:64px;height:${h}px;background:linear-gradient(#5aa845 0 26px,#8a5a36 26px)"></div>`; }).join("")}<div class="ab t"><h1>Survival</h1><p>The sun is up: running, 3 players.</p><span class="btn">Stop</span><span class="btn l">Copy address</span></div><div class="ab sw row"><span>Survival ●</span><span>Creative ○</span><span>Skyblock ◐</span></div>`);
+
+look("Bento", "A few tiles of different sizes, one job each.",
+`background:#efeee9;color:#191919;font-family:system-ui;padding:44px;
+ .g{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:20px;height:100%}
+ .t{background:#fff;border-radius:28px;padding:28px;display:flex;flex-direction:column;justify-content:space-between}
+ .t b{font-size:46px;font-weight:600}.t span{color:#777}.big{grid-column:span 2;grid-row:span 2;background:#17351f;color:#fff}.big span{color:#a8d5b5}.big b{font-size:72px}
+ .btn{align-self:flex-start;background:#c7f464;color:#17351f;border-radius:99px;padding:14px 34px;font-weight:600}`,
+`<div class="g"><div class="t big"><span>● Running</span><b>Survival</b><div class="btn">Stop server</div></div><div class="t"><span>Players</span><b>3</b></div><div class="t" style="background:#ffd9c2"><span>Memory</span><b>60%</b></div><div class="t" style="grid-column:span 2"><span>Address · click to copy</span><b style="font-size:36px">192.168.1.20:25565</b></div><div class="t" style="grid-column:span 2"><span>Latest</span><b style="font-size:24px">Kit joined the game</b></div><div class="t"><span>Creative</span><b style="font-size:30px">Off</b></div><div class="t" style="background:#ffeeb0"><span>Skyblock</span><b style="font-size:30px">Starting</b></div></div>`);
+
+look("Today", "A timeline of what happened, newest at the top.",
+`background:#fbfbfd;color:#22232a;font-family:system-ui;
+ .head{left:0;top:0;width:100%;padding:40px 320px 20px;display:flex;justify-content:space-between;align-items:center}h1{font-size:32px}
+ .chips span{margin-left:8px;border:1px solid #dcdde3;border-radius:99px;padding:8px 16px}
+ .tl{left:320px;top:130px;width:640px;border-left:2px solid #e2e3ea;padding-left:34px}
+ .e{position:relative;padding:0 0 38px;font-size:19px}.e i{position:absolute;left:-43px;top:6px;width:16px;height:16px;border-radius:9px;background:#fff;border:4px solid #7c6cff}.e small{display:block;color:#999;font-size:13px;margin-bottom:4px}`,
+`<div class="ab head"><h1>Today</h1><div class="chips"><span>● Survival</span><span>○ Creative</span><span>◐ Skyblock</span></div></div><div class="ab tl"><div class="e"><i></i><small>Now</small><b>Skyblock</b> is starting</div><div class="e"><i></i><small>21:07</small><b>Kit</b> joined Survival</div><div class="e"><i></i><small>21:00</small>Survival's world was backed up (214 MB)</div><div class="e"><i style="border-color:#f0a52e"></i><small>20:12</small>A plugin update is ready · <u>Update</u></div><div class="e"><i></i><small>19:30</small><b>Alex</b> joined Survival</div><div class="e"><i style="border-color:#2fbf71"></i><small>18:50</small>You started Survival</div></div>`);
+</script>
+<script>
+// 21-30
+look("Three Lanes", "Drag a server between Off, Starting and Running.",
+`background:#f2f4f7;color:#172033;font-family:system-ui;padding:60px 44px 44px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;
+ .l{background:#e6e9ef;border-radius:18px;padding:18px}h2{font-size:15px;text-transform:uppercase;letter-spacing:2px;color:#6a7385;margin-bottom:18px!important}
+ .c{background:#fff;border-radius:12px;padding:22px;box-shadow:0 6px 16px #17203314}.c b{font-size:24px;display:block;margin-bottom:6px}.c span{color:#6a7385}
+ .drop{border:2px dashed #b9c0cf;border-radius:12px;height:120px;display:grid;place-items:center;color:#8b93a5;margin-top:14px!important}`,
+`<div class="l"><h2>Off</h2><div class="c"><b>Creative</b><span>Fabric 1.21.11</span></div><div class="drop">Drop here to stop</div></div><div class="l"><h2>Starting</h2><div class="c" style="border-top:5px solid #f0a52e"><b>Skyblock</b><span>Loading world · 55%</span></div></div><div class="l"><h2>Running</h2><div class="c" style="border-top:5px solid #2fbf71;transform:rotate(-2deg)"><b>Survival</b><span>3 players · 2.4 GB</span></div></div>`);
+
+look("Quiet Paper", "Warm, bookish, lots of white space.",
+`background:#faf7f0;color:#2d2a24;font-family:"Palatino Linotype",Palatino,Georgia,serif;
+ nav{position:absolute;left:70px;top:70px;font-size:18px;line-height:2.4;color:#a29a89;display:block}nav b{color:#2d2a24;display:block}
+ .m{left:360px;top:130px;width:620px}h1{font-size:76px;font-weight:400;font-style:italic}p{font-size:24px;line-height:1.7;margin-top:24px!important}
+ a{color:#9a4a1f;border-bottom:1px solid #9a4a1f}`,
+`<nav><b>Survival</b>Creative<br>Skyblock<br>—<br>Settings</nav><div class="ab m"><h1>Survival</h1><p>It has been running since ten to seven. Alex, Sam and Kit are there now, and there is room for seventeen more.</p><p>Friends can join at <b>192.168.1.20:25565</b>.</p><p><a>Stop it</a> &nbsp;·&nbsp; <a>Restart</a> &nbsp;·&nbsp; <a>Open the console</a></p></div>`);
+
+look("Swiss Grid", "Poster typography on a strict grid.",
+`background:#e8e6e1;color:#111;font-family:Helvetica,Arial,sans-serif;
+ .red{left:0;top:0;width:520px;height:800px;background:#e1341e;color:#fff;padding:44px}
+ .red b{font-size:340px;line-height:.9;letter-spacing:-18px;display:block;margin-top:130px!important}.red span{font-size:34px;font-weight:700}
+ .r{left:560px;width:680px;border-top:6px solid #111;height:220px;padding-top:14px}.r h2{font-size:74px;letter-spacing:-3px}.r p{font-size:19px;display:flex;justify-content:space-between;margin-top:56px!important;font-weight:700}`,
+`<div class="ab red"><span>players online</span><b>3</b><span>on 1 of 3 servers</span></div><div class="ab r" style="top:60px"><h2>Survival</h2><p><span>Running 2:14</span><span>Stop →</span></p></div><div class="ab r" style="top:300px;opacity:.35"><h2>Creative</h2><p><span>Off</span><span>Start →</span></p></div><div class="ab r" style="top:540px"><h2>Skyblock</h2><p><span>Starting</span><span>Cancel →</span></p></div>`);
+
+look("Raw", "Brutalist: thick borders, loud colour, no polish.",
+`background:#fff200;color:#000;font-family:"Arial Black",Arial,sans-serif;
+ .b{border:5px solid #000;box-shadow:12px 12px 0 #000;background:#fff;padding:24px}
+ h1{font-size:78px;text-transform:uppercase}h2{font-size:34px;text-transform:uppercase}
+ .btn{display:inline-block;border:5px solid #000;padding:14px 34px;font-size:24px;background:#ff4fa3;margin-top:22px!important}`,
+`<div class="ab" style="left:50px;top:36px"><h1>Nodexity</h1></div><div class="ab b" style="left:50px;top:170px;width:700px;height:570px;background:#3dff7a"><h2>● Running</h2><h1 style="font-size:104px;margin-top:20px">Survival</h1><h2 style="margin-top:20px">3 players<br>2.4 GB</h2><div class="btn">STOP IT</div></div><div class="ab b" style="left:800px;top:170px;width:420px;height:270px"><h2>Creative</h2><div class="btn">START</div></div><div class="ab b" style="left:800px;top:470px;width:420px;height:270px;background:#6fd3ff"><h2>Skyblock</h2><div class="btn" style="background:#fff">WAIT…</div></div>`);
+
+look("Soft Touch", "Gentle raised shapes, everything pressable.",
+`background:#e4e8ef;color:#44506a;font-family:system-ui;
+ .n{background:#e4e8ef;box-shadow:12px 12px 26px #bfc5d1,-12px -12px 26px #fff;border-radius:36px}
+ .in{box-shadow:inset 8px 8px 18px #bfc5d1,inset -8px -8px 18px #fff;border-radius:99px}
+ .dial{left:450px;top:140px;width:380px;height:380px;border-radius:50%;display:grid;place-items:center}
+ .dial .in{width:270px;height:270px;display:grid;place-items:center;text-align:center;font-size:20px}.dial b{font-size:56px;display:block;color:#1f9d63}
+ .p{top:600px;width:240px;height:110px;display:grid;place-items:center;font-size:21px;text-align:center}
+ h1{left:0;right:0;top:56px;text-align:center;font-size:34px}`,
+`<h1 class="ab">Survival</h1><div class="ab n dial"><div class="in"><div><b>On</b>press to stop</div></div></div><div class="ab n p" style="left:240px">3 players</div><div class="ab n p" style="left:520px">Copy address</div><div class="ab n p" style="left:800px">Console</div>`);
+
+look("Frosted", "Glass panels over your world's colours.",
+`background:radial-gradient(circle at 18% 25%,#39d98a,transparent 40%),radial-gradient(circle at 85% 20%,#4aa8ff,transparent 45%),radial-gradient(circle at 60% 95%,#b36bff,transparent 50%),#0d1220;color:#fff;font-family:system-ui;
+ .g{background:#ffffff17;border:1px solid #ffffff38;border-radius:26px;backdrop-filter:blur(24px)}
+ .side{left:30px;top:50px;width:90px;height:700px;display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:26px}.side i{width:52px;height:52px;border-radius:16px;background:#ffffff22;font-style:normal;display:grid;place-items:center;font-weight:700}
+ .main{left:150px;top:50px;width:1100px;height:700px;padding:56px}h1{font-size:56px;font-weight:600}
+ .s{display:flex;gap:70px;margin-top:40px!important}.s b{display:block;font-size:44px;font-weight:300}.s span{opacity:.6}
+ .btn{position:absolute;right:56px;top:60px;background:#fff;color:#101522;border-radius:99px;padding:14px 38px}
+ .con{position:absolute;left:56px;right:56px;bottom:50px;height:250px;padding:26px 30px;font:16px/2 Consolas,monospace}`,
+`<div class="ab g side"><i style="background:#fff;color:#111">S</i><i>C</i><i>K</i><i>+</i></div><div class="ab g main"><h1>Survival</h1><span class="btn">Stop</span><div class="s"><div><b>3</b><span>players</span></div><div><b>2.4 GB</b><span>memory</span></div><div><b>12%</b><span>processor</span></div></div><div class="g con">21:05 &lt;Alex&gt; nice base<br>21:07 Kit joined the game<br>21:08 &lt;Sam&gt; who has iron<br><span style="opacity:.5">Type a command…</span></div></div>`);
+
+look("Blueprint", "Your server drawn as a technical plan.",
+`background-color:#14477e;background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px);background-size:32px 32px;color:#dbeaff;font:16px Consolas,monospace;
+ .bx{border:2px solid #dbeaff;padding:18px;text-align:center}.bx b{display:block;font-size:24px;margin-bottom:6px}
+ .ln{border-top:2px dashed #dbeaff}.t{left:44px;top:36px;font-size:22px;letter-spacing:4px}.title{right:36px;bottom:32px;border:2px solid #dbeaff;padding:14px 24px;line-height:1.9}`,
+`<div class="ab t">FIG. 1 — SURVIVAL</div><div class="ab bx" style="left:100px;top:330px;width:220px"><b>FRIENDS</b>3 connected</div><div class="ab ln" style="left:320px;top:380px;width:170px"></div><div class="ab" style="left:340px;top:350px">:25565</div><div class="ab bx" style="left:490px;top:250px;width:330px;height:270px;border-width:4px"><b>SERVER</b>Paper 1.21.11<br><br>[ RUNNING ]<br><br>RAM 2.4 / 4.0 GB<br><br>( STOP )</div><div class="ab ln" style="left:820px;top:380px;width:150px"></div><div class="ab bx" style="left:970px;top:230px;width:210px"><b>WORLD</b>214 MB</div><div class="ab bx" style="left:970px;top:420px;width:210px"><b>PLUGINS</b>6 installed</div><div class="ab title">SHEET 1 of 3<br>next: CREATIVE →<br>drawn by NODEXITY</div>`);
+
+look("Cockpit", "Three gauges and a start button.",
+`background:#14161a;color:#e8eaed;font-family:system-ui;
+ .g{top:170px;width:300px;height:300px;border-radius:50%;display:grid;place-items:center}
+ .g div{width:244px;height:244px;border-radius:50%;background:#14161a;display:grid;place-items:center;text-align:center;color:#8b9099}.g b{display:block;font-size:56px;color:#fff}
+ .btn{left:490px;top:570px;width:300px;height:90px;border-radius:14px;background:#d93a2f;display:grid;place-items:center;font-size:26px;font-weight:700;letter-spacing:4px;box-shadow:0 8px 0 #8d1f17}
+ .sel{left:0;right:0;top:50px;display:flex;justify-content:center;gap:10px}.sel span{padding:10px 26px;border:1px solid #3a3e46;border-radius:8px}.sel .on{background:#e8eaed;color:#14161a}`,
+`<div class="ab sel"><span class="on">Survival</span><span>Creative</span><span>Skyblock</span></div>${[["Players", "3", 15, "#4aa8ff"], ["Memory", "60%", 60, "#39d98a"], ["CPU", "12%", 12, "#ffb020"]].map(([n, v, p, c], i) => `<div class="ab g" style="left:${130 + i * 360}px;background:conic-gradient(from 225deg,${c} 0 ${p * 2.7}deg,#2b2f36 0 270deg,transparent 0)"><div><span><b>${v}</b>${n}</span></div></div>`).join("")}<div class="ab btn">STOP</div>`);
+
+look("Pulse", "A heartbeat per server. Flat line means off.",
+`background:#05110d;color:#d9fbe9;font-family:system-ui;padding:50px 60px;
+ .r{height:220px;display:grid;grid-template-columns:240px 1fr 140px;align-items:center;border-bottom:1px solid #14322a}
+ h2{font-size:30px}small{display:block;opacity:.5;font-size:15px;margin-top:8px;font-weight:400}.btn{border:1px solid;border-radius:99px;text-align:center;padding:12px}
+ svg{width:100%;height:150px}`,
+`${[["Survival", "3 players · healthy", "#39ff9c", "M0 75H120l15-10 12 10h30l10-60 16 120 12-60h130l15-10 12 10h30l10-60 16 120 12-60h330", "Stop"], ["Creative", "flat: switched off", "#4b6a60", "M0 75H800", "Start"], ["Skyblock", "first beats", "#ffcf4a", "M0 75h430l10-20 14 20h40l8-30 12 55 10-25h276", "Stop"]].map(([n, s, c, d, b]) => `<div class="r"><h2>${n}<small>${s}</small></h2><svg viewBox="0 0 800 150" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="${c}" stroke-width="3"/></svg><span class="btn" style="color:${c};margin-left:20px">${b}</span></div>`).join("")}`);
+
+look("Title Screen", "Opens like a game menu.",
+`background:#2a1d14 conic-gradient(#33241a 25%,#2a1d14 0 50%,#3a2a1e 0 75%,#2f2117 0) 0 0/96px 96px;color:#fff;font-family:"Courier New",monospace;font-weight:700;text-align:center;
+ h1{font-size:84px;letter-spacing:10px;text-shadow:6px 6px 0 #000;margin-top:90px!important}.sub{color:#ffe45c;font-size:20px;margin-top:6px!important}
+ .b{width:520px;margin:20px auto 0!important;padding:18px;font-size:23px;background:#7a7a7a;border:3px solid #000;box-shadow:inset 4px 4px 0 #ffffff55,inset -4px -4px 0 #0006;text-shadow:2px 2px 0 #333}
+ .b.on{background:#5a9a47;margin-top:60px!important}.foot{left:24px;bottom:18px;font-size:14px;opacity:.7}`,
+`<h1>NODEXITY</h1><div class="sub">3 friends are waiting inside!</div><div class="b on">Continue · Survival</div><div class="b">Choose server</div><div class="b">New server</div><div class="b">Options</div><div class="ab foot">Survival running · 192.168.1.20:25565</div>`);
+</script>
+<script>
+// 31-40
+look("Hotbar", "Servers and tools sit in inventory slots.",
+`background:linear-gradient(#6fb3ef,#bfe0fb 60%,#6aa84f 60%,#557f3d);color:#fff;font-family:"Courier New",monospace;font-weight:700;
+ .tip{left:340px;top:200px;width:600px;background:#140a20f0;border:3px solid #5b2fa8;padding:28px 34px;font-size:20px;line-height:2}.tip h1{font-size:38px;color:#7dff9b}
+ .bar{left:226px;bottom:40px;display:flex;background:#222;padding:6px;gap:4px}
+ .s{width:88px;height:88px;background:#8b8b8b;box-shadow:inset 4px 4px 0 #555,inset -4px -4px 0 #ccc;display:grid;place-items:center;text-align:center;font-size:13px;text-shadow:2px 2px 0 #333}
+ .s.on{outline:6px solid #fff}.s i{width:40px;height:40px;display:block;margin:0 auto 4px;font-style:normal}`,
+`<div class="ab tip"><h1>Survival</h1>Running · 3/20 players<br>2.4 of 4 GB<br><span style="color:#aaa">Left click: stop<br>Right click: console</span></div><div class="ab bar">${[["#4caf50", "Surv"], ["#888", "Crea"], ["#e0a030", "Sky"], ["", ""], ["", ""], ["#6b4", "Files"], ["#47b", "Backup"], ["#a5c", "Plugin"], ["#c55", "Gear"]].map(([c, n], i) => `<div class="s${i ? "" : " on"}"><span>${c ? `<i style="background:${c}"></i>` : ""}${n}</span></div>`).join("")}</div>`);
+
+look("Bookshelf", "Each server is a book. Pull one out to open it.",
+`background:#3b2a20;color:#f5ead8;font-family:Georgia,serif;
+ .shelf{left:60px;top:640px;width:1160px;height:30px;background:#7a5233;box-shadow:0 14px 24px #0007}
+ .bk{bottom:160px;width:96px;border-radius:6px 6px 0 0;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:space-between;padding:26px 0;font-size:30px;box-shadow:inset -8px 0 16px #0004}.bk small{font-size:14px;opacity:.8}
+ .page{left:520px;top:130px;width:620px;height:510px;background:#f7f0df;color:#33281c;padding:44px 52px;box-shadow:0 20px 40px #0008}.page h1{font-size:46px}.page p{font-size:19px;line-height:2;margin-top:18px!important}`,
+`<div class="ab shelf"></div><div class="ab bk" style="left:120px;height:480px;background:#2f6b46">Survival<small>● open</small></div><div class="ab bk" style="left:230px;height:420px;background:#5a5f73">Creative<small>closed</small></div><div class="ab bk" style="left:340px;height:450px;background:#9c6b1f">Skyblock<small>opening</small></div><div class="ab page"><h1>Survival</h1><p>Chapter 1: Status — running<br>Chapter 2: Players — Alex, Sam, Kit<br>Chapter 3: Console<br>Chapter 4: Worlds<br>Chapter 5: Settings<br><br><u>Close the book (stop)</u></p></div>`);
+
+look("Garden", "Servers are plants. Healthy ones bloom.",
+`background:linear-gradient(#fdf6e9,#f3ead6);color:#3a3a2c;font-family:system-ui;
+ .pot{top:520px;width:200px;height:130px;background:#c46a45;clip-path:polygon(0 0,100% 0,84% 100%,16% 100%)}
+ .stem{width:10px;border-radius:9px;background:#5c8a3a}.leaf{width:90px;height:46px;border-radius:0 90px;background:#74ad48}.fl{width:92px;height:92px;border-radius:50%;background:radial-gradient(circle,#ffd23f 28%,#ff7aa8 30%)}
+ .n{top:668px;width:200px;text-align:center;font-size:15px;color:#7c7a66}.n b{display:block;font-size:24px;color:#3a3a2c}
+ h1{left:60px;top:50px;font-size:30px;font-weight:500}`,
+`<h1 class="ab">Good evening. One server is blooming.</h1><div class="ab stem" style="left:265px;top:240px;height:285px"></div><div class="ab leaf" style="left:272px;top:360px"></div><div class="ab leaf" style="left:180px;top:420px;transform:scaleX(-1)"></div><div class="ab fl" style="left:224px;top:180px"></div><div class="ab pot" style="left:170px"></div><div class="ab n" style="left:170px"><b>Survival</b>3 visitors</div><div class="ab stem" style="left:635px;top:460px;height:65px;background:#a39a7c"></div><div class="ab pot" style="left:540px"></div><div class="ab n" style="left:540px"><b>Creative</b>a seed · plant it</div><div class="ab stem" style="left:1005px;top:370px;height:155px"></div><div class="ab leaf" style="left:1012px;top:370px"></div><div class="ab pot" style="left:910px"></div><div class="ab n" style="left:910px"><b>Skyblock</b>sprouting</div>`);
+
+look("Signal List", "A tiny list of coloured dots. The quietest option.",
+`background:#fff;color:#222;font-family:system-ui;
+ .w{left:440px;top:250px;width:400px}.r{display:flex;align-items:center;gap:22px;height:100px;font-size:30px}
+ i{width:34px;height:34px;border-radius:50%}.r span{margin-left:auto;font-size:15px;color:#aaa}
+ .f{left:0;right:0;bottom:40px;text-align:center;color:#bbb;font-size:14px}`,
+`<div class="ab w"><div class="r"><i style="background:#22c55e"></i>Survival<span>3 online</span></div><div class="r" style="color:#aaa"><i style="background:#e5e5e5"></i>Creative</div><div class="r"><i style="background:#fbbf24"></i>Skyblock<span>starting</span></div></div><div class="ab f">Click a dot to start or stop · click a name for more</div>`);
+
+look("Billboard", "Giant words are the buttons.",
+`background:#0b0b0c;color:#fff;font-family:"Segoe UI",system-ui;padding:50px 60px;
+ .w{font-size:132px;font-weight:800;letter-spacing:-6px;line-height:1.14;color:#2e2e33}.w.on{color:#fff}.w sup{font-size:26px;letter-spacing:0;color:#46e08a;margin-left:18px;font-weight:600}
+ .f{position:absolute;left:66px;bottom:40px;display:flex;gap:40px;font-size:22px;color:#8a8a90}`,
+`<div class="w on">Survival<sup>● 3 playing</sup></div><div class="w">Creative</div><div class="w" style="color:#7a6a2e">Skyblock<sup style="color:#ffcf4a">starting</sup></div><div class="w">New +</div><div class="f"><span style="color:#fff">Stop</span><span>Console</span><span>Files</span><span>Settings</span></div>`);
+
+look("Spines", "Tall columns; the one you pick widens.",
+`display:flex;font-family:system-ui;color:#fff;
+ .c{height:100%;position:relative;padding:44px 30px}.thin{width:130px}.thin h2{writing-mode:vertical-rl;transform:rotate(180deg);position:absolute;bottom:44px;left:44px;font-size:36px}
+ .open{flex:1;background:#14744a;padding:70px 70px}h1{font-size:88px}.open p{font-size:22px;opacity:.8;margin-top:10px!important}
+ .tabs{position:absolute;left:70px;bottom:60px;display:flex;gap:14px}.tabs span{background:#0003;border-radius:99px;padding:13px 28px}.tabs .p{background:#fff;color:#14744a}`,
+`<div class="c open"><h1>Survival</h1><p>Running · 3 players · 2.4 GB</p><div class="tabs"><span class="p">Stop</span><span>Console</span><span>Worlds</span><span>Settings</span></div></div><div class="c thin" style="background:#4b5160"><h2>Creative · off</h2></div><div class="c thin" style="background:#b57a10"><h2>Skyblock · starting</h2></div><div class="c thin" style="background:#23252b"><h2>+ New server</h2></div>`);
+
+look("Wheel", "A radial menu around the server you picked.",
+`background:#101623;color:#eaf0ff;font-family:system-ui;
+ .ring{left:340px;top:100px;width:600px;height:600px;border-radius:50%;border:120px solid #1b2438}
+ .c{left:515px;top:275px;width:250px;height:250px;border-radius:50%;background:#2fbf71;color:#06220f;display:grid;place-items:center;text-align:center;font-size:18px}.c b{display:block;font-size:40px}
+ .o{width:130px;text-align:center;font-size:18px}.o i{display:block;font-style:normal;font-size:34px}
+ .sw{left:44px;top:44px;line-height:2.3;font-size:18px;opacity:.7}`,
+`<div class="ab ring"></div><div class="ab c"><div><b>Survival</b>tap to stop</div></div>${[["❯_", "Console", 575, 125], ["👥︎", "Players 3", 755, 235], ["⚙", "Settings", 755, 495], ["▤", "Files", 575, 610], ["◍", "Worlds", 395, 495], ["✚", "Plugins", 395, 235]].map(([i, n, x, y]) => `<div class="ab o" style="left:${x}px;top:${y}px"><i>${i}</i>${n}</div>`).join("")}<div class="ab sw">● Survival<br>○ Creative<br>◐ Skyblock</div>`);
+
+look("Pocket", "A narrow phone-shaped app that sits beside your game.",
+`background:#c9d1cc;color:#17201b;font-family:system-ui;
+ .ph{left:450px;top:30px;width:380px;height:740px;border-radius:38px;background:#fff;padding:34px 26px;box-shadow:0 30px 60px #0003}
+ h1{font-size:30px;margin-bottom:22px!important}.c{border-radius:22px;background:#f3f5f4;padding:22px;margin-bottom:14px!important}.c b{font-size:22px}.c div{color:#68746d;margin-top:4px}
+ .on{background:#17201b;color:#fff}.on div{color:#9db5a6}.btn{margin-top:18px!important;background:#6ee7a0;color:#0b2416!important;border-radius:99px;text-align:center;padding:13px;font-weight:600}
+ .add{position:absolute;left:26px;right:26px;bottom:30px;border:2px dashed #ccd3cf;border-radius:99px;text-align:center;padding:14px}`,
+`<div class="ab ph"><h1>Nodexity</h1><div class="c on"><b>Survival</b><div>3 players · 2 h 14 m</div><div class="btn">Stop</div></div><div class="c"><b>Creative</b><div>Off</div></div><div class="c"><b>Skyblock</b><div>Starting…</div></div><div class="add">+ New server</div></div>`);
+
+look("Console First", "The log is the app. Status floats on top.",
+`background:#0e0f12;color:#c9ccd4;font:18px/2.1 Consolas,Menlo,monospace;
+ .log{left:200px;top:120px;width:900px}.log span{color:#5c606b;margin-right:22px}
+ .pill{left:330px;top:34px;width:620px;height:60px;border-radius:99px;background:#fff;color:#111;display:flex;align-items:center;gap:20px;padding:0 10px 0 24px;font-family:system-ui;font-size:17px;box-shadow:0 14px 40px #0009}
+ .pill i{width:12px;height:12px;border-radius:9px;background:#22c55e}.pill b{margin-right:auto}.pill em{font-style:normal;background:#111;color:#fff;border-radius:99px;padding:9px 22px;font-size:15px}
+ .in{left:200px;bottom:40px;width:900px;border-top:1px solid #2a2d34;padding-top:20px;color:#5c606b}`,
+`<div class="ab pill"><i></i><b>Survival ▾</b><span>3 players</span><span>2.4 GB</span><em>Stop</em></div><div class="ab log"><div><span>18:50</span>Done (12.4s)! For help, type "help"</div><div><span>19:30</span><b style="color:#7dd3fc">Alex joined the game</b></div><div><span>20:25</span><b style="color:#7dd3fc">Sam joined the game</b></div><div><span>21:00</span>Saved the game</div><div><span>21:05</span>&lt;Alex&gt; nice base</div><div><span>21:07</span><b style="color:#7dd3fc">Kit joined the game</b></div><div><span>21:08</span>&lt;Sam&gt; who has iron</div><div><span>21:09</span><b style="color:#fbbf24">Can't keep up! Running 2100ms behind</b></div></div><div class="ab in">&gt; say server restarts at 10_</div>`);
+
+look("Boarding Pass", "The join details as a ticket you hand to friends.",
+`background:#1f3a5f;color:#16233a;font-family:system-ui;
+ .t{left:190px;top:210px;width:900px;height:330px;border-radius:22px;background:#fff;display:flex;box-shadow:0 30px 60px #0006}
+ .l{flex:1;padding:36px 44px}.r{width:260px;border-left:3px dashed #c9d2df;padding:36px 30px;text-align:center}
+ small{display:block;color:#8b97aa;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}b{font-size:28px}
+ .g{display:flex;gap:60px;margin-top:34px!important}.qr{width:150px;height:150px;margin:6px auto!important;background:conic-gradient(#16233a 25%,#fff 0 50%,#16233a 0 75%,#fff 0) 0 0/30px 30px;border:10px solid #16233a}
+ .btns{left:190px;top:580px;display:flex;gap:14px}.btns span{background:#fff;border-radius:99px;padding:13px 30px}.btns span:first-child{background:#ffce4a}`,
+`<div class="ab t"><div class="l"><small>Join my server</small><b style="font-size:52px">Survival</b><div class="g"><div><small>Address</small><b>192.168.1.20</b></div><div><small>Port</small><b>25565</b></div></div><div class="g"><div><small>Version</small><b>1.21.11</b></div><div><small>Seats</small><b>17 free</b></div><div><small>Status</small><b style="color:#16a34a">Open</b></div></div></div><div class="r"><small>Scan to copy</small><div class="qr"></div><b style="font-size:18px">NDX 25565</b></div></div><div class="ab btns"><span>Copy invite</span><span>Stop server</span><span>Other servers</span></div>`);
+</script>
+<script>
+// 41-50
+look("What Next?", "The app asks what you want, in four answers.",
+`background:#fffdf8;color:#211f1a;font-family:system-ui;text-align:center;
+ h1{font-size:48px;font-weight:600;margin-top:130px!important}p{color:#8a8578;font-size:19px;margin-top:12px!important}
+ .g{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:760px;margin:60px auto 0!important;text-align:left}
+ .a{border:2px solid #ece8dc;border-radius:20px;padding:30px;font-size:25px;background:#fff}.a small{display:block;font-size:15px;color:#8a8578;margin-top:8px}.a.on{border-color:#211f1a;box-shadow:6px 6px 0 #211f1a}`,
+`<h1>What do you want to do?</h1><p>Survival is running with 3 friends.</p><div class="g"><div class="a on">Invite someone<small>Copy the address</small></div><div class="a">Stop for tonight<small>Saves the world first</small></div><div class="a">Change the rules<small>Difficulty, whitelist, game mode</small></div><div class="a">Something else<small>Files, plugins, other servers</small></div></div>`);
+
+look("Nightstand", "An ambient screen you can read across the room.",
+`background:#000;color:#ff9d45;font-family:"Segoe UI Light","Segoe UI",system-ui;text-align:center;
+ .n{font-size:360px;font-weight:200;line-height:1;margin-top:110px!important}.s{font-size:36px;opacity:.75}
+ .f{position:absolute;left:0;right:0;bottom:44px;font-size:19px;opacity:.4;display:flex;justify-content:center;gap:60px}`,
+`<div class="n">3</div><div class="s">playing on Survival</div><div class="f"><span>9:09 PM</span><span>up 2 h 14 m</span><span>Creative off</span><span>Skyblock starting</span></div>`);
+
+look("Node Graph", "Plays on the name: everything is a connected node.",
+`background:#12131a radial-gradient(#ffffff17 1.5px,transparent 1.5px) 0 0/28px 28px;color:#e8e9f2;font-family:system-ui;
+ .nd{width:230px;border-radius:14px;background:#1d1f2b;border:2px solid #333648;padding:18px 22px}.nd b{font-size:21px;display:block}.nd span{color:#8d91a8;font-size:14px}
+ .on{border-color:#7c6cff;box-shadow:0 0 40px #7c6cff55}svg{position:absolute;left:0;top:0}
+ .btn{left:40px;bottom:34px;background:#7c6cff;border-radius:10px;padding:13px 26px}`,
+`<svg width="1280" height="800" fill="none" stroke="#4a4e68" stroke-width="3"><path d="M330 400C420 400 420 230 520 230M330 400H520M330 400C420 400 420 580 520 580"/><path stroke="#7c6cff" d="M750 230C850 230 850 130 940 130M750 230H940M750 230C850 230 850 340 940 340"/></svg><div class="ab nd" style="left:100px;top:362px"><b>This PC</b><span>16 GB · 3 servers</span></div><div class="ab nd on" style="left:520px;top:192px"><b>● Survival</b><span>running · 2.4 GB</span></div><div class="ab nd" style="left:520px;top:362px"><b>○ Creative</b><span>off</span></div><div class="ab nd" style="left:520px;top:542px;border-color:#b98a2a"><b>◐ Skyblock</b><span>starting</span></div><div class="ab nd" style="left:940px;top:92px"><b>Players</b><span>Alex, Sam, Kit</span></div><div class="ab nd" style="left:940px;top:202px"><b>World</b><span>214 MB · backed up</span></div><div class="ab nd" style="left:940px;top:312px"><b>Plugins</b><span>6 on</span></div><div class="ab btn">+ Add node</div>`);
+
+look("Manila Folders", "One folder per server, tabs along the top.",
+`background:#5b6b73;color:#3c2f1a;font-family:system-ui;
+ .tab{top:70px;width:230px;height:56px;border-radius:14px 14px 0 0;padding:16px 26px;font-size:19px;font-weight:600}
+ .f{left:80px;top:124px;width:1120px;height:630px;border-radius:0 14px 14px 14px;background:#f0d595;box-shadow:0 24px 50px #0005;padding:40px}
+ .sheet{position:absolute;left:40px;right:40px;top:36px;bottom:0;background:#fff;padding:44px 56px}
+ h1{font-size:44px;margin-bottom:26px!important}.l{display:flex;justify-content:space-between;border-bottom:1px solid #e8e0d0;padding:22px 0;font-size:20px}
+ .stamp{position:absolute;right:70px;top:24px;font-size:26px!important;border:6px solid #1c8a4b;color:#1c8a4b;font-size:34px;font-weight:800;padding:8px 20px;transform:rotate(-9deg)}`,
+`<div class="ab tab" style="left:80px;background:#f0d595">Survival</div><div class="ab tab" style="left:316px;background:#d8bd7e">Creative</div><div class="ab tab" style="left:552px;background:#d8bd7e">Skyblock</div><div class="ab f"><div class="sheet"><span class="stamp">RUNNING</span><h1>Survival</h1><div class="l"><span>Players</span><b>Alex, Sam, Kit</b></div><div class="l"><span>Address</span><b>192.168.1.20:25565</b></div><div class="l"><span>Memory</span><b>2.4 of 4 GB</b></div><div class="l"><span>Last backup</span><b>9:00 PM</b></div><div class="l"><span>Papers inside</span><b><u>Console</u> · <u>Settings</u> · <u>Files</u> · <u>Stop</u></b></div></div></div>`);
+
+look("Desktop '97", "Little draggable windows, retro style.",
+`background:#008080;color:#000;font:15px "MS Sans Serif",Tahoma,sans-serif;
+ .w{background:#c0c0c0;box-shadow:inset -2px -2px #222,inset 2px 2px #fff;padding:4px}.tb{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:700;padding:5px 8px;display:flex;justify-content:space-between}
+ .b{display:inline-block;background:#c0c0c0;box-shadow:inset -2px -2px #222,inset 2px 2px #fff;padding:8px 22px;margin:4px}
+ .in{background:#fff;box-shadow:inset 2px 2px #555;padding:14px;margin:6px;line-height:2}
+ .ic{width:100px;text-align:center;color:#fff}.ic i{display:block;width:48px;height:48px;margin:0 auto 6px;background:#c0c0c0;box-shadow:inset -3px -3px #222,inset 3px 3px #fff}
+ .task{left:0;bottom:0;width:1280px;height:44px;display:flex;gap:6px;align-items:center}`,
+`<div class="ab ic" style="left:24px;top:30px"><i style="background:#2c2"></i>Survival</div><div class="ab ic" style="left:24px;top:130px"><i></i>Creative</div><div class="ab ic" style="left:24px;top:230px"><i style="background:#fc3"></i>Skyblock</div><div class="ab w" style="left:230px;top:110px;width:460px"><div class="tb"><span>Survival.exe</span><span>✕</span></div><div class="in">Status: Running<br>Players: 3 of 20<br>Memory: 2.4 GB</div><span class="b">Stop</span><span class="b">Restart</span><span class="b">Properties…</span></div><div class="ab w" style="left:560px;top:380px;width:600px"><div class="tb"><span>Console</span><span>✕</span></div><div class="in" style="font-family:Consolas,monospace;height:240px">[21:05] &lt;Alex&gt; nice base<br>[21:07] Kit joined the game<br>&gt;_</div></div><div class="ab w task"><span class="b"><b>⊞ Start</b></span><span class="b">Survival.exe</span><span class="b">Console</span></div>`);
+
+look("Handheld", "A pocket game console with an LCD screen.",
+`background:#2b2d42;font-family:"Courier New",monospace;font-weight:700;color:#1f2e12;
+ .d{left:410px;top:30px;width:460px;height:740px;border-radius:34px 34px 110px 34px;background:#cfcabb;box-shadow:0 30px 60px #0007}
+ .bz{left:40px;top:40px;width:380px;height:360px;border-radius:14px;background:#4b4f5c;padding:30px}
+ .lcd{width:100%;height:100%;background:#9cb83c;padding:20px;font-size:19px;line-height:1.9;box-shadow:inset 0 0 24px #0005}
+ .h{background:#1f2e12;color:#9cb83c;padding:0 8px}
+ .pad{left:60px;top:500px;width:130px;height:44px;background:#222;border-radius:6px}.pad2{left:103px;top:457px;width:44px;height:130px;background:#222;border-radius:6px}
+ .ab2{width:72px;height:72px;border-radius:50%;background:#a12a5e;color:#fff;display:grid;place-items:center;font-size:24px}`,
+`<div class="ab d"><div class="ab bz"><div class="lcd">NODEXITY ▮▮▮<br><br><span class="h">▸SURVIVAL  ON </span><br>&nbsp;CREATIVE  OFF<br>&nbsp;SKYBLOCK  ...<br>&nbsp;+ NEW<br><br>A:STOP  B:LOG</div></div><div class="ab pad"></div><div class="ab pad2"></div><div class="ab ab2" style="left:340px;top:470px">A</div><div class="ab ab2" style="left:262px;top:540px">B</div></div>`);
+
+look("Floor Plan", "A house where every room is a part of the server.",
+`background:#eef0f3;color:#25303d;font-family:system-ui;
+ .r{border:6px solid #25303d;background:#fff;padding:24px;font-size:16px;color:#6b7684}.r b{display:block;font-size:26px;color:#25303d;margin-bottom:6px}
+ h1{left:90px;top:40px;font-size:26px}.av{display:inline-block;width:46px;height:46px;border-radius:50%;color:#fff;text-align:center;line-height:46px;margin:14px 8px 0 0;font-weight:700}`,
+`<h1 class="ab">Survival house · lights on</h1><div class="ab r" style="left:90px;top:100px;width:560px;height:400px;background:#fff7d6"><b>Living room</b>Who is home<br><span class="av" style="background:#e0574f">A</span><span class="av" style="background:#3b82f6">S</span><span class="av" style="background:#16a34a">K</span></div><div class="ab r" style="left:644px;top:100px;width:546px;height:230px"><b>Study</b>Console: Kit joined the game</div><div class="ab r" style="left:644px;top:324px;width:546px;height:176px"><b>Workshop</b>6 plugins</div><div class="ab r" style="left:90px;top:494px;width:370px;height:250px"><b>Attic</b>Backups · last 9:00 PM</div><div class="ab r" style="left:454px;top:494px;width:370px;height:250px"><b>Basement</b>2.4 GB of memory</div><div class="ab r" style="left:818px;top:494px;width:372px;height:250px;background:#25303d;color:#aeb8c6"><b style="color:#fff">Fuse box</b>Switch the house off</div>`);
+
+look("Card Deck", "One card at a time. Flick for the next server.",
+`background:#f4e9ff;color:#24113d;font-family:system-ui;
+ .c{left:420px;top:90px;width:440px;height:600px;border-radius:32px;background:#fff;box-shadow:0 30px 60px #24113d33}
+ .art2{height:290px;margin:18px!important;border-radius:20px;background:linear-gradient(160deg,#7ee0a8,#2c9c8a)}
+ .body{padding:6px 36px}h1{font-size:44px}p{color:#7a6a92;margin-top:8px!important;font-size:18px}
+ .btn{margin-top:36px!important;background:#24113d;color:#fff;border-radius:99px;text-align:center;padding:18px;font-size:19px}
+ .arr{top:360px;width:70px;height:70px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:30px}`,
+`<div class="ab c" style="transform:rotate(9deg);background:#ffe3a6"></div><div class="ab c" style="transform:rotate(-6deg);background:#d9dbe4"></div><div class="ab c"><div class="art2"></div><div class="body"><h1>Survival</h1><p>Running · 3 players · 2 h 14 m</p><div class="btn">Stop</div></div></div><div class="ab arr" style="left:270px">‹</div><div class="ab arr" style="left:940px">›</div>`);
+
+look("One Sentence", "The whole app is a sentence; underlined words are controls.",
+`background:#101014;color:#8f8f9a;font-family:system-ui;
+ .s{left:150px;top:180px;width:980px;font-size:56px;line-height:1.55;font-weight:300}
+ u{color:#fff;text-underline-offset:10px;text-decoration-thickness:3px;text-decoration-color:#6ee7a0}u.y{text-decoration-color:#fbbf24}u.m{text-decoration-color:#7c6cff}`,
+`<div class="ab s"><u>Survival</u> is <u>running</u> with <u class="m">3 friends</u> and has <u class="m">4 GB</u> of memory. Anyone can join at <u class="m">this address</u>. <u class="y">Skyblock</u> is still starting, and <u class="y">Creative</u> is off.</div>`);
+
+look("Tray Popover", "Lives by the clock. No big window needed.",
+`background:linear-gradient(140deg,#20314f,#3b2d52);color:#eee;font:15px "Segoe UI",system-ui;
+ .p{right:24px;bottom:64px;width:360px;border-radius:14px;background:#232327f5;border:1px solid #ffffff1f;box-shadow:0 20px 50px #0009;padding:14px}
+ .r{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:8px}.r small{display:block;color:#999}.r em{margin-left:auto;font-style:normal;width:42px;height:22px;border-radius:99px;background:#4a4a52;position:relative}.r em:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+ .r em.on{background:#22c55e}.r em.on:after{left:23px}
+ .f{border-top:1px solid #ffffff1a;margin-top:8px!important;padding:12px 10px 2px;display:flex;justify-content:space-between;color:#bbb}
+ .tb{left:0;bottom:0;width:1280px;height:48px;background:#111c;display:flex;justify-content:flex-end;align-items:center;gap:22px;padding-right:24px}
+ .tb i{width:22px;height:22px;border-radius:6px;background:#6ee7a0}`,
+`<div class="ab p"><div class="r" style="background:#ffffff0f"><div><b>Survival</b><small>3 players · copy address</small></div><em class="on"></em></div><div class="r"><div><b>Creative</b><small>Off</small></div><em></em></div><div class="r"><div><b>Skyblock</b><small>Starting…</small></div><em class="on" style="background:#f59e0b"></em></div><div class="f"><span>Open full window</span><span>⚙</span></div></div><div class="ab tb"><i></i><span>9:09 PM</span></div>`);
+</script>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  let stars = new Set();
+  try { stars = new Set(JSON.parse(localStorage.getItem("looks") || "[]")); } catch {}
+  const art = (i) => `<div class="art d${i}">${LOOKS[i].html}<span class="win">–▢✕</span></div>`;
+  $("#designs").textContent = LOOKS.map((l, i) => `.d${i}{${l.css}}`).join("\n");
+  $("#grid").innerHTML = LOOKS.map((l, i) => `<section class="card" data-i="${i}"><div class="shot" tabindex="0" role="button" aria-label="Enlarge ${l.name}">${art(i)}</div>
+    <div class="meta"><div><b>${i + 1}. ${l.name}</b><span>${l.idea}</span></div><button aria-pressed="false">Star</button></div></section>`).join("");
+
+  const fit = () => document.querySelectorAll(".shot").forEach((s) => { s.firstElementChild.style.transform = `scale(${s.clientWidth / 1280})`; });
+  new ResizeObserver(fit).observe($("#grid"));
+
+  let open = 0;
+  const show = (i) => {
+    open = (i + LOOKS.length) % LOOKS.length;
+    const k = Math.min(1, (innerWidth - 24) / 1280, (innerHeight - 80) / 800);
+    $("#stage").style.cssText = `width:${1280 * k}px;height:${800 * k}px`;
+    $("#stage").innerHTML = art(open);
+    $("#stage").firstElementChild.style.transform = `scale(${k})`;
+    $("#bar b").textContent = `${open + 1}. ${LOOKS[open].name}`;
+    mark();
+  };
+  const mark = () => {
+    document.querySelectorAll(".card").forEach((c) => {
+      const on = stars.has(+c.dataset.i);
+      const b = c.querySelector(".meta button");
+      b.setAttribute("aria-pressed", on);
+      b.textContent = on ? "Starred" : "Star";
+      c.hidden = $("#only").getAttribute("aria-pressed") === "true" && !on;
+    });
+    $("#star").setAttribute("aria-pressed", stars.has(open));
+    $("#picked").textContent = stars.size ? "Your picks: " + [...stars].sort((a, b) => a - b).map((i) => i + 1).join(", ") : "Star the ones you like";
+    fit();
+  };
+  const toggle = (i) => {
+    stars.has(i) ? stars.delete(i) : stars.add(i);
+    try { localStorage.setItem("looks", JSON.stringify([...stars])); } catch {}
+    mark();
+  };
+
+  $("#grid").addEventListener("click", (e) => {
+    const card = e.target.closest(".card");
+    if (!card) return;
+    const i = +card.dataset.i;
+    if (e.target.closest(".meta button")) toggle(i);
+    else if (e.target.closest(".shot")) { $("#big").showModal(); show(i); }
+  });
+  $("#grid").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("shot")) e.target.click(); });
+  $("#bar").addEventListener("click", (e) => {
+    if (e.target.dataset.go) show(open + +e.target.dataset.go);
+    if (e.target.id === "star") toggle(open);
+    if (e.target.id === "close") $("#big").close();
+  });
+  addEventListener("keydown", (e) => {
+    if (!$("#big").open) return;
+    if (e.key === "ArrowRight") show(open + 1);
+    if (e.key === "ArrowLeft") show(open - 1);
+  });
+  $("#only").addEventListener("click", () => { $("#only").setAttribute("aria-pressed", $("#only").getAttribute("aria-pressed") !== "true"); mark(); });
+  mark();
+})();
+</script>
+</body>
+</html>
