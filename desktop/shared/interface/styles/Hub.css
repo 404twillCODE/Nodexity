@@ -43,3 +43,40 @@
 /* No scroll bars anywhere: everything still scrolls with the wheel, trackpad, touch and keys. */
 * { scrollbar-width: none !important; }
 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+
+/* Join address drop-down: one tidy block, label on top, a full-width action, quiet help text. */
+.address .address-box > .address-public > small { display: block; margin: 0 0 10px; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.address .address-box > .address-public { min-width: 300px; }
+.address .address-public button.address-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px dashed #5ee08a80; background: #5ee08a12; color: var(--go); font-size: 13px; font-weight: 700; transition: background .18s, border-color .18s, transform .12s; }
+.address .address-public button.address-add:hover { background: #5ee08a22; border-color: #5ee08acc; }
+.address .address-public button.address-add:active { transform: scale(.98); }
+.address .address-public p { margin: 10px 2px 0; font-size: 11.5px; line-height: 1.5; color: var(--faint); }
+.address .address-public > div, .address .address-public form { gap: 8px; }
+.address .address-public > div code { flex: 1 1 100%; padding: 9px 12px; border-radius: 10px; background: #ffffff0d !important; border: 1px solid #ffffff14; font-size: 13px; }
+.address .address-public > div button, .address .address-public form button { flex: 1; padding: 8px 12px; border-radius: 10px; font-weight: 600; transition: background .18s, border-color .18s, transform .12s; }
+.address .address-public > div button:hover, .address .address-public form button:hover { background: #ffffff18; }
+.address .address-public > div button:active, .address .address-public form button:active { transform: scale(.97); }
+.address .address-public input { flex: 1 1 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff26; background: #0b0d11; }
+.address .address-public input:focus { outline: 0; border-color: #5ee08a99; box-shadow: 0 0 0 3px #5ee08a22; }
+
+/* A card is a wrapper so its "own window" button is not a button inside a button. */
+.hub-wrap { position: relative; display: flex; }
+.hub-wrap > .hub-card { flex: 1; }
+.hub-pop { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d11a6; color: #b9c2cc; opacity: 0; transform: scale(.85); transition: opacity .18s, transform .18s, background .18s, color .18s; }
+.hub-pop svg { width: 16px; height: 16px; }
+.hub-wrap:hover .hub-pop, .hub-pop:focus-visible { opacity: 1; transform: none; }
+.hub-pop:hover { background: #ffffff18; color: #fff; }
+.hub-wrap:hover > .hub-card { transform: translateY(-3px); }
+
+/* A window for one part: the Home page is not part of it, and nothing here pushes a tour. */
+.part-window .rail-home { display: none; }
+.rail-servers.hidden { display: block; visibility: hidden; flex: 1; }
+
+.part-window .rail-switch { display: none; }
+
+/* Tab entrance replay: the same animation under a second name, used on every other tab change. */
+@keyframes swing-in-b { from { opacity: 0; transform: perspective(1400px) translateY(34px) rotateX(9deg) scale(.97); } }
+@keyframes fade-in-b { from { opacity: 0; } to { opacity: 1; } }
+.tab-view.is-card[data-flip="1"] { animation-name: swing-in-b; }
+.app-server-detail > .tab-host > .tab-view.is-overview[data-flip="1"] { animation-name: fade-in-b; }
+.app-server-detail > .tab-host > .tab-view:has(.fixed.inset-0)[data-flip="1"] { animation-name: fade-in-b; }

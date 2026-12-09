@@ -1,5 +1,5 @@
 {
   "identifier": "default",
-  "windows": ["main"],
+  "windows": ["main", "part-*"],
   "permissions": ["core:default", "core:window:allow-start-dragging"]
 }

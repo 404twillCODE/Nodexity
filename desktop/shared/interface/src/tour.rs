@@ -3,7 +3,6 @@
 use crate::{app::Page, state::use_app};
 use leptos::{ev, prelude::*, task::spawn_local};
 use serde_json::json;
-use wasm_bindgen::JsCast;
 
 /// Setting this opens the tour (Settings and Home have a button for it).
 #[derive(Clone, Copy)]
@@ -18,7 +17,7 @@ struct Step {
     text: &'static str,
 }
 
-fn steps() -> Vec<Step> {
+fn steps(app: crate::state::App) -> Vec<Step> {
     let mut all = vec![
         Step { page: Page::Home, target: None, title: "Welcome to Nodexity",
             text: "This takes under a minute. Nodexity runs Minecraft and ARK servers and launches Minecraft, all in one place. You can skip the tour whenever you like, and take it again from Settings." },
@@ -30,11 +29,11 @@ fn steps() -> Vec<Step> {
             text: "Create a server with the Create server button: pick Paper, Fabric, Forge and others, then a version. Start it with one click. Open a server to see its console, players, files, plugins and mods, worlds and settings." },
     ];
     #[cfg(feature = "launcher")]
-    all.push(Step { page: Page::Launcher, target: None, title: "Play Minecraft",
-        text: "This is the launcher. Create an instance (a copy of Minecraft with its own mods), then press Play. Browse finds mods, modpacks, resource packs and shaders from Modrinth. To play you sign in with your Microsoft account on the Account tab, which also explains the one-time setup." });
+    if app.part_on("launcher") { all.push(Step { page: Page::Launcher, target: None, title: "Play Minecraft",
+        text: "This is the launcher. Create an instance (a copy of Minecraft with its own mods), then press Play. Browse finds mods, modpacks, resource packs and shaders from Modrinth. To play you sign in with your Microsoft account on the Account tab, which also explains the one-time setup." }); }
     #[cfg(feature = "ark")]
-    all.push(Step { page: Page::Ark, target: None, title: "ARK servers",
-        text: "Here you host ARK: Survival Evolved or Ascended. New server downloads the server files (a lot of disk space, Nodexity checks first), then you can start it, watch the console, manage players, mods and backups, and see which ports to open. The Minecraft button at the bottom of the rail brings you back." });
+    if app.part_on("ark") { all.push(Step { page: Page::Ark, target: None, title: "ARK servers",
+        text: "Here you host ARK: Survival Evolved or Ascended. New server downloads the server files (a lot of disk space, Nodexity checks first), then you can start it, watch the console, manage players, mods and backups, and see which ports to open. The Minecraft button at the bottom of the rail brings you back." }); }
     all.push(Step { page: Page::Tunnels, target: None, title: "Play with friends",
         text: "Friends outside your home network need a way in. This page helps you share a server's address, and explains each option in plain words." });
     all.push(Step { page: Page::Discord, target: None, title: "Discord",
@@ -64,7 +63,7 @@ async fn sleep(ms: i32) {
 #[component]
 pub fn Tour(page: RwSignal<Page>, start: RwSignal<bool>) -> impl IntoView {
     let app = use_app();
-    let all = StoredValue::new(steps());
+    let all = StoredValue::new(steps(app));
     let total = all.with_value(Vec::len);
     let open = RwSignal::new(false);
     let index = RwSignal::new(0usize);
@@ -72,7 +71,7 @@ pub fn Tour(page: RwSignal<Page>, start: RwSignal<bool>) -> impl IntoView {
 
     // First start: after the other first-run screens and any open message are gone.
     spawn_local(async move {
-        if app.settings.get_untracked()["tourDone"] == true {
+        if app.settings.get_untracked()["tourDone"] == true || crate::app::in_part_window() {
             return;
         }
         sleep(1500).await;

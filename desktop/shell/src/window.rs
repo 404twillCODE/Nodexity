@@ -92,6 +92,47 @@ pub fn create(app: &AppHandle, place: Place) -> tauri::Result<WebviewWindow> {
     Ok(window)
 }
 
+/// A window that shows one part of the app (Minecraft servers, Play or ARK) by itself, so it can
+/// sit on another screen. It is the same page with `?part=` added; the servers belong to the app,
+/// so closing the window stops nothing.
+pub fn open_part(app: &AppHandle, part: &str) -> tauri::Result<()> {
+    if !matches!(part, "minecraft" | "play" | "ark") {
+        return Ok(());
+    }
+    let label = format!("part-{part}");
+    if let Some(window) = app.get_webview_window(&label) {
+        window.show()?;
+        window.unminimize()?;
+        return window.set_focus();
+    }
+    let title = match part {
+        "play" => "Nodexity: Play",
+        "ark" => "Nodexity: ARK",
+        _ => "Nodexity: Minecraft servers",
+    };
+    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(format!("index.html?part={part}").into()))
+        .title(title)
+        .inner_size(1200.0, 760.0)
+        .min_inner_size(900.0, 600.0)
+        .decorations(false)
+        .visible(false)
+        .on_navigation(desktop::allow_navigation)
+        .build()?;
+    // Beside the main window, never on top of it: the same screen it is on, nudged.
+    if let Some([x, y, w, h]) = test_window() {
+        window.set_min_size(None::<tauri::Size>)?;
+        window.set_position(PhysicalPosition::new(x + 48, y + 48))?;
+        window.set_size(PhysicalSize::new((w - 96).max(900) as u32, (h - 96).max(600) as u32))?;
+    } else if let Some(main) = app.get_webview_window("main") {
+        if let (Ok(at), Ok(monitor)) = (main.outer_position(), main.current_monitor()) {
+            let _ = monitor;
+            window.set_position(PhysicalPosition::new(at.x + 60, at.y + 60))?;
+        }
+    }
+    window.show()?;
+    window.set_focus()
+}
+
 /// Whether the usual window, with a dock and a top bar beside it, would not fit the main screen.
 fn small_screen(app: &AppHandle) -> bool {
     let main = app.primary_monitor().ok().flatten().or_else(|| app.available_monitors().ok()?.into_iter().next());

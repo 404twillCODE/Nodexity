@@ -57,6 +57,8 @@ pub struct App {
     pub servers: RwSignal<Vec<Server>>,
     /// False until the first server list has arrived.
     pub servers_loaded: RwSignal<bool>,
+    /// Which optional parts the app itself was built with (`app_parts`); `None` until known.
+    pub parts: RwSignal<Option<Value>>,
     /// `{ installed, version }`, `Null` while checking.
     pub java: RwSignal<Value>,
     pub toasts: RwSignal<Vec<Toast>>,
@@ -74,6 +76,7 @@ impl App {
             settings: RwSignal::new(Value::Null),
             servers: RwSignal::new(Vec::new()),
             servers_loaded: RwSignal::new(false),
+            parts: RwSignal::new(None),
             java: RwSignal::new(Value::Null),
             toasts: RwSignal::new(Vec::new()),
             user_stops: StoredValue::new(HashMap::new()),
@@ -182,7 +185,16 @@ impl App {
     }
 
     /// Loads settings and keeps the server list current for as long as the app runs.
+    /// Whether this copy of the app has an optional part ("launcher" or "ark"). The screens are
+    /// always built with both, so the app decides.
+    pub fn part_on(&self, name: &str) -> bool {
+        self.parts.with_untracked(|p| p.as_ref().map_or(true, |p| p[name] != false))
+    }
+
     pub fn start(self) {
+        spawn_local(async move {
+            self.parts.set(Some(api::call::<Value>("app_parts", json!({})).await.unwrap_or(json!({}))));
+        });
         spawn_local(async move {
             let loaded = api::call::<Value>("get_app_settings", json!({})).await.unwrap_or(json!({}));
             self.settings.set(loaded);

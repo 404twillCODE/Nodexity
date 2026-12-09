@@ -139,6 +139,17 @@ fn get_server_config(store: State<Arc<Store>>, server_name: String) -> Value {
     store.server(&server_name).map_or(Value::Null, Value::Object)
 }
 
+/// Opens one part of the app in a window of its own. From a thread: making a window inside a
+/// command can hang on Windows.
+#[tauri::command]
+fn open_part_window(app: tauri::AppHandle, part: String) {
+    std::thread::spawn(move || {
+        if let Err(e) = window::open_part(&app, &part) {
+            eprintln!("Could not open the {part} window: {e}");
+        }
+    });
+}
+
 #[tauri::command]
 fn window_action(window: tauri::WebviewWindow, action: String) -> Reply<()> {
     match action.as_str() {
@@ -251,7 +262,7 @@ fn main() {
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
             find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,
-            import_server, update_server_ram, update_server_details, window_action, get_system_info, get_server_usage,
+            import_server, update_server_ram, update_server_details, window_action, open_part_window, get_system_info, get_server_usage,
             get_all_servers_usage, get_servers_disk_usage, desktop::show_folder_dialog,
             desktop::select_jar_file, desktop::open_external, desktop::close_prompt_response,
             updates::get_app_info, updates::check_for_update, updates::install_update,

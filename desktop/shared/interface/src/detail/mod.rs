@@ -284,6 +284,7 @@ fn Header(d: Detail) -> impl IntoView {
 fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
     let supports_plugins = RwSignal::new(None::<bool>);
     let supports_mods = RwSignal::new(None::<bool>);
+    let flips = StoredValue::new(0u32);
     // Checked again on every tab change: the server's jar can be replaced from the Files tab.
     Effect::new(move |_| {
         d.tab.track();
@@ -339,7 +340,11 @@ fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
                         }
                     };
                     let class = if tab == Tab::Dashboard { "tab-view is-overview" } else { "tab-view is-card" };
-                    view! { <div class=class>{content}</div> }
+                    // The same kind of element is patched in place, which would not replay its entrance:
+                    // the two names below differ only so that each tab change restarts it.
+                    let flip = flips.with_value(|n| n.wrapping_add(1));
+                    flips.set_value(flip);
+                    view! { <div class=class data-flip=(flip % 2).to_string()>{content}</div> }
                 }}
             </div>
         </div>

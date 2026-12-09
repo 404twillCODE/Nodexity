@@ -50,15 +50,26 @@ fn ClosePrompt() -> impl IntoView {
     }
 }
 
+/// `?part=minecraft|play|ark` on the page's address: this window shows that part by itself.
+pub fn part_window() -> Option<String> {
+    let search = web_sys::window()?.location().search().ok()?;
+    search.trim_start_matches('?').split('&').find_map(|p| p.strip_prefix("part=").map(String::from))
+        .filter(|p| matches!(p.as_str(), "minecraft" | "play" | "ark"))
+}
+
+pub fn in_part_window() -> bool {
+    part_window().is_some()
+}
+
 /// The page chosen in Settings to open on; a part this copy does not have falls back to Home.
-fn start_page(name: &str) -> Page {
+fn start_page(app: &App, name: &str) -> Page {
     match name {
         "servers" => Page::Servers,
         #[cfg(feature = "launcher")]
-        "play" => Page::Launcher,
+        "play" if app.part_on("launcher") => Page::Launcher,
         #[cfg(feature = "ark")]
-        "ark" => Page::Ark,
-        _ => Page::Home,
+        "ark" if app.part_on("ark") => Page::Ark,
+        _ => { let _ = app; Page::Home }
     }
 }
 
@@ -69,24 +80,59 @@ fn is_ark(page: RwSignal<Page>) -> bool {
     return { let _ = page; false };
 }
 
-/// ARK draws its own landscape and rail, so while it shows the Minecraft ones are hidden.
-fn ark_screen(page: RwSignal<Page>) -> Option<AnyView> {
+/// ARK draws its own landscape and rail, so while it shows the Minecraft ones are hidden. Its rail
+/// carries the same dock (Play with friends, Discord, Settings) and a Minecraft item in place of
+/// the Play launcher; those three pages open inside the ARK landscape.
+fn ark_screen(page: RwSignal<Page>, overlay: RwSignal<Option<Page>>) -> Option<AnyView> {
     #[cfg(feature = "ark")]
     if is_ark(page) {
+        use crate::ark::DockItem;
+        let item = move |label: &'static str, icon: &'static str, target: Page| DockItem {
+            label,
+            icon,
+            active: Signal::derive({ let target = target.clone(); move || overlay.with(|o| o.as_ref() == Some(&target)) }),
+            on_click: Callback::new(move |()| overlay.set(Some(target.clone()))),
+        };
+        let dock = vec![
+            item("Tunnels", "M13 3L5 14h6l-1 7 8-11h-6l1-7z", Page::Tunnels),
+            item("Discord", "M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 3v-3H5a2 2 0 01-2-2V8a2 2 0 012-2zM8.5 12h.01M12 12h.01M15.5 12h.01", Page::Discord),
+            item("Settings", "M4 7h10m4 0h2M4 17h4m4 0h8M14 7a2 2 0 104 0 2 2 0 00-4 0zM8 17a2 2 0 104 0 2 2 0 00-4 0z", Page::Settings),
+        ];
+        provide_context(crate::tunnels::InArk(true));
+        let make = ViewFn::from(move || match overlay.get() {
+            Some(Page::Tunnels) => view! { <TunnelsView /> }.into_any(),
+            Some(Page::Discord) => view! { <DiscordView /> }.into_any(),
+            Some(Page::Settings) => view! { <SettingsView /> }.into_any(),
+            _ => ().into_any(),
+        });
         return Some(view! {
             <div class="app-workspace flex flex-1 min-h-0 overflow-hidden">
-                <crate::ark::ArkRoot back=Callback::new(move |_| page.set(Page::Servers)) back_label="Minecraft" />
+                <crate::ark::ArkRoot
+                    back=Callback::new(move |_| { overlay.set(None); page.set(Page::Servers) })
+                    back_label="Minecraft"
+                    dock=dock
+                    overlay=make
+                    overlay_open=Signal::derive(move || overlay.with(Option::is_some))
+                    on_leave_overlay=Callback::new(move |()| overlay.set(None)) />
             </div>
         }.into_any());
     }
-    let _ = page;
+    let _ = (page, overlay);
     None
 }
 
 #[component]
 fn Workspace() -> impl IntoView {
     let app = expect_context::<App>();
-    let page = RwSignal::new(start_page(app.settings.get_untracked()["startPage"].as_str().unwrap_or("home")));
+    let part = part_window();
+    let page = RwSignal::new(match part.as_deref() {
+        Some("minecraft") => Page::Servers,
+        #[cfg(feature = "launcher")]
+        Some("play") => Page::Launcher,
+        #[cfg(feature = "ark")]
+        Some("ark") => Page::Ark,
+        _ => start_page(&app, app.settings.get_untracked()["startPage"].as_str().unwrap_or("home")),
+    });
     api::listen("update-available", move |payload| {
         if app.settings.with_untracked(|s| s["notifications"]["updates"] != false) {
             let version = payload["version"].as_str().unwrap_or("");
@@ -94,14 +140,16 @@ fn Workspace() -> impl IntoView {
         }
     });
     // Decided once, as the app opens: turning the setting on must not replay it over the screen.
-    let boot = app.settings.with_untracked(|s| s["showBootSequence"].as_bool().unwrap_or(true));
+    let boot = part.is_none() && app.settings.with_untracked(|s| s["showBootSequence"].as_bool().unwrap_or(true));
     let booted = RwSignal::new(false);
     let tour = RwSignal::new(false);
+    let ark_overlay = RwSignal::new(None::<Page>);
     provide_context(crate::tour::TourStart(tour));
     view! {
-        <UpdateCenter />
+        {part.is_none().then(|| view! { <UpdateCenter /> })}
         <div class="nodexity-app h-screen w-screen flex flex-col bg-background overflow-hidden"
             class:reduce-motion=move || app.setting_bool("reduceAnimations", false)
+            class:part-window=in_part_window
             class:still-background=move || !app.setting_bool("movingBackground", true)
             class:no-fireflies=move || !app.setting_bool("fireflies", true)>
             {boot.then(|| view! { <setup::BootSequence on_complete=Callback::new(move |()| booted.set(true)) /> })}
@@ -109,7 +157,7 @@ fn Workspace() -> impl IntoView {
                 <div class="flex flex-col h-full min-h-0 fade-in">
                     <TitleBar />
                     <crate::tour::Tour page=page start=tour />
-                    {move || ark_screen(page)}
+                    {move || ark_screen(page, ark_overlay)}
                     <div class="app-workspace flex flex-1 min-h-0 overflow-hidden" class:hidden=move || is_ark(page)>
                         <Sidebar page=page />
                         <crate::scene::Scene page=page />
@@ -174,9 +222,10 @@ pub fn Root() -> impl IntoView {
     spawn_local(smoke_report());
     let complete = RwSignal::new(None::<bool>);
     // An error skips setup rather than trapping someone in it.
-    spawn_local(async move { complete.set(Some(api::call::<bool>("is_setup_complete", json!({})).await.unwrap_or(true))) });
+    // A part window opens only once the app itself has been set up.
+    spawn_local(async move { complete.set(Some(in_part_window() || api::call::<bool>("is_setup_complete", json!({})).await.unwrap_or(true))) });
     let step = RwSignal::new(Step::Boot);
-    let loaded = Memo::new(move |_| app.settings.with(|s| !s.is_null()));
+    let loaded = Memo::new(move |_| app.settings.with(|s| !s.is_null()) && app.parts.with(Option::is_some));
     let boot = Memo::new(move |_| app.setting_bool("showBootSequence", true));
     // A damaged data file must be said out loud, not look like a first run with no servers.
     let broken = RwSignal::new(None::<String>);

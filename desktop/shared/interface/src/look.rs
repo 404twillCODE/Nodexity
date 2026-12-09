@@ -69,15 +69,89 @@ pub fn background(color: usize) -> String {
     format!("background: linear-gradient(165deg, {}, {})", COLORS[color].1, COLORS[color].2)
 }
 
+/// Face-to-picture mappings: a drawing in a 0..1 square lands on one face of the block.
+const TOP: &str = "matrix(8.2 4.4 8.2 -4.4 3.8 7.6)";
+const LEFT: &str = "matrix(8.2 4.4 0 8.8 3.8 7.6)";
+const RIGHT: &str = "matrix(8.2 -4.4 0 8.8 12 12)";
+
+/// Little squares of light and shade, the same for a symbol every time: the grain of a texture.
+fn grain(seed: usize) -> AnyView {
+    let mut dots = Vec::new();
+    let mut state = (seed as u32 + 7).wrapping_mul(2_654_435_761);
+    for _ in 0..9 {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let (x, y) = ((state >> 8) % 8, (state >> 16) % 8);
+        let light = state & 1 == 0;
+        dots.push(view! { <rect x=x as f64 / 8.0 y=y as f64 / 8.0 width="0.125" height="0.125" fill=if light { "#fff" } else { "#000" } opacity=if light { ".16" } else { ".14" } /> });
+    }
+    dots.into_any()
+}
+
+/// What makes a symbol itself: drawn on the faces, over the grain.
+fn motif(id: &str) -> AnyView {
+    match id {
+        "grass" => view! {
+            <g transform=LEFT><path d="M0 0H1V.3L.9.26.8.34.68.27.56.36.44.28.32.35.2.27.1.34 0 .28Z" fill="#7cc043" /></g>
+            <g transform=RIGHT><path d="M0 0H1V.3L.9.26.8.34.68.27.56.36.44.28.32.35.2.27.1.34 0 .28Z" fill="#6aa838" /></g>
+        }.into_any(),
+        "crafting-table" => view! {
+            <g transform=TOP fill="none" stroke="#4a3020" stroke-width=".05" opacity=".7"><path d="M.33 0V1M.66 0V1M0 .33H1M0 .66H1" /></g>
+            <g transform=LEFT fill="#4a3020" opacity=".55"><rect x=".12" y=".2" width=".3" height=".5" /><rect x=".55" y=".25" width=".3" height=".08" /><rect x=".55" y=".5" width=".3" height=".08" /></g>
+        }.into_any(),
+        "furnace" => view! {
+            <g transform=LEFT><rect x=".18" y=".42" width=".64" height=".4" rx=".05" fill="#24262b" /><rect x=".26" y=".6" width=".48" height=".16" fill="#ff8a2a" opacity=".85" /></g>
+            <g transform=TOP><rect x=".25" y=".25" width=".5" height=".5" fill="#3a3d43" opacity=".6" /></g>
+        }.into_any(),
+        "chest" => view! {
+            <g transform=LEFT><rect x="0" y=".36" width="1" height=".07" fill="#4d3010" opacity=".8" /><rect x=".42" y=".3" width=".16" height=".2" fill="#e8d27a" /></g>
+            <g transform=RIGHT><rect x="0" y=".36" width="1" height=".07" fill="#4d3010" opacity=".8" /></g>
+        }.into_any(),
+        "bookshelf" => view! {
+            <g transform=LEFT><rect x=".06" y=".1" width=".88" height=".36" fill="#5b2f2b" /><rect x=".06" y=".54" width=".88" height=".36" fill="#5b2f2b" />
+                <rect x=".12" y=".14" width=".1" height=".28" fill="#3e8a5c" /><rect x=".3" y=".14" width=".1" height=".28" fill="#c9a24a" /><rect x=".5" y=".14" width=".1" height=".28" fill="#4a6fc0" />
+                <rect x=".16" y=".58" width=".1" height=".28" fill="#b84a4a" /><rect x=".4" y=".58" width=".1" height=".28" fill="#8a5ac0" /><rect x=".66" y=".58" width=".1" height=".28" fill="#3e8a5c" /></g>
+        }.into_any(),
+        "tnt" => view! {
+            <g transform=LEFT><rect x="0" y=".34" width="1" height=".32" fill="#f1ece2" /><rect x=".12" y=".44" width=".76" height=".12" fill="#3b3b3b" opacity=".8" /></g>
+            <g transform=RIGHT><rect x="0" y=".34" width="1" height=".32" fill="#f1ece2" /><rect x=".12" y=".44" width=".76" height=".12" fill="#3b3b3b" opacity=".8" /></g>
+        }.into_any(),
+        "redstone" => view! {
+            <g transform=LEFT fill="#ffd2cc"><rect x=".2" y=".25" width=".14" height=".14" /><rect x=".62" y=".5" width=".14" height=".14" /><rect x=".3" y=".68" width=".14" height=".14" /></g>
+        }.into_any(),
+        "beacon" | "lantern" => view! {
+            <g transform=TOP><rect x=".3" y=".3" width=".4" height=".4" fill="#fff" opacity=".55" /></g>
+        }.into_any(),
+        "creeper" | "zombie" | "skeleton" => view! {
+            <g transform=LEFT fill="#10161a" opacity=".78"><rect x=".16" y=".24" width=".24" height=".24" /><rect x=".6" y=".24" width=".24" height=".24" /><rect x=".38" y=".52" width=".24" height=".3" /></g>
+        }.into_any(),
+        _ => ().into_any(),
+    }
+}
+
 pub fn symbol_art(index: usize) -> impl IntoView {
     let (id, _, top, left, right) = SYMBOLS[index];
     // The drawing is replaced by the picture only once the picture has really loaded.
     let has_picture = RwSignal::new(false);
     view! {
         <svg viewBox="0 0 24 24" aria-hidden="true" class:is-hidden=move || has_picture.get()>
+            <defs>
+                <linearGradient id="blk-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+                <linearGradient id="blk-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0" /><stop offset="1" stop-color="#000" stop-opacity=".3" /></linearGradient>
+            </defs>
+            <ellipse cx="12" cy="21.6" rx="7.4" ry="1.4" fill="#000" opacity=".28" />
             <path d="M12 3.2 20.2 7.6 12 12 3.8 7.6Z" fill=top />
             <path d="M3.8 7.6 12 12v8.8l-8.2-4.4Z" fill=left />
             <path d="M20.2 7.6 12 12v8.8l8.2-4.4Z" fill=right />
+            <g transform=TOP>{grain(index)}</g>
+            <g transform=LEFT>{grain(index + 31)}</g>
+            <g transform=RIGHT>{grain(index + 67)}</g>
+            {motif(id)}
+            <path d="M12 3.2 20.2 7.6 12 12 3.8 7.6Z" fill="url(#blk-sheen)" />
+            <path d="M3.8 7.6 12 12v8.8l-8.2-4.4Z" fill="url(#blk-shade)" />
+            <path d="M20.2 7.6 12 12v8.8l8.2-4.4Z" fill="url(#blk-shade)" />
+            <path d="M3.8 7.6 12 3.2l8.2 4.4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".35" stroke-linejoin="round" />
+            <path d="M12 12v8.8" stroke="#000" stroke-opacity=".35" stroke-width=".3" />
+            <path d="M12 3.2 20.2 7.6v8.8L12 20.8 3.8 16.4V7.6Z" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".3" stroke-linejoin="round" />
         </svg>
         <img alt="" draggable="false" src=format!("/server-icons/{id}.png")
             class:is-hidden=move || !has_picture.get() on:load=move |_| has_picture.set(true) />

@@ -118,6 +118,17 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
     if app.state::<Quitting>().0.load(Ordering::SeqCst) {
         return;
     }
+    // A window for one part just closes. Only the main window asks, hides, or takes the rest along.
+    if window.label() != "main" {
+        return;
+    }
+    if matches!(event, WindowEvent::Destroyed) && !app.state::<crate::window::Replacing>().0.load(Ordering::SeqCst) {
+        for (label, other) in app.webview_windows() {
+            if label.starts_with("part-") {
+                let _ = other.destroy();
+            }
+        }
+    }
     match event {
         // There is no minimize event; a minimize arrives as a resize.
         WindowEvent::Resized(_) if window.is_minimized().unwrap_or(false) && setting(app, "minimizeToTray") => {

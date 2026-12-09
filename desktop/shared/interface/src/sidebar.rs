@@ -38,20 +38,31 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
             </button>
         }
     };
+    // A window made for one part carries only that part's pages, not the others'.
+    let part = crate::app::part_window();
+    let alone = part.is_some();
     #[allow(unused_mut)]
-    let mut parts: Vec<AnyView> = vec![item(Page::Servers, "Servers").into_any()];
-    #[cfg(feature = "launcher")]
-    parts.push(item(Page::Launcher, "Play").into_any());
-    #[cfg(feature = "ark")]
-    parts.push(item(Page::Ark, "ARK").into_any());
+    let mut parts: Vec<AnyView> = Vec::new();
+    if !alone {
+        parts.push(item(Page::Servers, "Servers").into_any());
+        #[cfg(feature = "launcher")]
+        if app.part_on("launcher") {
+            parts.push(item(Page::Launcher, "Play").into_any());
+        }
+        #[cfg(feature = "ark")]
+        if app.part_on("ark") {
+            parts.push(item(Page::Ark, "ARK").into_any());
+        }
+    }
+    let minecraft_only = part.as_deref() == Some("minecraft");
     view! {
         <div role="complementary" aria-label="Main navigation" class="rail">
-            <button type="button" class="rail-item rail-home" aria-current=move || page.with(|p| *p == Page::Home).then_some("page")
+            <button type="button" class="rail-item rail-home" class:hidden=alone aria-current=move || page.with(|p| *p == Page::Home).then_some("page")
                 on:click=move |_| go_to(page, Page::Home)>
                 <img src="/art/logo.png" alt="" draggable="false" />
                 <span>"Home"</span>
             </button>
-            <nav class="rail-servers custom-scrollbar" aria-label="Your servers">
+            <nav class="rail-servers custom-scrollbar" aria-label="Your servers" class:hidden=move || alone && !minecraft_only>
                 <For each=move || app.servers.get() key=|s| s.id.clone() children=move |first: Server| {
                     let id = StoredValue::new(first.id.clone());
                     let server = Memo::new(move |_| id.with_value(|id| app.servers.with(|all| all.iter().find(|s| s.id == *id).cloned())));
@@ -70,8 +81,8 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
             </nav>
             <div class="rail-pages">
                 {parts}
-                {item(Page::Tunnels, "Tunnels")}
-                {item(Page::Discord, "Discord")}
+                {(!alone || minecraft_only).then(|| item(Page::Tunnels, "Tunnels"))}
+                {(!alone || minecraft_only).then(|| item(Page::Discord, "Discord"))}
                 {item(Page::Settings, "Settings")}
             </div>
         </div>
