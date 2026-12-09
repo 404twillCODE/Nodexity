@@ -22,6 +22,7 @@ fn Setup() -> impl IntoView {
     let save = move |_| {
         let value = id.get_untracked().trim().to_string();
         if value.is_empty() {
+            app.notify(Tone::Error, "Paste the id first", "It is on the app's Overview page in Azure.");
             return;
         }
         spawn_local(async move {
@@ -121,6 +122,12 @@ pub fn Accounts() -> impl IntoView {
                         <button type="button" class="pill is-go is-big" disabled=move || lc.login.get() == Login::Starting on:click=start>
                             {move || if list.with(Vec::is_empty) { "Sign in with Microsoft" } else { "Add another account" }}
                         </button>
+                        <button type="button" class="pill is-quiet" on:click=move |_| {
+                            spawn_local(async move {
+                                let _ = call("settings_set", json!({ "azureClientId": "" })).await;
+                                lc.refresh_accounts();
+                            });
+                        }>"Change app id"</button>
                     </div>
                 }.into_any(),
                 Login::Waiting(code, uri) => view! {
@@ -136,6 +143,13 @@ pub fn Accounts() -> impl IntoView {
                     <div class="system-card lc-waiting">
                         <p class="lc-note is-error">{e}</p>
                         <button type="button" class="pill" on:click=start>"Try again"</button>
+                        <button type="button" class="pill is-quiet" on:click=move |_| {
+                            lc.login.set(Login::Idle);
+                            spawn_local(async move {
+                                let _ = call("settings_set", json!({ "azureClientId": "" })).await;
+                                lc.refresh_accounts();
+                            });
+                        }>"Change app id"</button>
                     </div>
                 }.into_any(),
                 _ => ().into_any(),

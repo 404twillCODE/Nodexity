@@ -104,6 +104,11 @@ impl Launcher {
 
     pub fn set_settings(&self, changes: &Value) -> Result<()> {
         let mut s = self.settings();
+        if let Some(v) = changes.get("azureClientId").and_then(Value::as_str) {
+            if !v.trim().is_empty() && !is_guid(v.trim()) {
+                return Err("That does not look like an Application (client) id. It is 36 characters, like 00000000-0000-0000-0000-000000000000.".into());
+            }
+        }
         for key in ["azureClientId", "defaultRamMb", "javaPath"] {
             if let Some(v) = changes.get(key) {
                 s[key] = v.clone();
@@ -853,6 +858,12 @@ mod tests {
 /// The one-line reason from the newest crash report in the game folder, if the game left one.
 /// Reports older than `since` belong to an earlier run and are ignored (file times are a little coarse,
 /// so half a second of slack).
+/// Eight-four-four-four-twelve hex digits, which is what Azure shows as the Application (client) id.
+pub fn is_guid(s: &str) -> bool {
+    let parts: Vec<&str> = s.split('-').collect();
+    parts.len() == 5 && [8, 4, 4, 4, 12].iter().zip(&parts).all(|(n, p)| p.len() == *n && p.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
 pub fn crash_summary(game_dir: &std::path::Path, since: std::time::SystemTime) -> Option<String> {
     let since = since.checked_sub(Duration::from_millis(500)).unwrap_or(since);
     let newest = fs::read_dir(game_dir.join("crash-reports")).ok()?.flatten()
@@ -862,4 +873,17 @@ pub fn crash_summary(game_dir: &std::path::Path, since: std::time::SystemTime) -
     let text = fs::read_to_string(newest.path()).ok()?;
     let line = text.lines().find_map(|l| l.strip_prefix("Description:"))?.trim().to_string();
     if line.is_empty() { None } else { Some(line) }
+}
+
+#[cfg(test)]
+mod guid_tests {
+    use super::is_guid;
+
+    #[test]
+    fn client_ids_are_checked() {
+        assert!(is_guid("0a1b2c3d-4e5f-6789-abcd-ef0123456789"));
+        assert!(!is_guid("abc"));
+        assert!(!is_guid("0a1b2c3d-4e5f-6789-abcd-ef012345678"));
+        assert!(!is_guid("zzzzzzzz-4e5f-6789-abcd-ef0123456789"));
+    }
 }
