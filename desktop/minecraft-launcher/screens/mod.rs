@@ -3,6 +3,7 @@
 //! in the main window or fill a window of its own. Backend calls go through one command,
 //! `launcher_call`, and everything slow reports back with `launcher-event` events.
 mod accounts;
+mod art;
 mod browse;
 mod create;
 mod instance;
@@ -365,8 +366,8 @@ pub fn looks(i: &Inst) -> (usize, usize) {
 }
 
 pub fn block(i: &Inst) -> impl IntoView {
-    let (symbol, color) = looks(i);
-    look::tile(symbol, color, None)
+    let (_, color) = looks(i);
+    art::instance_tile(&i.loader, look::COLORS[color].1, look::COLORS[color].2)
 }
 
 pub fn loader_label(loader: &str) -> &'static str {

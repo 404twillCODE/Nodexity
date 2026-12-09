@@ -148,7 +148,7 @@ pub fn Create() -> impl IntoView {
                     {LOADERS.map(|(id, label, hint)| view! {
                         <button type="button" role="radio" class="lc-loader" aria-checked=move || (loader.get() == id).to_string() style=format!("--i: {}", LOADERS.iter().position(|l| l.0 == id).unwrap_or(0))
                             on:click=move |_| loader.set(id)>
-                            <span class="lc-cube" aria-hidden="true"><i></i><i></i><i></i></span>
+                            {super::art::loader_block(id, LOADERS.iter().position(|l| l.0 == id).unwrap_or(0))}
                             <strong>{label}</strong>
                             <small>{hint}</small>
                         </button>
