@@ -167,7 +167,9 @@
 .ark-when { color: #fff; font-weight: 600; }
 .ark-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .ark-join { margin: 12px 0 4px; }
-.ark-steps { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; padding-left: 20px; font-size: 13px; color: var(--soft); }
+.ark-steps { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 16px; padding: 0; list-style: none; counter-reset: step; font-size: 13px; color: var(--soft); }
+.ark-steps li { counter-increment: step; display: flex; align-items: center; gap: 10px; }
+.ark-steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: #ff8a3d22; color: var(--go); font-size: 11px; font-weight: 700; }
 .ark-ports { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ark-ports th { padding: 6px 10px 6px 0; text-align: left; font-weight: 400; color: var(--faint); font-size: 12px; }
 .ark-ports td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); }
@@ -225,3 +227,21 @@
 .ark-enter.is-leaving { pointer-events: none; transition: opacity .26s ease, transform .26s ease; opacity: 0; transform: scale(.985); }
 .reduce-motion .ark-enter, .reduce-motion .ark-enter * { animation: none !important; transition: none !important; }
 .ark-root .tunnel-empty { margin: 0 0 16px; color: var(--soft); font-size: 13px; line-height: 1.6; }
+@keyframes ark-out { to { opacity: 0; transform: translateY(10px) scale(.98); } }
+.ark-root .create-layer.is-closing > .create { animation: ark-out .18s ease forwards; }
+.ark-root .create-layer .create-shade { transition: opacity .18s; }
+.ark-root .create-layer.is-closing .create-shade { opacity: 0; }
+
+/* The app's own pages (Settings, Discord, Tunnels) open inside the ARK landscape in the ember accent. */
+.nodexity-app .ark-root .switch .toggle:checked + .slider { border-color: var(--ember); background: var(--ember); }
+.nodexity-app .ark-root .switch .toggle:focus-visible + .slider, .nodexity-app .ark-root :is(button, input, select, textarea):focus-visible { outline-color: var(--ember); }
+.nodexity-app .ark-root .ark-overlay .btn-primary { background: #ff8a3d1a; border-color: #ff8a3d5c; color: var(--go); }
+.nodexity-app .ark-root .ark-overlay .btn-primary:hover { background: #ff8a3d2b; border-color: #ff8a3d99; color: var(--go); }
+.nodexity-app .ark-root .btn-secondary:hover { border-color: var(--ember); }
+.ark-root .text-accent { color: var(--ember); }
+.ark-root .bg-accent { background-color: var(--ember); }
+.ark-root .tunnel-pick button[aria-pressed="true"] { border-color: var(--ember); background: #ff8a3d22; }
+.ark-root .tunnel.is-best { border-color: #ff8a3d55; }
+.ark-root .tunnel.is-best header em { background: var(--ember); color: #2a1004; }
+.ark-root .tunnel-command:hover { border-color: #ff8a3d88; }
+.ark-root .app-search:focus-within { border-color: #ff8a3d80; }

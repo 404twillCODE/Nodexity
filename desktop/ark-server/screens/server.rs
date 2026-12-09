@@ -371,7 +371,7 @@ fn PlayerList(id: String, people: RwSignal<Vec<Person>>) -> impl IntoView {
                     <Show when=move || people.with(|p| p.is_empty())><span class="hint">"No one is online."</span></Show>
                 </div>
                 <div class="player-actions ark-by-id">
-                    <input type="text" inputmode="numeric" placeholder="Steam ID (for someone offline)" aria-label="Steam ID"
+                    <input type="text" inputmode="numeric" placeholder="Steam ID" title="For someone who is offline" aria-label="Steam ID"
                         prop:value=move || by_id.get() on:input=move |e| by_id.set(event_target_value(&e)) />
                     {[("Whitelist", "AllowPlayerToJoinNoCheck"), ("Remove", "DisallowPlayerToJoinNoCheck"), ("Ban", "BanPlayer"), ("Unban", "UnbanPlayer")].into_iter().map(|(label, cmd)| view! {
                         <button type="button" on:click=move |_| {

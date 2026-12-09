@@ -52,7 +52,17 @@ fn Form() -> impl IntoView {
         });
     });
 
-    let close = move || ark.creating.set(false);
+    let closing = RwSignal::new(false);
+    // Closing plays a short fade first (at once with Reduce animations).
+    let close = move || {
+        if document().query_selector(".reduce-motion").ok().flatten().is_some() {
+            ark.creating.set(false);
+        } else if !closing.get_untracked() {
+            closing.set(true);
+            set_timeout(move || ark.creating.set(false), std::time::Duration::from_millis(180));
+        }
+    };
+    let _escape = window_event_listener(leptos::ev::keydown, move |e| { if e.key() == "Escape" { close(); } });
     let can_go = move || !name.with(|n| n.trim().is_empty()) && !busy.get() && current().supported && report.with(|r| r["canInstall"] != false);
     let go = move || {
         if !can_go() { return; }
@@ -77,7 +87,7 @@ fn Form() -> impl IntoView {
     };
     let issues = move || report.with(|r| r["issues"].as_array().cloned().unwrap_or_default());
     view! {
-        <div class="create-layer ark-create" role="dialog" aria-label="New ARK server">
+        <div class="create-layer ark-create" class:is-closing=move || closing.get() role="dialog" aria-label="New ARK server">
             <div class="create-shade" on:click=move |_| close()></div>
             <div class="create">
                 <header>
