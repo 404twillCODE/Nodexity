@@ -13,11 +13,13 @@ rm -rf $W; mkdir -p $O
 [ -d "$SRC" ] && SRC="file://$(realpath "$SRC")"
 git -c safe.directory='*' clone -q "$SRC" $W/repo || exit 1
 git -C $W/repo log --oneline -1
-cd $W/repo/rust
+cd $W/repo/desktop
 for p in nodexity-core nodexity-ui; do cargo test --locked -p $p >$O/test-$p.log 2>&1 && echo "OK: tests $p" || { echo "FAIL: tests $p"; tail -20 $O/test-$p.log; exit 1; }; done
-(cd ui && NO_COLOR=true trunk build --release) >$O/ui.log 2>&1 || { echo "FAIL: screens"; tail -20 $O/ui.log; exit 1; }
+# Same as CI (.github/workflows/rust.yml): downloads Java 8 and 25 and runs them.
+NODEXITY_JAVA_TEST="8,25" cargo test --locked -p nodexity-core live_download_and_run -- --ignored --nocapture >$O/test-java.log 2>&1 && echo "OK: java download test" || { echo "FAIL: java download test"; tail -20 $O/test-java.log; exit 1; }
+(cd shared/interface && NO_COLOR=true trunk build --release) >$O/ui.log 2>&1 || { echo "FAIL: screens"; tail -20 $O/ui.log; exit 1; }
 rm -rf $CARGO_TARGET_DIR/release/bundle
-(cd app && npx --yes @tauri-apps/cli@2.13.0 build --bundles appimage -- --locked) >$O/bundle.log 2>&1 || { echo "FAIL: bundle"; tail -20 $O/bundle.log; exit 1; }
+(cd shell && npx --yes @tauri-apps/cli@2.13.0 build --bundles appimage -- --locked) >$O/bundle.log 2>&1 || { echo "FAIL: bundle"; tail -20 $O/bundle.log; exit 1; }
 APP=$(ls $CARGO_TARGET_DIR/release/bundle/appimage/*.AppImage); ls -la "$APP"
 T=$(mktemp -d /var/tmp/nodexity-home.XXXX)
 HOME=$T NODEXITY_DATA_DIR=$T/data NODEXITY_SMOKE_FILE=$O/smoke.json timeout 120 xvfb-run -a "$APP" >$O/smoke.log 2>&1
