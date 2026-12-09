@@ -31,6 +31,16 @@ struct State {
     /// Servers an automatic backup is copying right now. They may still start and stop.
     copying: HashSet<String>,
     players: HashMap<String, (u32, u32)>,
+    names: HashMap<String, Vec<String>>,
+    /// Answers to `list` still owed to the app itself, which are not shown.
+    polled: HashMap<String, Poll>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Poll {
+    owed: u8,
+    /// Old servers put the names on the line after the count.
+    names_next: bool,
 }
 
 #[derive(Clone)]
@@ -194,11 +204,19 @@ pub fn parse_player_count(line: &str) -> Option<(u32, u32)> {
         return None;
     }
     let body = line.rsplit_once("]: ").map_or(line.as_str(), |(_, b)| b);
-    if !(body.contains("of a max of") || body.contains('/')) {
+    // "out of maximum" is how EssentialsX words it.
+    if !(body.contains("of a max of") || body.contains("out of maximum") || body.contains('/')) {
         return None;
     }
     let mut numbers = body.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok());
     Some((numbers.next()?, numbers.next()?))
+}
+
+/// The names after "players online:".
+fn split_names(text: &str) -> Vec<String> {
+    strip_formatting(text).split(',').map(str::trim)
+        .filter(|n| !n.is_empty() && n.len() <= 32 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+        .map(str::to_string).collect()
 }
 
 fn last_lines(text: &str, count: usize) -> String {
@@ -413,6 +431,8 @@ impl Manager {
             if state.running.get(&name_owned).is_some_and(|r| r.pid == pid) {
                 state.running.remove(&name_owned);
                 state.players.remove(&name_owned);
+                state.names.remove(&name_owned);
+                state.polled.remove(&name_owned);
             }
             drop(state);
             *exit_out.lock().unwrap() = Some(message.unwrap_or_else(|| "Server stopped before startup completed.".into()));
@@ -447,7 +467,6 @@ impl Manager {
                     Ok(0) | Err(_) => break,
                     Ok(n) => n,
                 };
-                let _ = log.lock().unwrap().write_all(&buffer[..read]);
                 pending.extend_from_slice(&buffer[..read]);
                 // Hand on whole lines, so a character or a "Done (" is never cut in half.
                 let end = match pending.iter().rposition(|b| *b == b'\n') {
@@ -457,16 +476,52 @@ impl Manager {
                 };
                 let chunk = String::from_utf8_lossy(&pending[..end]).into_owned();
                 pending.drain(..end);
-                this.take_output(&name, stream, pid, &chunk, &output);
+                let shown = this.take_output(&name, stream, pid, &chunk, &output);
+                let _ = log.lock().unwrap().write_all(shown.as_bytes());
             }
             if !pending.is_empty() {
                 let chunk = String::from_utf8_lossy(&pending).into_owned();
-                this.take_output(&name, stream, pid, &chunk, &output);
+                let shown = this.take_output(&name, stream, pid, &chunk, &output);
+                let _ = log.lock().unwrap().write_all(shown.as_bytes());
             }
         })
     }
 
-    fn take_output(&self, name: &str, stream: &str, pid: u32, chunk: &str, output: &Mutex<Output>) {
+    /// Reads the player list out of a chunk and returns it without the answers the app itself
+    /// asked for, which would otherwise fill the console every few seconds.
+    fn take_players(&self, name: &str, chunk: &str) -> String {
+        let mut state = self.state();
+        let mut shown = String::with_capacity(chunk.len());
+        for line in chunk.split_inclusive('\n') {
+            let mut poll = state.polled.get(name).copied().unwrap_or_default();
+            if poll.names_next {
+                poll.names_next = false;
+                state.polled.insert(name.to_string(), poll);
+                let text = line.trim_end();
+                let names = split_names(text.rsplit_once("]: ").map_or(text, |(_, body)| body));
+                if !names.is_empty() {
+                    state.names.insert(name.to_string(), names);
+                    continue;
+                }
+            }
+            let Some(count) = parse_player_count(line) else {
+                shown.push_str(line);
+                continue;
+            };
+            let names = line.split_once("players online").map_or_else(Vec::new, |(_, rest)| split_names(rest.trim_start_matches([':', '.']).trim()));
+            let more = count.0 > 0 && names.is_empty();
+            state.players.insert(name.to_string(), count);
+            state.names.insert(name.to_string(), names);
+            if poll.owed > 0 {
+                state.polled.insert(name.to_string(), Poll { owed: poll.owed - 1, names_next: more });
+            } else {
+                shown.push_str(line);
+            }
+        }
+        shown
+    }
+
+    fn take_output(&self, name: &str, stream: &str, pid: u32, chunk: &str, output: &Mutex<Output>) -> String {
         let became_ready = {
             let mut o = output.lock().unwrap();
             o.tail.push_str(chunk);
@@ -479,13 +534,14 @@ impl Manager {
             o.ready |= ready;
             ready
         };
-        if let Some(count) = chunk.lines().filter_map(parse_player_count).last() {
-            self.state().players.insert(name.to_string(), count);
-        }
+        let shown = self.take_players(name, chunk);
         if became_ready && self.pid(name) == Some(pid) {
             let _ = self.store.patch_server(name, json!({ "status": "RUNNING", "lastStartError": null }));
         }
-        (self.sink)(name, stream, chunk);
+        if !shown.is_empty() {
+            (self.sink)(name, stream, &shown);
+        }
+        shown
     }
 
     pub fn send_command(&self, name: &str, command: &str) -> Value {
@@ -623,10 +679,18 @@ impl Manager {
         if !self.is_running(name) {
             return json!({ "success": true, "online": 0, "max": max });
         }
+        {
+            // Capped, so a server that words its answer differently cannot hide many later ones.
+            let mut state = self.state();
+            let poll = state.polled.entry(name.to_string()).or_default();
+            poll.owed = (poll.owed + 1).min(2);
+        }
         let _ = self.send_command(name, "list");
         thread::sleep(Duration::from_millis(1200));
-        let (online, max) = self.state().players.get(name).copied().unwrap_or((0, max));
-        json!({ "success": true, "online": online, "max": max })
+        let state = self.state();
+        let (online, max) = state.players.get(name).copied().unwrap_or((0, max));
+        let names = state.names.get(name).cloned().unwrap_or_default();
+        json!({ "success": true, "online": online, "max": max, "names": names })
     }
 
     pub fn find_available_port(&self, start: Option<u32>) -> Option<u16> {
@@ -656,6 +720,8 @@ mod tests {
         assert_eq!(parse_player_count("[12:00:00 INFO]: There are 2 of a max of 20 players online: a, b"), Some((2, 20)));
         assert_eq!(parse_player_count("§a3/40 players online"), Some((3, 40)));
         assert_eq!(parse_player_count("[12:00:00 INFO]: Done"), None);
+        assert_eq!(parse_player_count("[12:00:00 INFO]: There are 0 out of maximum 20 players online."), Some((0, 20)));
+        assert_eq!(split_names(" Alex, .Sam_2"), ["Alex", ".Sam_2"]);
     }
 
     #[test]

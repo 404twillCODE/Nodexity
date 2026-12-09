@@ -64,11 +64,11 @@ pub fn color_of(server: &Server) -> usize {
         .unwrap_or_else(|| pick(&server.id, 2, COLORS.len()))
 }
 
-fn background(color: usize) -> String {
+pub fn background(color: usize) -> String {
     format!("background: linear-gradient(165deg, {}, {})", COLORS[color].1, COLORS[color].2)
 }
 
-fn symbol_art(index: usize) -> impl IntoView {
+pub fn symbol_art(index: usize) -> impl IntoView {
     let (id, _, top, left, right) = SYMBOLS[index];
     // The drawing is replaced by the picture only once the picture has really loaded.
     let has_picture = RwSignal::new(false);
@@ -81,6 +81,10 @@ fn symbol_art(index: usize) -> impl IntoView {
         <img alt="" draggable="false" src=format!("/server-icons/{id}.png")
             class:is-hidden=move || !has_picture.get() on:load=move |_| has_picture.set(true) />
     }
+}
+
+pub fn tile(symbol: usize, color: usize) -> impl IntoView {
+    view! { <span class="server-icon" style=background(color)>{symbol_art(symbol)}</span> }
 }
 
 /// The tile for a server, following any change to it.
@@ -184,6 +188,7 @@ pub fn Address(#[prop(into)] server: Signal<Option<Server>>, local: RwSignal<Opt
     };
     view! {
         <div class="address" class:is-editing=move || editing.get()>
+            <div class="address-box">
             <button type="button" class="address-local" title="Copy the address for this network" on:click=move |_| copy(local_full.get_untracked())>
                 <small>"Local"</small><code>{move || local_full.get()}</code><span aria-hidden="true">"⧉"</span>
             </button>
@@ -214,6 +219,7 @@ pub fn Address(#[prop(into)] server: Signal<Option<Server>>, local: RwSignal<Opt
                         <p>"The address from playit.gg or another tunnel, for friends outside your network."</p>
                     }.into_any()
                 }}
+            </div>
             </div>
         </div>
     }

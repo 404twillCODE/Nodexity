@@ -35,9 +35,14 @@ pub fn java_offers(store: State<Arc<Store>>, busy: State<Downloading>) -> Value 
         javaget::tidy(&store);
         drop(running);
     }
+    // A Java already on the computer counts, not only the ones Nodexity downloaded.
+    let present = nodexity_core::java::installed(&store);
     let rows: Vec<Value> = javaget::MAJORS.iter().map(|&major| {
         if javaget::have(&store, major) {
             return json!({ "major": major, "installed": true });
+        }
+        if let Some(found) = present.iter().find(|r| r.major == major) {
+            return json!({ "major": major, "installed": true, "found": found.version });
         }
         match javaget::offer(major) {
             Ok(o) => json!({ "major": major, "installed": false, "size": o.size, "publisher": o.publisher }),

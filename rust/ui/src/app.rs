@@ -30,13 +30,13 @@ fn ClosePrompt() -> impl IntoView {
     };
     view! {
         <Show when=move || open.get()>
-            <div class="nodexity-app app-confirm-dialog fixed inset-0 z-[9999] flex items-center justify-center bg-background/80 backdrop-blur-sm p-6">
-                <div class="system-card w-full max-w-md p-6">
-                    <div class="text-lg font-semibold text-text-primary font-mono mb-3">"Close Nodexity"</div>
-                    <div class="text-sm text-text-secondary font-mono mb-2">"Are you sure you want to close the program?"</div>
-                    <div class="text-xs text-text-muted font-mono mb-6">"All servers will stop."</div>
-                    <div class="flex justify-end gap-3">
-                        <button class="btn-secondary press" on:click=move |_| answer(false)>"Cancel"</button>
+            <div class="nodexity-app app-confirm-dialog close-scene">
+                <div class="close-card" role="dialog" aria-label="Close Nodexity">
+                    <div class="close-block" aria-hidden="true"><i></i></div>
+                    <h2>"Close Nodexity?"</h2>
+                    <p>"Your running servers will be stopped."</p>
+                    <div>
+                        <button class="btn-secondary press" on:click=move |_| answer(false)>"Keep playing"</button>
                         <button class="btn-primary press" on:click=move |_| answer(true)>"Close"</button>
                     </div>
                 </div>
@@ -61,7 +61,9 @@ fn Workspace() -> impl IntoView {
     view! {
         <UpdateCenter />
         <div class="nodexity-app h-screen w-screen flex flex-col bg-background overflow-hidden"
-            class:reduce-motion=move || app.setting_bool("reduceAnimations", false)>
+            class:reduce-motion=move || app.setting_bool("reduceAnimations", false)
+            class:still-background=move || !app.setting_bool("movingBackground", true)
+            class:no-fireflies=move || !app.setting_bool("fireflies", true)>
             {boot.then(|| view! { <setup::BootSequence on_complete=Callback::new(move |()| booted.set(true)) /> })}
             <Show when=move || !boot || booted.get()>
                 <div class="flex flex-col h-full min-h-0 fade-in">
@@ -146,9 +148,8 @@ pub fn Root() -> impl IntoView {
     view! {
         {move || match screen.get() {
             0 => view! {
-                <div class="app-startup-loading h-screen w-screen flex items-center justify-center bg-background">
-                    <setup::SetupProgress startup=true status="Loading your workspace…" title="Welcome to Nodexity" />
-                </div>
+                // Only for the instant it takes to read the settings, so it is just the sky.
+                <div class="app-startup-loading h-screen w-screen"></div>
             }.into_any(),
             1 => view! {
                 <div class="h-screen w-screen flex flex-col bg-background overflow-hidden">

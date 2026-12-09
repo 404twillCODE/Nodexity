@@ -58,7 +58,7 @@ pub fn ServerList(on_open: Callback<String>) -> impl IntoView {
         <div class="home custom-scrollbar">
             <div class="home-head">
                 <div>
-                    <h1>"Your worlds"</h1>
+                    <h1>"Your servers"</h1>
                     <p>{summary}</p>
                 </div>
                 <div class="home-tools">
@@ -68,7 +68,8 @@ pub fn ServerList(on_open: Callback<String>) -> impl IntoView {
                                 on:input=move |e| search.set(event_target_value(&e)) />
                         </label>
                     })}
-                    <JavaStatusIndicator />
+                    // Only worth saying when there is none.
+                    {move || app.java.with(|j| !j.is_null() && j["installed"] != true).then(|| view! { <JavaStatusIndicator /> })}
                 </div>
             </div>
 

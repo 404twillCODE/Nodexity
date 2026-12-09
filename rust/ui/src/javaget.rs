@@ -94,7 +94,9 @@ pub fn JavaDownloads(#[prop(optional)] on_done: Option<Callback<()>>) -> impl In
         let major = number(&r, "major");
         let installed = r["installed"] == true;
         let error = r["error"].as_str().map(String::from);
-        let detail = if installed {
+        let detail = if let Some(version) = r["found"].as_str() {
+            format!("Found on this computer ({version})")
+        } else if installed {
             "Already downloaded".to_string()
         } else if let Some(error) = &error {
             error.clone()

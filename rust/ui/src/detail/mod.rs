@@ -7,7 +7,7 @@ mod console_utils;
 mod files;
 mod mods;
 mod nbt;
-mod overview;
+pub mod overview;
 mod plugins;
 mod properties;
 mod worlds;
@@ -65,9 +65,10 @@ pub(crate) struct Detail {
     usage_history: RwSignal<Vec<(f64, f64, f64)>>,
     /// (online, most allowed)
     players: RwSignal<Option<(f64, f64)>>,
+    /// Who the server says is on.
+    player_names: RwSignal<Vec<String>>,
     local_address: RwSignal<Option<String>>,
     cores: RwSignal<Option<u64>>,
-    range: RwSignal<usize>,
     ram: RwSignal<f64>,
     saving_ram: RwSignal<bool>,
     confirm_delete: RwSignal<bool>,
@@ -180,6 +181,10 @@ fn watch_activity(d: Detail) {
                 Some(p) if p["success"] == true && p["online"].is_number() => {
                     let online = p["online"].as_f64().unwrap_or(0.0);
                     d.players.try_set(Some((online, p["max"].as_f64().unwrap_or(0.0))));
+                    let names: Vec<String> = p["names"].as_array().map(|all| all.iter().filter_map(|n| n.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                    if d.player_names.try_get_untracked().is_some_and(|old| old != names) {
+                        d.player_names.set(names);
+                    }
                 }
                 Some(_) => {}
                 None => {
@@ -364,9 +369,9 @@ pub fn ServerDetail(server_name: String, on_back: Callback<()>) -> impl IntoView
         usage: RwSignal::new(None),
         usage_history: RwSignal::new(Vec::new()),
         players: RwSignal::new(None),
+        player_names: RwSignal::new(Vec::new()),
         local_address: RwSignal::new(None),
         cores: RwSignal::new(None),
-        range: RwSignal::new(0),
         ram: RwSignal::new(4.0),
         saving_ram: RwSignal::new(false),
         confirm_delete: RwSignal::new(false),

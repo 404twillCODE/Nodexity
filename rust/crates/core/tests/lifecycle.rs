@@ -68,7 +68,10 @@ fn start_command_stop_kill_delete() {
     assert_eq!(manager.start("alpha", None)["error"], "Server is already running");
     manager.send_command("alpha", "say hi");
     wait_for("command echo", || seen.lock().unwrap().contains("got say hi"));
-    assert_eq!(manager.player_count("alpha"), json!({ "success": true, "online": 1, "max": 7 }));
+    let players = manager.player_count("alpha");
+    assert_eq!((players["online"].as_u64(), players["max"].as_u64()), (Some(1), Some(7)), "{players}");
+    // The answer to the app's own question stays out of the console.
+    assert!(!seen.lock().unwrap().contains("players online"));
 
     assert_eq!(manager.stop("alpha")["success"], true);
     assert!(!manager.is_running("alpha"));

@@ -1,45 +1,69 @@
-use leptos::prelude::*;
+//! How to reach a server from outside your network, one card per tool, with your port filled in.
+use crate::{detail::copy_text, state::{use_app, Tone}};
+use leptos::{prelude::*, task::spawn_local};
 
 #[component]
 pub fn TunnelsView() -> impl IntoView {
+    let app = use_app();
+    let chosen = RwSignal::new(None::<String>);
+    let port = Memo::new(move |_| app.servers.with(|all| {
+        all.iter().find(|s| chosen.with(|c| c.as_ref() == Some(&s.id))).or_else(|| all.first()).map_or(25565, |s| s.port)
+    }));
+    let copy = move |text: String| spawn_local(async move {
+        if copy_text(&text).await {
+            app.notify(Tone::Success, "Copied", text);
+        }
+    });
+    let command = move |make: fn(u32) -> String| view! {
+        <button type="button" class="tunnel-command" title="Copy" on:click=move |_| copy(make(u32::from(port.get_untracked())))>
+            <code>{move || make(u32::from(port.get()))}</code><span aria-hidden="true">"⧉"</span>
+        </button>
+    };
     view! {
-        <div class="app-page app-tunnels h-full overflow-y-auto p-6 font-mono">
-            <div class="w-full space-y-6 text-left">
-                <div class="app-page-header">
-                    <h1>"Connect tunnels"</h1>
-                    <p>"Give your Minecraft server a public address without port forwarding. Use any tunneling tool you like; run it on your machine and point it at your server port."</p>
-                </div>
-
-                <div class="system-card p-6 border-l-4 border-accent space-y-4">
-                    <h2 class="text-sm font-semibold text-text-primary uppercase tracking-wider">
-                        "Options for external access"
-                    </h2>
-                    <ul class="space-y-3 text-sm text-text-secondary list-disc list-inside">
-                        <li>
-                            <strong class="text-text-primary">"playit.gg"</strong>" — Install from "
-                            <a href="https://playit.gg/download" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">"playit.gg/download"</a>
-                            ". Run the app, add a Minecraft tunnel for your server port (e.g. 25565), then share the address it gives you."
-                        </li>
-                        <li>
-                            <strong class="text-text-primary">"ngrok"</strong>" — Install ngrok, then run e.g. "
-                            <code class="text-accent bg-background-secondary px-1 rounded">"ngrok tcp 25565"</code>
-                            ". Use the TCP address it shows for Minecraft."
-                        </li>
-                        <li>
-                            <strong class="text-text-primary">"localtunnel"</strong>" — With Node.js: "
-                            <code class="text-accent bg-background-secondary px-1 rounded">"npx localtunnel --port 25565"</code>
-                            ". Note: Minecraft uses TCP; some tunnel tools expose HTTP by default — use one that supports TCP or the correct protocol."
-                        </li>
-                        <li>
-                            <strong class="text-text-primary">"Cloudflare Tunnel (cloudflared)"</strong>" — Install cloudflared, create a tunnel, and configure a TCP route to "
-                            <code class="text-accent bg-background-secondary px-1 rounded">"localhost:25565"</code>
-                            " (or your server port)."
-                        </li>
-                    </ul>
-                    <p class="text-xs text-text-muted pt-2 border-t border-border">
-                        "Your server port is shown on each server’s page. Use that port when configuring the tunnel. Then open the server, point at its local address and add the public address the tunnel gave you, so you can copy it any time."
-                    </p>
-                </div>
+        <div class="app-page app-tunnels h-full overflow-y-auto p-6">
+            <div class="app-page-header">
+                <h1>"Play with friends"</h1>
+                <p>"A tunnel gives your server a public address, with no router settings to change."</p>
+            </div>
+            <div class="tunnel-pick">
+                <span>"Setting up for"</span>
+                {move || app.servers.get().into_iter().map(|s| {
+                    let (mine, pick) = (s.id.clone(), s.id.clone());
+                    view! {
+                        <button type="button" aria-pressed=move || app.servers.with(|all| {
+                                chosen.with(|c| c.as_ref().or_else(|| all.first().map(|f| &f.id)) == Some(&mine))
+                            }).to_string()
+                            on:click=move |_| chosen.set(Some(pick.clone()))>{s.name}<small>{s.port}</small></button>
+                    }
+                }).collect_view()}
+            </div>
+            <div class="tunnels">
+                <section class="tunnel is-best">
+                    <header><h2>"playit.gg"</h2><em>"Easiest"</em></header>
+                    <p>"Free, made for games. Friends just type the address."</p>
+                    <ol>
+                        <li>"Download and open the playit app."<a class="btn-primary" href="https://playit.gg/download">"Get playit"</a></li>
+                        <li>"Add a Minecraft Java tunnel to this port:"{command(|p| p.to_string())}</li>
+                        <li>"Copy the address it gives you into your server's public address."</li>
+                    </ol>
+                </section>
+                <section class="tunnel">
+                    <header><h2>"ngrok"</h2></header>
+                    <p>"Needs a free account. The address changes each time on the free plan."</p>
+                    <ol>
+                        <li>"Install ngrok and sign in."<a class="btn-secondary" href="https://ngrok.com/download">"Get ngrok"</a></li>
+                        <li>"Run:"{command(|p| format!("ngrok tcp {p}"))}</li>
+                        <li>"Share the address after \"tcp://\"."</li>
+                    </ol>
+                </section>
+                <section class="tunnel">
+                    <header><h2>"Cloudflare Tunnel"</h2><em>"Advanced"</em></header>
+                    <p>"Needs your own domain, and friends must run cloudflared too."</p>
+                    <ol>
+                        <li>"Install cloudflared and create a tunnel."<a class="btn-secondary" href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/">"Read the guide"</a></li>
+                        <li>"Point a TCP route at:"{command(|p| format!("tcp://localhost:{p}"))}</li>
+                    </ol>
+                </section>
             </div>
         </div>
     }

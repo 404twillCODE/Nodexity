@@ -54,7 +54,7 @@
   }
 
   await step("the dashboard lists the server", async () => {
-    await sees("Your worlds");
+    await sees("Your servers");
     await sleep(1000);
     button("close")?.click();
     await sees("selftest");

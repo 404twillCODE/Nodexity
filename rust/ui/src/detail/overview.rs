@@ -5,7 +5,8 @@ use leptos::{html, prelude::*};
 use serde_json::json;
 use wasm_bindgen::JsCast;
 
-const RANGES: [(&str, f64); 4] = [("5 min", 300.0), ("10 min", 600.0), ("30 min", 1800.0), ("1 hr", 3600.0)];
+/// Minutes of history the graphs can show.
+pub const GRAPH_MINUTES: [u64; 4] = [1, 5, 15, 30];
 /// Where the layout is kept in the app's settings.
 const SAVED: &str = "serverPanels";
 
@@ -38,18 +39,63 @@ fn number(value: String, unit: String) -> impl IntoView {
     view! { <p class="big">{value}<small>{unit}</small></p> }
 }
 
+fn graph_minutes(app: App) -> u64 {
+    app.settings.with(|s| s["graphMinutes"].as_u64()).filter(|m| GRAPH_MINUTES.contains(m)).unwrap_or(5)
+}
+
+/// The usual operator commands for one player.
+fn player_actions(d: Detail, name: String, chosen: RwSignal<Option<String>>) -> impl IntoView {
+    // Ban and kick are asked twice.
+    let sure = RwSignal::new("");
+    let name = StoredValue::new(name);
+    let run = move |command: &'static str| {
+        let line = command.replace('@', &name.get_value());
+        let server_name = d.name.get_value();
+        leptos::task::spawn_local(async move {
+            let _ = crate::api::reply("send_server_command", json!({ "serverName": server_name, "command": line })).await;
+        });
+    };
+    let button = move |label: &'static str, command: &'static str| view! {
+        <button type="button" on:click=move |_| run(command)>{label}</button>
+    };
+    let twice = move |label: &'static str, command: &'static str| view! {
+        <button type="button" class="is-danger" on:click=move |_| {
+            if sure.get_untracked() == label {
+                run(command);
+                chosen.set(None);
+            } else {
+                sure.set(label);
+            }
+        }>{move || if sure.get() == label { "Sure?" } else { label }}</button>
+    };
+    view! {
+        <div class="player-actions" role="group">
+            <header><strong>{name.get_value()}</strong><button type="button" aria-label="Close" on:click=move |_| chosen.set(None)>"✕"</button></header>
+            {button("Make op", "op @")}
+            {button("Remove op", "deop @")}
+            {button("Whitelist", "whitelist add @")}
+            {button("Survival", "gamemode survival @")}
+            {button("Creative", "gamemode creative @")}
+            {button("Spectator", "gamemode spectator @")}
+            {twice("Kick", "kick @")}
+            {twice("Ban", "ban @")}
+        </div>
+    }
+}
+
 fn body(d: Detail, id: &'static str) -> AnyView {
-    let range = Signal::derive(move || RANGES[d.range.get()].1);
+    let app = use_context::<App>();
+    let range = Signal::derive(move || app.map_or(5, graph_minutes) as f64 * 60.0);
     let times = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.0).collect::<Vec<_>>()));
     match id {
         "cpu" => {
             let values = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.1).collect::<Vec<_>>()));
             view! {
                 {move || match d.usage.get() {
-                    Some(u) => number(format!("{:.0}", u.cpu), d.cores.get().map_or("%".into(), |n| format!("% of {n} cores"))).into_any(),
+                    Some(u) => number(if u.cpu < 10.0 { format!("{:.1}", u.cpu) } else { format!("{:.0}", u.cpu) }, d.cores.get().map_or("%".into(), |n| format!("% of {n} cores"))).into_any(),
                     None => number("–".into(), idle(d)).into_any(),
                 }}
-                <Spark values=values timestamps=times time_range_seconds=range max=Signal::derive(|| 100.0) color="#5ee08a" />
+                <Spark values=values timestamps=times time_range_seconds=range max=Signal::derive(|| 100.0) floor=2.0 color="#5ee08a" />
             }.into_any()
         }
         "memory" => {
@@ -61,11 +107,16 @@ fn body(d: Detail, id: &'static str) -> AnyView {
                     Some(u) => number(format!("{:.1}", u.ram_mb / 1024.0), format!("of {} GB", given())).into_any(),
                     None => number("–".into(), format!("of {} GB", given())).into_any(),
                 }}
-                <Spark values=values timestamps=times time_range_seconds=range max=max color="#8b7cff" />
+                <Spark values=values timestamps=times time_range_seconds=range max=max floor=64.0 color="#8b7cff" />
             }.into_any()
         }
         "players" => {
-            let names = Memo::new(move |_| d.story.get().online);
+            // The server's own list; join lines cover the moment before it first answers.
+            let names = Memo::new(move |_| {
+                let listed = d.player_names.get();
+                if listed.is_empty() { d.story.get().online } else { listed }
+            });
+            let chosen = RwSignal::new(None::<String>);
             view! {
                 {move || match d.players.get() {
                     Some((online, max)) => number(format!("{online}"), format!("of {max}")).into_any(),
@@ -74,9 +125,18 @@ fn body(d: Detail, id: &'static str) -> AnyView {
                 <div class="names">
                     {move || (d.running.get() && d.players.get().map_or(true, |p| p.0 > 0.0)).then(|| names.get().into_iter().map(|n| {
                         let hue = n.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b.into())) % 360;
-                        view! { <span><i style=format!("background: hsl({hue} 60% 58%)")></i>{n}</span> }
+                        let (mine, pick) = (n.clone(), n.clone());
+                        view! {
+                            <button type="button" aria-pressed=move || chosen.with(|c| c.as_ref() == Some(&mine)).to_string()
+                                on:click=move |_| chosen.update(|c| *c = (c.as_ref() != Some(&pick)).then(|| pick.clone()))>
+                                <i style=format!("background: hsl({hue} 60% 58%)")></i>{n}
+                            </button>
+                        }
                     }).collect_view())}
                 </div>
+                {move || chosen.get().filter(|_| d.running.get()).map(|name| player_actions(d, name, chosen))}
+                {move || (d.running.get() && names.with(|n| !n.is_empty()) && chosen.with(Option::is_none))
+                    .then(|| view! { <p class="hint">"Click a player for admin controls."</p> })}
             }.into_any()
         }
         "console" => console(d).into_any(),
@@ -275,9 +335,9 @@ pub(crate) fn Overview(d: Detail) -> impl IntoView {
                         {move || missing.with(Vec::is_empty).then(|| view! { <p class="hint">"Every panel is showing."</p> })}
                         <hr />
                         <label>"Graphs show"
-                            <select aria-label="Graph time range" on:change=move |e| d.range.set(event_target_value(&e).parse().unwrap_or(0))>
-                                {RANGES.iter().enumerate().map(|(index, &(label, _))| view! {
-                                    <option value=index.to_string() selected=d.range.get_untracked() == index>{format!("last {label}")}</option>
+                            <select aria-label="Graph time range" on:change=move |e| board.app.save_settings(json!({ "graphMinutes": event_target_value(&e).parse::<u64>().unwrap_or(5) }))>
+                                {GRAPH_MINUTES.iter().map(|&m| view! {
+                                    <option value=m.to_string() selected=move || graph_minutes(board.app) == m>{format!("last {m} min")}</option>
                                 }).collect_view()}
                             </select>
                         </label>

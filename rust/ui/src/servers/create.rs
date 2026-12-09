@@ -1,16 +1,17 @@
 //! The create / import dialog: its state and what its buttons do. Markup is in `create_view`.
 //! Work carries on if the dialog is removed, so everything after an `await` uses `try_` access.
 use crate::javafit;
-use crate::{api, state::{use_app, App}};
+use crate::{api, look, state::{use_app, App}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+/// Things installed on top of a Paper server.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Preset {
-    PaperPlugins,
-    Vanilla,
-    JavaBedrock,
+pub enum Extra {
+    None,
+    Plugins,
+    Bedrock,
 }
 
 const NO_VERSIONS: &str = "Failed to load versions. Please check your internet connection and try again.";
@@ -21,7 +22,6 @@ pub struct Dialog {
     pub creating: RwSignal<bool>,
     pub open: RwSignal<bool>,
     pub import_flow: RwSignal<bool>,
-    pub preset_flow: RwSignal<bool>,
     pub import_path: RwSignal<Option<String>>,
     pub import_name: RwSignal<String>,
     pub name: RwSignal<String>,
@@ -33,7 +33,6 @@ pub struct Dialog {
     pub ram: RwSignal<u32>,
     pub max_ram: RwSignal<u32>,
     pub port: RwSignal<u32>,
-    pub step: RwSignal<u8>,
     pub port_message: RwSignal<Option<String>>,
     port_auto_applied: RwSignal<bool>,
     pub status: RwSignal<String>,
@@ -41,13 +40,10 @@ pub struct Dialog {
     settings: RwSignal<Value>,
     pub error: RwSignal<Option<String>>,
     pub warning: RwSignal<Option<String>>,
-    pub preset: RwSignal<Preset>,
-    pub preset_version: RwSignal<Option<String>>,
-    pub preset_versions: RwSignal<Vec<String>>,
-    pub preset_needs: RwSignal<javafit::Needs>,
+    pub extra: RwSignal<Extra>,
     pub needs: RwSignal<javafit::Needs>,
-    pub preset_loading: RwSignal<bool>,
-    pub preset_error: RwSignal<Option<String>>,
+    /// The new server's picture: (symbol, colour).
+    pub looks: RwSignal<(usize, usize)>,
 }
 
 async fn fetch_versions(kind: &str) -> Result<Vec<String>, String> {
@@ -58,6 +54,17 @@ fn message_or(result: &Value, fallback: &str) -> String {
     result["error"].as_str().filter(|e| !e.is_empty()).unwrap_or(fallback).to_string()
 }
 
+pub fn random(count: usize) -> usize {
+    (js_sys::Math::random() * count as f64) as usize % count
+}
+
+/// "Paper 26.4", then "Paper 26.4 2" and so on when the name is taken.
+fn free_name(base: &str, taken: impl Fn(&str) -> bool) -> String {
+    (1..).map(|n| if n == 1 { base.to_string() } else { format!("{base} {n}") })
+        .find(|name| !taken(name))
+        .unwrap_or_else(|| base.to_string())
+}
+
 impl Dialog {
     fn new(app: App) -> Self {
         Self {
@@ -65,7 +72,6 @@ impl Dialog {
             creating: RwSignal::new(false),
             open: RwSignal::new(false),
             import_flow: RwSignal::new(false),
-            preset_flow: RwSignal::new(false),
             import_path: RwSignal::new(None),
             import_name: RwSignal::new(String::new()),
             name: RwSignal::new(String::new()),
@@ -77,7 +83,6 @@ impl Dialog {
             ram: RwSignal::new(4),
             max_ram: RwSignal::new(16),
             port: RwSignal::new(25565),
-            step: RwSignal::new(0),
             port_message: RwSignal::new(None),
             port_auto_applied: RwSignal::new(false),
             status: RwSignal::new("Creating server files...".into()),
@@ -85,14 +90,25 @@ impl Dialog {
             settings: RwSignal::new(Value::Null),
             error: RwSignal::new(None),
             warning: RwSignal::new(None),
-            preset: RwSignal::new(Preset::PaperPlugins),
-            preset_version: RwSignal::new(None),
-            preset_versions: RwSignal::new(Vec::new()),
-            preset_needs: RwSignal::new(Default::default()),
+            extra: RwSignal::new(Extra::None),
             needs: RwSignal::new(Default::default()),
-            preset_loading: RwSignal::new(false),
-            preset_error: RwSignal::new(None),
+            looks: RwSignal::new((0, 0)),
         }
+    }
+
+    /// The name used when the box is left empty.
+    pub fn suggested_name(self) -> String {
+        let kind = self.kind.get();
+        let mut base = kind.to_string();
+        if let Some(first) = base.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        if kind == "manual" {
+            base = "My server".into();
+        } else if let Some(version) = self.version.get() {
+            base = format!("{base} {version}");
+        }
+        free_name(&base, |name| self.app.servers.with(|all| all.iter().any(|s| s.id.eq_ignore_ascii_case(name))))
     }
 
     fn default_of(self, key: &str, fallback: u32) -> u32 {
@@ -149,30 +165,6 @@ impl Dialog {
         });
     }
 
-    pub fn load_preset_versions(self) {
-        let Some(preset) = self.preset.try_get_untracked() else { return };
-        self.preset_loading.set(true);
-        self.preset_error.set(None);
-        // Paper + Plugins and Java + Bedrock both build on Paper.
-        let kind = if preset == Preset::Vanilla { "vanilla" } else { "paper" };
-        spawn_local(async move {
-            match fetch_versions(kind).await {
-                Ok(list) => {
-                    let needs = javafit::needs(kind, &list).await;
-                    self.preset_version.try_set(javafit::best(&list, &needs));
-                    self.preset_needs.try_set(needs);
-                    self.preset_versions.try_set(list);
-                }
-                Err(_) => {
-                    self.preset_versions.try_set(Vec::new());
-                    self.preset_version.try_set(None);
-                    self.preset_error.try_set(Some("Failed to load preset versions. Please check your internet connection and try again.".into()));
-                }
-            }
-            self.preset_loading.try_set(false);
-        });
-    }
-
     fn check_port(self) {
         let Some(port) = self.port.try_get_untracked() else { return };
         if !(1024..=65535).contains(&port) {
@@ -201,10 +193,6 @@ impl Dialog {
         let open = Memo::new(move |_| self.open.get());
         let kind = Memo::new(move |_| self.kind.get());
         let port = Memo::new(move |_| self.port.get());
-        let step = Memo::new(move |_| self.step.get());
-        let applied = Memo::new(move |_| self.port_auto_applied.get());
-        let preset = Memo::new(move |_| self.preset.get());
-        let preset_open = Memo::new(move |_| self.open.get() && self.preset_flow.get());
 
         Effect::new(move |_| {
             if open.get() && self.versions.with_untracked(Vec::is_empty) && !self.loading_versions.get_untracked() {
@@ -232,7 +220,6 @@ impl Dialog {
         // Debounced port check while the dialog is open.
         Effect::new(move |previous: Option<Option<TimeoutHandle>>| {
             port.track();
-            applied.track();
             if let Some(Some(old)) = previous {
                 old.clear();
             }
@@ -240,31 +227,17 @@ impl Dialog {
                 .then(|| set_timeout_with_handle(move || self.check_port(), Duration::from_millis(250)).ok())
                 .flatten()
         });
-        Effect::new(move |_| {
-            port.track();
-            applied.track();
-            if open.get() && step.get() == 2 {
-                self.check_port();
-            }
-        });
-        Effect::new(move |_| {
-            preset.track();
-            if preset_open.get() {
-                self.load_preset_versions();
-            }
-        });
     }
 
     pub fn show(self) {
         self.load_settings();
-        self.open.set(true);
-        self.preset_flow.set(true);
+        self.looks.set((random(look::SYMBOLS.len()), random(look::COLORS.len())));
         self.import_flow.set(false);
-        self.step.set(0);
         self.error.set(None);
         self.warning.set(None);
         self.port_message.set(None);
         self.port_auto_applied.set(false);
+        self.open.set(true);
     }
 
     /// The form fields a finished or cancelled creation puts back.
@@ -272,32 +245,24 @@ impl Dialog {
         self.name.try_set(String::new());
         self.kind.try_set("paper");
         self.version.try_set(None);
+        self.versions.try_set(Vec::new());
         self.jar.try_set(None);
         self.ram.try_set(self.default_of("defaultRAM", 4));
         self.port.try_set(self.default_of("defaultPort", 25565));
-        self.step.try_set(0);
         self.error.try_set(None);
         self.warning.try_set(None);
         self.port_message.try_set(None);
         self.port_auto_applied.try_set(false);
         self.auto_start.try_set(true);
-    }
-
-    fn reset_preset(self) {
-        self.preset_error.try_set(None);
-        self.preset.try_set(Preset::PaperPlugins);
-        self.preset_version.try_set(None);
-        self.preset_versions.try_set(Vec::new());
+        self.extra.try_set(Extra::None);
     }
 
     pub fn cancel(self) {
         self.open.set(false);
         self.import_flow.set(false);
-        self.preset_flow.set(false);
         self.import_path.set(None);
         self.import_name.set(String::new());
         self.reset_form();
-        self.reset_preset();
     }
 
     /// The user typed a port: drop the automatic change and its note.
@@ -357,14 +322,13 @@ impl Dialog {
     }
 
     pub fn create(self) {
-        let name = self.name.get_untracked().trim().to_string();
+        let typed = self.name.get_untracked().trim().to_string();
+        let name = if typed.is_empty() { untrack(move || self.suggested_name()) } else { typed };
         let kind = self.kind.get_untracked();
         let version = self.version.get_untracked();
         let jar = self.jar.get_untracked();
         let port = self.port.get_untracked();
-        let problem = if name.is_empty() {
-            Some("Please enter a server name.")
-        } else if kind == "manual" && jar.is_none() {
+        let problem = if kind == "manual" && jar.is_none() {
             Some("Please select a JAR file.")
         } else if kind != "manual" && version.is_none() {
             Some("Please select a version.")
@@ -379,13 +343,22 @@ impl Dialog {
         }
         let ram = self.chosen_ram();
         let auto_start = self.auto_start.get_untracked();
-        self.status.set(if kind == "manual" { "Copying server files..." } else { "Creating server files..." }.into());
+        let extra = if kind == "paper" { self.extra.get_untracked() } else { Extra::None };
+        let (symbol, color) = self.looks.get_untracked();
+        self.error.set(None);
+        self.status.set(if kind == "manual" { "Copying server files..." } else { "Downloading the server..." }.into());
         self.creating.set(true);
         spawn_local(async move {
-            let result = self.create_server(&name, kind, version, ram, port, jar).await;
+            let result = self.create_server(&name, kind, version.clone(), ram, port, jar).await;
             if result["success"] == true {
-                let started = if auto_start { self.start_server(&name, ram).await } else { Ok(()) };
-                match started {
+                let changes = json!({ "icon": look::SYMBOLS[symbol].0, "color": look::COLORS[color].0 });
+                let _ = api::reply("update_server_details", json!({ "serverName": name, "changes": changes })).await;
+                let mut done = self.install(&name, extra, version.unwrap_or_default(), port).await;
+                if done.is_ok() && auto_start {
+                    done = self.start_server(&name, ram).await;
+                }
+                self.app.refresh_servers().await;
+                match done {
                     Ok(()) => {
                         self.open.try_set(false);
                         self.reset_form();
@@ -407,84 +380,35 @@ impl Dialog {
                     self.warning.try_set(Some(link.into()));
                 }
             }
-            self.status.try_set("Creating server files...".into());
             self.creating.try_set(false);
         });
     }
 
-    pub fn create_preset(self) {
-        let name = self.name.get_untracked().trim().to_string();
-        let port = self.port.get_untracked();
-        if name.is_empty() {
-            self.preset_error.set(Some("Please enter a server name.".into()));
-            return;
-        }
-        if !(1024..=65535).contains(&port) {
-            self.preset_error.set(Some("Please enter a valid port (1024-65535).".into()));
-            return;
-        }
-        let preset = self.preset.get_untracked();
-        let version = self.preset_version.get_untracked();
-        let ram = self.chosen_ram();
-        let auto_start = self.auto_start.get_untracked();
-        self.error.set(None);
-        self.warning.set(None);
-        self.preset_error.set(None);
-        self.status.set("Creating preset server...".into());
-        self.creating.set(true);
-        spawn_local(async move {
-            match self.run_preset(name, preset, version, ram, port, auto_start).await {
-                Ok(()) => {
-                    self.app.refresh_servers().await;
-                    self.open.try_set(false);
-                    self.preset_flow.try_set(false);
-                    self.reset_form();
-                    self.reset_preset();
-                }
-                Err(e) => {
-                    self.preset_error.try_set(Some(e));
-                }
-            }
-            self.status.try_set("Creating server files...".into());
-            self.creating.try_set(false);
-        });
-    }
-
-    async fn run_preset(self, name: String, preset: Preset, version: Option<String>, ram: u32, port: u32, auto_start: bool) -> Result<(), String> {
-        let base = if preset == Preset::Vanilla { "vanilla" } else { "paper" };
-        let version = match version {
-            Some(v) => v,
-            None => fetch_versions(base).await?.into_iter().next().ok_or("Could not resolve a server version for this preset.")?,
-        };
-        self.status.try_set("Downloading server jar...".into());
-        let created = self.create_server(&name, base, Some(version.clone()), ram, port, None).await;
-        if created["success"] != true {
-            return Err(message_or(&created, "Failed to create the server."));
-        }
-        if preset == Preset::PaperPlugins {
-            self.status.try_set("Installing EssentialsX...".into());
-            let result = api::call::<Value>("install_essentials", json!({ "serverName": name })).await?;
-            if result["success"] != true {
-                leptos::logging::warn!("Could not install EssentialsX: {}", result["error"]);
-            }
-            for (id, title) in [("luckperms", "LuckPerms"), ("worldedit", "WorldEdit"), ("chunky", "Chunky")] {
-                self.status.try_set(format!("Installing {title}..."));
-                let args = json!({ "serverName": name, "projectId": id, "minecraftVersion": version });
-                let result = api::call::<Value>("install_modrinth_plugin", args).await?;
+    async fn install(self, name: &str, extra: Extra, version: String, port: u32) -> Result<(), String> {
+        match extra {
+            Extra::None => {}
+            Extra::Plugins => {
+                self.status.try_set("Installing EssentialsX...".into());
+                let result = api::reply("install_essentials", json!({ "serverName": name })).await;
                 if result["success"] != true {
-                    leptos::logging::warn!("Could not install {title}: {}", result["error"]);
+                    leptos::logging::warn!("Could not install EssentialsX: {}", result["error"]);
+                }
+                for (id, title) in [("luckperms", "LuckPerms"), ("worldedit", "WorldEdit"), ("chunky", "Chunky")] {
+                    self.status.try_set(format!("Installing {title}..."));
+                    let args = json!({ "serverName": name, "projectId": id, "minecraftVersion": version });
+                    let result = api::reply("install_modrinth_plugin", args).await;
+                    if result["success"] != true {
+                        leptos::logging::warn!("Could not install {title}: {}", result["error"]);
+                    }
                 }
             }
-        } else if preset == Preset::JavaBedrock {
-            self.status.try_set("Installing Geyser & Floodgate...".into());
-            let args = json!({ "serverName": name, "serverPort": port });
-            let result = api::call::<Value>("install_geyser_floodgate", args).await?;
-            if result["success"] != true {
-                return Err(message_or(&result, "Failed to install Geyser/Floodgate."));
+            Extra::Bedrock => {
+                self.status.try_set("Installing Geyser & Floodgate...".into());
+                let result = api::reply("install_geyser_floodgate", json!({ "serverName": name, "serverPort": port })).await;
+                if result["success"] != true {
+                    return Err(message_or(&result, "Failed to install Geyser/Floodgate."));
+                }
             }
-        }
-        if auto_start {
-            self.start_server(&name, ram).await?;
         }
         Ok(())
     }
@@ -523,7 +447,6 @@ impl Dialog {
                 self.import_flow.try_set(false);
                 self.import_path.try_set(None);
                 self.import_name.try_set(String::new());
-                self.step.try_set(0);
             } else {
                 self.error.try_set(Some(message_or(&result, "Import failed.")));
             }
@@ -553,5 +476,13 @@ pub fn CreateServerButton(
         } else {
             view! { <button class="btn-primary press" on:click=move |_| dialog.show()>"Create server"</button> }.into_any()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_taken_name_gets_a_number() {
+        assert_eq!(super::free_name("Paper 26.4", |n| n == "Paper 26.4"), "Paper 26.4 2");
     }
 }

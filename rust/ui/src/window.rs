@@ -18,7 +18,10 @@ pub fn install_handlers() {
     let down = window_event_listener(leptos::ev::mousedown, |e| {
         let Some(target) = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) else { return };
         let closest = |selector: &str| target.closest(selector).ok().flatten().is_some();
-        if e.button() == 0 && !closest(".-webkit-app-region-no-drag, button") && closest(".-webkit-app-region-drag") {
+        // The top edge of every screen drags the window, without an invisible bar over the page.
+        let top_edge = e.client_y() < 40;
+        if e.button() == 0 && !closest(".-webkit-app-region-no-drag, button, a, input, select, textarea, label, [role=dialog]")
+            && (top_edge || closest(".-webkit-app-region-drag")) {
             drag();
         }
     });

@@ -189,6 +189,26 @@ fn NumberInput(
 }
 
 #[component]
+fn GraphHistory() -> impl IntoView {
+    let app = use_app();
+    let chosen = Memo::new(move |_| app.settings.with(|s| s["graphMinutes"].as_u64()).unwrap_or(5));
+    view! {
+        <div class="flex items-center justify-between">
+            <div>
+                <span>"Graph history"</span>
+                <p class="text-xs text-text-muted">"How far back the processor and memory graphs go"</p>
+            </div>
+            <select class="select-custom" aria-label="Graph history"
+                on:change=move |e| app.save_settings(json!({ "graphMinutes": event_target_value(&e).parse::<u64>().unwrap_or(5) }))>
+                {crate::detail::overview::GRAPH_MINUTES.iter().map(|&m| view! {
+                    <option value=m.to_string() selected=move || chosen.get() == m>{format!("{m} min")}</option>
+                }).collect_view()}
+            </select>
+        </div>
+    }
+}
+
+#[component]
 fn General() -> impl IntoView {
     view! {
         <div class="system-card p-6 fade-in" style="animation-delay:0.1s">
@@ -220,6 +240,9 @@ fn General() -> impl IntoView {
             </h2>
             <div class="space-y-4 text-text-secondary font-mono text-sm">
                 <Setting title="Reduce animations" help="Minimize motion effects across the UI" key="reduceAnimations" />
+                <Setting title="Moving background" help="The landscape shifts as you move the pointer and change pages" key="movingBackground" default=true />
+                <Setting title="Fireflies" help="Little lights over the landscape while a server runs" key="fireflies" default=true />
+                <GraphHistory />
                 <div>
                     <label class="block mb-2 text-text-primary">"Status refresh rate (seconds)"</label>
                     <NumberInput key="statusRefreshRate" default=2 min="1" max="10" clamp=true />
