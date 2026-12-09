@@ -66,9 +66,13 @@ fn picture(d: Dialog) -> impl IntoView {
     let customizing = RwSignal::new(false);
     let looks = Signal::derive(move || { let (symbol, color) = d.looks.get(); (symbol, color, d.image.get()) });
     let name = Signal::derive(move || d.name.with(|n| if n.is_empty() { d.suggested_name() } else { n.clone() }));
-    let change = Callback::new(move |(symbol, color, image): look::Looks| {
-        d.looks.set((symbol, color));
-        d.image.set(image);
+    let change = Callback::new(move |change: look::Change| match change {
+        look::Change::Color(color) => d.looks.update(|l| l.1 = color),
+        look::Change::Symbol(symbol) => {
+            d.looks.update(|l| l.0 = symbol);
+            d.image.set(None);
+        }
+        look::Change::Image(image) => d.image.set(image),
     });
     view! {
         <div class="create-picture">

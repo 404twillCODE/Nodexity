@@ -90,8 +90,13 @@ export function choose_picture() {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
-    input.oncancel = () => done('');
+    // Some web views only report a choice from an input that is on the page.
+    input.style.display = 'none';
+    document.body.append(input);
+    input.oncancel = () => { input.remove(); done(''); };
     input.onchange = async () => {
+      input.remove();
+      if (!input.files[0]) return done('');
       try {
         const picture = await createImageBitmap(input.files[0]);
         const side = Math.min(picture.width, picture.height);
@@ -154,8 +159,15 @@ fn save(app: App, id: String, changes: serde_json::Value, done: impl FnOnce(bool
 /// (symbol, colour, own picture)
 pub type Looks = (usize, usize, Option<String>);
 
+/// One thing the user changed. Only that is saved, so a quick second click cannot undo the first.
+pub enum Change {
+    Color(usize),
+    Symbol(usize),
+    Image(Option<String>),
+}
+
 /// The window for choosing a picture: a colour, then a symbol or the user's own image.
-pub fn chooser(open: RwSignal<bool>, looks: Signal<Looks>, name: Signal<String>, change: Callback<Looks>) -> impl IntoView {
+pub fn chooser(open: RwSignal<bool>, looks: Signal<Looks>, name: Signal<String>, change: Callback<Change>) -> impl IntoView {
     let app = use_app();
     let upload = move |_| spawn_local(async move {
         let Ok(url) = wasm_bindgen_futures::JsFuture::from(choose_picture()).await else { return };
@@ -163,9 +175,7 @@ pub fn chooser(open: RwSignal<bool>, looks: Signal<Looks>, name: Signal<String>,
         if url == "error" {
             app.notify(Tone::Error, "Could not use that picture", "Try a PNG or JPG file.".to_string());
         } else if !url.is_empty() {
-            if let Some((symbol, color, _)) = looks.try_get_untracked() {
-                change.run((symbol, color, Some(url)));
-            }
+            change.try_run(Change::Image(Some(url)));
         }
     });
     let own = move || looks.with(|l| l.2.is_some());
@@ -183,7 +193,7 @@ pub fn chooser(open: RwSignal<bool>, looks: Signal<Looks>, name: Signal<String>,
                 <div class="icon-own">
                     <button type="button" class="chip" on:click=upload>"Use my own picture…"</button>
                     {move || own().then(|| view! {
-                        <button type="button" class="chip" on:click=move |_| { let (s, c, _) = looks.get_untracked(); change.run((s, c, None)); }>"Remove picture"</button>
+                        <button type="button" class="chip" on:click=move |_| change.run(Change::Image(None))>"Remove picture"</button>
                     })}
                 </div>
                 <h3>"Background"</h3>
@@ -191,7 +201,7 @@ pub fn chooser(open: RwSignal<bool>, looks: Signal<Looks>, name: Signal<String>,
                     {COLORS.iter().enumerate().map(|(index, &(id, _, _))| view! {
                         <button type="button" aria-label=id title=id style=background(index)
                             aria-pressed=move || (looks.with(|l| l.1) == index).to_string()
-                            on:click=move |_| { let (s, _, i) = looks.get_untracked(); change.run((s, index, i)); }></button>
+                            on:click=move |_| change.run(Change::Color(index))></button>
                     }).collect_view()}
                 </div>
                 <h3>"Symbol"</h3>
@@ -199,7 +209,7 @@ pub fn chooser(open: RwSignal<bool>, looks: Signal<Looks>, name: Signal<String>,
                     {SYMBOLS.iter().enumerate().map(|(index, &(_, name, ..))| view! {
                         <button type="button" aria-label=name title=name
                             aria-pressed=move || (!own() && looks.with(|l| l.0) == index).to_string()
-                            on:click=move |_| { let c = looks.with_untracked(|l| l.1); change.run((index, c, None)); }>
+                            on:click=move |_| change.run(Change::Symbol(index))>
                             <span class="server-icon">{symbol_art(index)}</span>
                         </button>
                     }).collect_view()}
@@ -216,9 +226,14 @@ pub fn IconPicker(#[prop(into)] server: Signal<Option<Server>>, open: RwSignal<b
     let looks = Signal::derive(move || server.with(|s| s.as_ref()
         .map_or((0, 0, None), |s| (symbol_of(s), color_of(s), s.icon_image.clone()))));
     let name = Signal::derive(move || server.with(|s| s.as_ref().map(|s| s.name.clone()).unwrap_or_default()));
-    let change = Callback::new(move |(symbol, color, image): Looks| {
+    let change = Callback::new(move |change: Change| {
         let Some(id) = server.with_untracked(|s| s.as_ref().map(|s| s.id.clone())) else { return };
-        let changes = json!({ "icon": SYMBOLS[symbol].0, "color": COLORS[color].0, "iconImage": image.unwrap_or_default() });
+        let changes = match change {
+            Change::Color(color) => json!({ "color": COLORS[color].0 }),
+            // Choosing a symbol puts the picture away.
+            Change::Symbol(symbol) => json!({ "icon": SYMBOLS[symbol].0, "iconImage": "" }),
+            Change::Image(image) => json!({ "iconImage": image.unwrap_or_default() }),
+        };
         save(app, id, changes, |_| {});
     });
     view! { {move || open.get().then(|| chooser(open, looks, name, change))} }

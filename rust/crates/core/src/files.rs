@@ -97,7 +97,7 @@ pub fn read_text(store: &Store, server: &str, path: &str) -> Value {
         let bytes = fs::read(file).map_err(text)?;
         // Jars, images and the like are full of zero bytes; text never is.
         if bytes.contains(&0) {
-            return Err("This is not a text file, so it cannot be opened here.".into());
+            return Err("This is not a plain text file, so it cannot be opened here.".into());
         }
         Ok(json!({ "content": String::from_utf8_lossy(&bytes) }))
     })())

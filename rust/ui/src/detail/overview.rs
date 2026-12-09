@@ -280,7 +280,8 @@ fn frame(d: Detail, board: Board, id: &'static str) -> impl IntoView {
                         board.keep();
                     }
                 }
-                on:pointercancel=move |_| { board.moving.set(None); board.over.set(None); }>
+                on:pointercancel=move |_| { board.moving.set(None); board.over.set(None); }
+                on:lostpointercapture=move |_| { board.moving.set(None); board.over.set(None); }>
                 <h2>{title}</h2>
                 <em aria-hidden="true">"⠿"</em>
                 <button type="button" aria-label=format!("Close {title}") title="Close"
