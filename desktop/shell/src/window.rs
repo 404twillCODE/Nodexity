@@ -137,8 +137,11 @@ pub fn open_part(app: &AppHandle, part: &str) -> tauri::Result<()> {
 fn place_beside(app: &AppHandle, main: &WebviewWindow, window: &WebviewWindow) {
     let (Ok(at), Ok(Some(here))) = (main.outer_position(), main.current_monitor()) else { return };
     let size = window.outer_size().unwrap_or(PhysicalSize::new(1200, 760));
+    // Each part window already open pushes this one a step further, so they do not sit exactly on each other.
+    let open = app.webview_windows().keys().filter(|l| l.starts_with("part-") && **l != window.label()).count() as i32;
+    let at = (at.x + open * 60, at.y + open * 60);
     let other = app.available_monitors().ok().and_then(|all| all.into_iter().find(|m| m.position() != here.position()));
-    let (x, y) = beside((at.x, at.y), *here.work_area(), other.map(|m| *m.work_area()), (size.width as i32, size.height as i32));
+    let (x, y) = beside(at, *here.work_area(), other.map(|m| *m.work_area()), (size.width as i32, size.height as i32));
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
