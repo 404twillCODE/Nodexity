@@ -251,3 +251,4 @@
 .ark-root .rail-item:active:not(.rail-switch) { transform: scale(.95); }
 .ark-root .server-tabs button:active, .ark-root .chip:active, .ark-root .ark-card button:active:not(:disabled) { transform: scale(.96); }
 .ark-root .rail-item, .ark-root .server-tabs button, .ark-root .chip { transition: background .18s, color .18s, box-shadow .18s, border-color .18s, transform .12s; }
+[data-linux] .ark-scene .embers { display: none; }

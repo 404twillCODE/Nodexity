@@ -626,3 +626,7 @@
 .title-name { line-height: 1.3; padding: 0 .04em; overflow: clip; overflow-clip-margin: .15em; }
 .is-small .title-name { line-height: 1.35; }
 .app-server-detail > .tab-host:has(.fixed.inset-0) { position: relative !important; z-index: 60 !important; overflow: visible; }
+/* Linux in a VM draws on the CPU: while a server runs, the glowing fireflies, the floating icon and the beating dots kept the compositor about 24% of a core busy. They hold still (fireflies hidden) there. */
+[data-linux] .scene .fireflies { display: none; }
+[data-linux] .world.is-running .world-open { animation: none; }
+[data-linux] .banner-state.is-starting > i, [data-linux] .home-count.is-live i { animation: none; }
