@@ -114,7 +114,10 @@ fn body(d: Detail, id: &'static str) -> AnyView {
             // The server's own list; join lines cover the moment before it first answers.
             let names = Memo::new(move |_| {
                 let listed = d.player_names.get();
-                if listed.is_empty() { d.story.get().online } else { listed }
+                let mut all = if listed.is_empty() { d.story.get().online } else { listed };
+                // Never a chat line mistaken for a name: these end up in commands.
+                all.retain(|n| n.len() <= 32 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'));
+                all
             });
             let chosen = RwSignal::new(None::<String>);
             view! {

@@ -51,6 +51,26 @@ pub(crate) fn probe_home(home: &Path) -> Option<Runtime> {
     path.is_file().then(|| probe(&path.to_string_lossy())).flatten()
 }
 
+/// Java homes where the common installers put them.
+fn usual_places() -> Vec<PathBuf> {
+    let parents: Vec<PathBuf> = if cfg!(windows) {
+        let root = env::var_os("ProgramFiles").map_or_else(|| PathBuf::from(r"C:\Program Files"), PathBuf::from);
+        ["Java", "Eclipse Adoptium", "Zulu", "Microsoft", "Amazon Corretto", "BellSoft"].iter().map(|vendor| root.join(vendor)).collect()
+    } else if cfg!(target_os = "macos") {
+        vec![PathBuf::from("/Library/Java/JavaVirtualMachines")]
+    } else {
+        vec![PathBuf::from("/usr/lib/jvm")]
+    };
+    let mut homes: Vec<PathBuf> = parents.iter()
+        .flat_map(|p| std::fs::read_dir(p).into_iter().flatten().flatten())
+        .map(|e| if cfg!(target_os = "macos") { e.path().join("Contents").join("Home") } else { e.path() })
+        // Linux keeps shortcut names beside the real folders.
+        .filter(|p| !p.is_symlink())
+        .collect();
+    homes.sort();
+    homes
+}
+
 /// Every installed runtime, looked for in the same places as the Electron app.
 pub fn installed(store: &Store) -> Vec<Runtime> {
     let binary = if cfg!(windows) { "java.exe" } else { "java" };
@@ -68,6 +88,7 @@ pub fn installed(store: &Store) -> Vec<Runtime> {
         .collect();
     own.sort();
     candidates.extend(own.into_iter().map(text));
+    candidates.extend(usual_places().into_iter().map(|home| home.join("bin").join(binary)).filter(|p| p.is_file()).map(text));
     candidates.dedup();
     candidates.iter().filter_map(|c| probe(c)).collect()
 }

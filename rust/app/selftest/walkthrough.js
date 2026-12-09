@@ -66,6 +66,12 @@
     await sees("Patch notes");
     await click("home");
     (await find("button.world-open")).click();
+    await find(".server-tabs button");
+    await new Promise((done) => setTimeout(done, 1200));
+    for (const tab of document.querySelectorAll(".server-tabs button")) {
+      const r = tab.getBoundingClientRect();
+      if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== tab) throw new Error(`something covers the ${tab.innerText} tab`);
+    }
     await sees("Console");
   });
 

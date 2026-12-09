@@ -495,12 +495,15 @@ impl Manager {
         for line in chunk.split_inclusive('\n') {
             let mut poll = state.polled.get(name).copied().unwrap_or_default();
             if poll.names_next {
-                poll.names_next = false;
-                state.polled.insert(name.to_string(), poll);
                 let text = line.trim_end();
-                let names = split_names(text.rsplit_once("]: ").map_or(text, |(_, body)| body));
+                let body = text.rsplit_once("]: ").map_or(text, |(_, body)| body);
+                // EssentialsX lists each group on its own line: "default: Alex, Sam".
+                let group = body.split_once(": ");
+                let names = split_names(group.map_or(body, |g| g.1));
+                poll.names_next = group.is_some() && !names.is_empty();
+                state.polled.insert(name.to_string(), poll);
                 if !names.is_empty() {
-                    state.names.insert(name.to_string(), names);
+                    state.names.entry(name.to_string()).or_default().extend(names);
                     continue;
                 }
             }
@@ -676,7 +679,10 @@ impl Manager {
         let max = fs::read_to_string(path.join("server.properties")).ok()
             .and_then(|p| p.lines().find_map(|l| l.strip_prefix("max-players=")?.trim().parse().ok()))
             .unwrap_or(20u32);
-        if !self.is_running(name) {
+        // Proxies have no `list` command, so asking would only print an error each time.
+        let proxy = self.store.server(name).is_some_and(|c| c.get("serverType").and_then(Value::as_str)
+            .is_some_and(|t| ["velocity", "waterfall", "bungeecord"].contains(&t)));
+        if proxy || !self.is_running(name) {
             return json!({ "success": true, "online": 0, "max": max });
         }
         {
@@ -722,6 +728,7 @@ mod tests {
         assert_eq!(parse_player_count("[12:00:00 INFO]: Done"), None);
         assert_eq!(parse_player_count("[12:00:00 INFO]: There are 0 out of maximum 20 players online."), Some((0, 20)));
         assert_eq!(split_names(" Alex, .Sam_2"), ["Alex", ".Sam_2"]);
+        assert!(split_names("<Alex> hi").is_empty());
     }
 
     #[test]

@@ -520,3 +520,31 @@
 .address code, .address .address-local code { background: transparent !important; }
 .panel .player-actions { z-index: 20; }
 .app-server-detail .address .address-box { background: #0e1116; }
+
+/* Create server, first screen: a grid of little blocks. */
+.create-layer > .create.is-types { width: min(680px, 100%); }
+.type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; perspective: 800px; }
+.type-grid.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.type-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; border-radius: 14px; border: 1px solid #ffffff14; background: #ffffff08; transition: transform .22s cubic-bezier(.2, 1.4, .4, 1), border-color .2s, background .2s; animation: unfold .45s cubic-bezier(.2, 1.1, .3, 1) backwards; }
+.type-card:nth-child(2) { animation-delay: .04s; }
+.type-card:nth-child(3) { animation-delay: .08s; }
+.type-card:nth-child(4) { animation-delay: .12s; }
+.type-card:nth-child(5) { animation-delay: .16s; }
+.type-card:nth-child(6) { animation-delay: .2s; }
+.type-card:hover { transform: translateY(-3px); border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.type-card strong { display: block; font-size: 14px; }
+.type-card small { display: block; font-size: 11px; color: var(--faint); }
+.type-block { position: relative; flex: 0 0 30px; height: 32px; transform-style: preserve-3d; }
+.type-block i { position: absolute; left: 0; top: 0; width: 30px; height: 32px; background: var(--c); }
+.type-block i:nth-child(1) { clip-path: polygon(50% 0, 100% 25%, 50% 50%, 0 25%); }
+.type-block i:nth-child(2) { clip-path: polygon(0 25%, 50% 50%, 50% 100%, 0 75%); filter: brightness(.7); }
+.type-block i:nth-child(3) { clip-path: polygon(100% 25%, 50% 50%, 50% 100%, 100% 75%); filter: brightness(.5); }
+.type-card:hover .type-block { animation: hop .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes hop { 40% { transform: translateY(-7px) rotate(-8deg); } }
+.create-top { display: flex; gap: 16px; align-items: flex-start; }
+.create-top > div:last-child { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.create-top .create-picture { flex-direction: column; gap: 8px; align-items: center; }
+.create-top .create-picture > div { flex-direction: row; gap: 6px; }
+.create-top .create-picture .chip { height: 30px; padding: 0 10px; font-size: 11px; }
+.create-top .create-tile { width: 84px; height: 84px; }
+.create-top > .create-custom { position: absolute; z-index: 5; left: 24px; right: 24px; margin-top: 130px; box-shadow: 0 20px 40px #000c; }

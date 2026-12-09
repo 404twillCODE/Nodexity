@@ -3,26 +3,23 @@ use crate::{javafit, look, setup::SetupProgress};
 use super::create::{random, Dialog, Extra};
 use leptos::{portal::Portal, prelude::*};
 
-/// (id, name). The first five are always shown.
-const KINDS: [(&str, &str); 10] = [
-    ("paper", "Paper"), ("vanilla", "Vanilla"), ("fabric", "Fabric"), ("purpur", "Purpur"), ("forge", "Forge"),
-    ("spigot", "Spigot"), ("velocity", "Velocity"), ("waterfall", "Waterfall"), ("bungeecord", "BungeeCord"), ("manual", "My own JAR"),
+/// (id, name, about, block colour)
+const GAME: [(&str, &str, &str, &str); 6] = [
+    ("paper", "Paper", "Fast, with plugins. The usual choice.", "#5ee08a"),
+    ("vanilla", "Vanilla", "Minecraft exactly as Mojang makes it.", "#8a5a34"),
+    ("fabric", "Fabric", "Light mod loader.", "#d9c7a3"),
+    ("purpur", "Purpur", "Paper with many more settings.", "#a95ae8"),
+    ("forge", "Forge", "Mods. May need a manual step.", "#e8742a"),
+    ("spigot", "Spigot", "Older plugin server. May need BuildTools.", "#ffd23c"),
 ];
-const COMMON: usize = 5;
+const PROXY: [(&str, &str, &str, &str); 3] = [
+    ("velocity", "Velocity", "Modern proxy.", "#46b4ea"),
+    ("waterfall", "Waterfall", "BungeeCord fork.", "#2fbf9f"),
+    ("bungeecord", "BungeeCord", "The original proxy.", "#d9a441"),
+];
 
 fn about(kind: &str) -> &'static str {
-    match kind {
-        "paper" => "Fast, and takes plugins. The usual choice.",
-        "vanilla" => "Minecraft exactly as Mojang makes it.",
-        "fabric" => "Light mod loader.",
-        "purpur" => "Paper with many more settings.",
-        "forge" => "Mod loader. May need a manual install step.",
-        "spigot" => "Older plugin server. New versions may need BuildTools.",
-        "velocity" => "A proxy that joins several servers together.",
-        "waterfall" => "A BungeeCord proxy fork.",
-        "bungeecord" => "The original proxy.",
-        _ => "Use a server file you already have.",
-    }
+    GAME.iter().chain(PROXY.iter()).find(|k| k.0 == kind).map_or("Use a server file you already have.", |k| k.2)
 }
 
 /// On `<body>`, outside the page and its animations.
@@ -34,11 +31,12 @@ pub fn modal(d: Dialog) -> impl IntoView {
 fn Modal(d: Dialog) -> impl IntoView {
     let creating = Memo::new(move |_| d.creating.get());
     let import = Memo::new(move |_| d.import_flow.get());
+    let picked = Memo::new(move |_| d.picked.get());
     view! {
         <div class="nodexity-app app-modal-layer create-layer"
             class:reduce-motion=move || d.app.setting_bool("reduceAnimations", false)>
             <div class="create-shade" on:click=move |_| if !d.creating.get_untracked() { d.cancel() }></div>
-            <div class="create" role="dialog" aria-label="Create server">
+            <div class="create" class:is-types=move || !picked.get() && !import.get() role="dialog" aria-label="Create server">
                 <header>
                     <h2>{move || if import.get() { "Import a server" } else { "Create server" }}</h2>
                     <button type="button" class="create-close" aria-label="Close" disabled=move || creating.get() on:click=move |_| d.cancel()>"✕"</button>
@@ -47,8 +45,10 @@ fn Modal(d: Dialog) -> impl IntoView {
                     view! { <div class="app-create-progress"><SetupProgress status=d.status title="Preparing your next world" /></div> }.into_any()
                 } else if import.get() {
                     import_form(d).into_any()
-                } else {
+                } else if picked.get() {
                     form(d).into_any()
+                } else {
+                    types(d).into_any()
                 }}
             </div>
         </div>
@@ -98,17 +98,41 @@ fn picture(d: Dialog) -> impl IntoView {
     }
 }
 
-fn kinds(d: Dialog) -> impl IntoView {
-    let all = RwSignal::new(false);
+fn choose(d: Dialog, kind: &'static str, preset: bool) {
+    d.select_type(kind);
+    d.preset.set(preset);
+    d.extra.set(if preset { Extra::Plugins } else { Extra::None });
+    d.error.set(None);
+    d.picked.set(true);
+}
+
+/// A card on the first screen: a little block, a name and a line about it.
+fn card(name: &'static str, text: &'static str, color: &'static str, run: impl Fn() + 'static) -> impl IntoView {
     view! {
-        <div class="chips">
-            {KINDS.iter().enumerate().map(|(index, &(id, name))| view! {
-                <button type="button" class="chip" class:is-hidden=move || { index >= COMMON && !all.get() && d.kind.get() != id }
-                    aria-pressed=move || (d.kind.get() == id).to_string() on:click=move |_| d.select_type(id)>{name}</button>
-            }).collect_view()}
-            <button type="button" class="chip is-quiet" on:click=move |_| all.update(|a| *a = !*a)>{move || if all.get() { "Less" } else { "More…" }}</button>
+        <button type="button" class="type-card" style=format!("--c: {color}") on:click=move |_| run()>
+            <span class="type-block" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span><strong>{name}</strong><small>{text}</small></span>
+        </button>
+    }
+}
+
+fn types(d: Dialog) -> impl IntoView {
+    let cards = move |list: &'static [(&str, &str, &str, &str)]| list.iter()
+        .map(|&(id, name, text, color)| card(name, text, color, move || choose(d, id, false)))
+        .collect_view();
+    view! {
+        <div class="create-body custom-scrollbar">
+            <label>"Game servers"</label>
+            <div class="type-grid is-two">{cards(&GAME)}</div>
+            <label>"Proxy servers"</label>
+            <div class="type-grid">{cards(&PROXY)}</div>
+            <label>"Other"</label>
+            <div class="type-grid">
+                {card("Manual", "Use your own JAR.", "#9aa4b2", move || choose(d, "manual", false))}
+                {card("Presets", "Ready-made setups.", "#7ff0e6", move || choose(d, "paper", true))}
+                {card("Import", "A server you already have.", "#ff6b8a", move || d.import_flow.set(true))}
+            </div>
         </div>
-        <p class="create-hint">{move || about(d.kind.get())}</p>
     }
 }
 
@@ -143,20 +167,42 @@ fn versions(d: Dialog) -> impl IntoView {
     }
 }
 
+fn presets(d: Dialog) -> impl IntoView {
+    let choices = [("Paper + Plugins", "paper", Extra::Plugins), ("Vanilla", "vanilla", Extra::None), ("Java + Bedrock", "paper", Extra::Bedrock)];
+    view! {
+        <label>"Preset"</label>
+        <div class="chips">
+            {choices.map(|(name, kind, extra)| view! {
+                <button type="button" class="chip" aria-pressed=move || (d.kind.get() == kind && d.extra.get() == extra).to_string()
+                    on:click=move |_| { d.select_type(kind); d.extra.set(extra); }>{name}</button>
+            }).collect_view()}
+        </div>
+        <p class="create-hint">{move || match d.extra.get() {
+            Extra::None => "The original game, nothing added.",
+            Extra::Plugins => "EssentialsX, LuckPerms, WorldEdit and Chunky.",
+            Extra::Bedrock => "Geyser and Floodgate, so phones and consoles can join.",
+        }}</p>
+    }
+}
+
 fn form(d: Dialog) -> impl IntoView {
     let manual = Memo::new(move |_| d.kind.get() == "manual");
-    let paper = Memo::new(move |_| d.kind.get() == "paper");
+    let preset = Memo::new(move |_| d.preset.get());
     let ready = move || if manual.get() { d.jar.with(Option::is_some) } else { d.version.with(Option::is_some) };
     view! {
         <div class="create-body custom-scrollbar">
             {messages(d)}
-            {picture(d)}
-            <label for="create-name">"Name"</label>
-            <input id="create-name" type="text" prop:value=move || d.name.get() placeholder=move || d.suggested_name()
-                on:input=move |e| d.name.set(event_target_value(&e))
-                on:keydown=move |e| if e.key() == "Escape" { d.cancel() } />
-            <label>"Server type"</label>
-            {kinds(d)}
+            <div class="create-top">
+                {picture(d)}
+                <div>
+                    <label for="create-name">"Name"</label>
+                    <input id="create-name" type="text" prop:value=move || d.name.get() placeholder=move || d.suggested_name()
+                        on:input=move |e| d.name.set(event_target_value(&e))
+                        on:keydown=move |e| if e.key() == "Escape" { d.cancel() } />
+                    <p class="create-hint">{move || about(d.kind.get())}</p>
+                </div>
+            </div>
+            {move || preset.get().then(|| presets(d))}
             {move || if manual.get() {
                 view! {
                     <label>"Server file"</label>
@@ -168,20 +214,6 @@ fn form(d: Dialog) -> impl IntoView {
             } else {
                 view! { <label>"Game version"</label> {versions(d)} }.into_any()
             }}
-            <Show when=move || paper.get()>
-                <label>"Extras"</label>
-                <div class="chips">
-                    {[(Extra::None, "None"), (Extra::Plugins, "Useful plugins"), (Extra::Bedrock, "Bedrock players")].map(|(extra, name)| view! {
-                        <button type="button" class="chip" aria-pressed=move || (d.extra.get() == extra).to_string()
-                            on:click=move |_| d.extra.set(extra)>{name}</button>
-                    }).collect_view()}
-                </div>
-                <p class="create-hint">{move || match d.extra.get() {
-                    Extra::None => "A plain server. Add plugins whenever you like.",
-                    Extra::Plugins => "EssentialsX, LuckPerms, WorldEdit and Chunky.",
-                    Extra::Bedrock => "Geyser and Floodgate, so phones and consoles can join.",
-                }}</p>
-            </Show>
             <label>"Memory "<b>{move || format!("{} GB", d.ram.get())}</b></label>
             <input type="range" class="create-range" aria-label="Server memory" min="1" max=move || d.max_ram.get().to_string()
                 prop:value=move || { d.max_ram.track(); d.ram.get().to_string() }
@@ -202,7 +234,7 @@ fn form(d: Dialog) -> impl IntoView {
             {move || d.port_message.get().map(|message| view! { <p class="create-hint">{message}</p> })}
         </div>
         <footer>
-            <button type="button" class="create-link" on:click=move |_| { d.error.set(None); d.warning.set(None); d.import_flow.set(true); }>"Import a server"</button>
+            <button type="button" class="create-link" on:click=move |_| { d.error.set(None); d.warning.set(None); d.picked.set(false); }>"← Back"</button>
             <button type="button" class="create-go" disabled=move || !ready() on:click=move |_| d.create()>"＋ Create server"</button>
         </footer>
     }

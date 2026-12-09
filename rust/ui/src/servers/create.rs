@@ -41,6 +41,9 @@ pub struct Dialog {
     pub error: RwSignal<Option<String>>,
     pub warning: RwSignal<Option<String>>,
     pub extra: RwSignal<Extra>,
+    /// A type has been chosen, so the details are showing.
+    pub picked: RwSignal<bool>,
+    pub preset: RwSignal<bool>,
     pub needs: RwSignal<javafit::Needs>,
     /// The new server's picture: (symbol, colour).
     pub looks: RwSignal<(usize, usize)>,
@@ -91,6 +94,8 @@ impl Dialog {
             error: RwSignal::new(None),
             warning: RwSignal::new(None),
             extra: RwSignal::new(Extra::None),
+            picked: RwSignal::new(false),
+            preset: RwSignal::new(false),
             needs: RwSignal::new(Default::default()),
             looks: RwSignal::new((0, 0)),
         }
@@ -151,6 +156,10 @@ impl Dialog {
                 // Newest first, so the first one is selected.
                 Ok(list) if !list.is_empty() => {
                     let needs = javafit::needs(kind, &list).await;
+                    // Another type may have been chosen while this one loaded.
+                    if self.kind.try_get_untracked() != Some(kind) {
+                        return;
+                    }
                     if self.version.try_get_untracked() == Some(None) {
                         self.version.try_set(javafit::best(&list, &needs));
                     }
@@ -233,6 +242,7 @@ impl Dialog {
         self.load_settings();
         self.looks.set((random(look::SYMBOLS.len()), random(look::COLORS.len())));
         self.import_flow.set(false);
+        self.picked.set(false);
         self.error.set(None);
         self.warning.set(None);
         self.port_message.set(None);
@@ -255,6 +265,8 @@ impl Dialog {
         self.port_auto_applied.try_set(false);
         self.auto_start.try_set(true);
         self.extra.try_set(Extra::None);
+        self.picked.try_set(false);
+        self.preset.try_set(false);
     }
 
     pub fn cancel(self) {
