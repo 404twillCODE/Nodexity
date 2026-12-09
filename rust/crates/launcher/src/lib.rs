@@ -11,3 +11,9 @@ pub mod instances;
 pub mod loaders;
 pub mod modrinth;
 pub mod mrpack;
+pub mod auth;
+pub mod commands;
+pub mod engine;
+pub mod vault;
+
+pub use engine::{Emit, Launcher, EVENT};

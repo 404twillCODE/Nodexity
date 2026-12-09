@@ -39,9 +39,17 @@ impl Item {
     }
 }
 
+/// `quick` trusts a file whose size is right; otherwise every file is hashed.
+fn is_present(i: &Item, quick: bool) -> bool {
+    if quick && i.size.is_some() {
+        return file_is_good(&i.path, None, i.size);
+    }
+    file_is_good(&i.path, i.expected.as_ref(), i.size)
+}
+
 /// Downloads what is missing or wrong, a few files at a time. `progress(done, total)` counts bytes.
-pub fn fetch_all(items: Vec<Item>, stop: &AtomicBool, progress: &(dyn Fn(u64, u64) + Sync)) -> Result<()> {
-    let todo: Vec<Item> = items.into_iter().filter(|i| !file_is_good(&i.path, i.expected.as_ref(), i.size)).collect();
+pub fn fetch_all(items: Vec<Item>, stop: &AtomicBool, quick: bool, progress: &(dyn Fn(u64, u64) + Sync)) -> Result<()> {
+    let todo: Vec<Item> = items.into_iter().filter(|i| !is_present(i, quick)).collect();
     if todo.is_empty() {
         return Ok(());
     }
@@ -352,6 +360,6 @@ mod tests {
             expected: Some(Expected::sha1("a9993e364706816aba3e25717850c26c9cd0d89d")), size: Some(3),
         };
         // A download attempt would fail, so success proves nothing was fetched.
-        fetch_all(vec![item], &AtomicBool::new(false), &|_, _| {}).unwrap();
+        fetch_all(vec![item], &AtomicBool::new(false), false, &|_, _| {}).unwrap();
     }
 }

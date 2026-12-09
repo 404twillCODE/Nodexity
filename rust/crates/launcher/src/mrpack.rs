@@ -107,7 +107,7 @@ pub fn download_files(pack: &Pack, game_dir: &Path, stop: &AtomicBool, progress:
         expected: Some(f.sha512.clone().map(Expected::sha512).unwrap_or_else(|| Expected::sha1(f.sha1.clone()))),
         size: (f.size > 0).then_some(f.size),
     }).collect();
-    fetch_all(items, stop, progress)
+    fetch_all(items, stop, false, progress)
 }
 
 /// Unpacks `overrides/` then `client-overrides/` into the game folder. Returns how many files.
