@@ -1,5 +1,5 @@
 //! One server: banner with Start and Stop, then Overview, Settings, Mods, Backups and Network.
-use super::api::{bytes, copy_text, every, rpc, uptime};
+use super::api::{bytes, bytes_free, copy_text, every, rpc, uptime};
 use super::art::Tile;
 use super::model::{status_class, status_words, Ark};
 use leptos::{prelude::*, task::spawn_local};
@@ -152,18 +152,30 @@ fn InstallCard(id: String) -> impl IntoView {
         if let Ok(v) = rpc("install_state", json!({ "id": id.get_value() })).await { let _ = state.try_set(v); }
     });
     let installing = move || me().status == "installing";
+    let report = RwSignal::new(Value::Null);
+    spawn_local(async move {
+        if let Ok(r) = rpc("preflight", json!({ "id": id.get_value() })).await { let _ = report.try_set(r); }
+    });
+    let blocked = move || report.with(|r| r["canInstall"] == false);
     let pct = move || state.with(|s| s["percent"].as_f64().unwrap_or(0.0));
     let error = move || state.with(|s| s["error"].as_str().map(String::from));
     view! {
         <div class="panel ark-install">
-            <header><h2>{move || if me().installed { "Updating" } else { "Installing" }}</h2></header>
+            <header><h2>{move || match (installing(), me().installed) { (true, true) => "Updating", (true, false) => "Installing", (false, _) => "Install" }}</h2></header>
             <div class="panel-body">
                 <Show when=installing fallback=move || view! {
                     <p class="ark-lead">"The server files are not on this computer yet."</p>
-                    <p class="hint">{move || format!("{} downloads about {} GB from Steam. Keep the window open, it can take a while.", me().game_name, if me().launch.game == "asa" { 30 } else { 20 })}</p>
+                    <p class="hint">{move || format!("{} downloads about {} GB from Steam. Keep the window open, it can take a while.", me().game_name, report.with(|r| r["needDiskGb"].as_u64().unwrap_or(30)))}</p>
+                    <Show when=move || report.with(|r| r["freeDiskGb"].is_number())>
+                        <p class="hint">{move || report.with(|r| format!("{} GB free on that drive.", bytes_free(&r["freeDiskGb"])))}</p>
+                    </Show>
+                    {move || report.with(|r| r["issues"].as_array().cloned().unwrap_or_default()).into_iter().map(|i| {
+                        let bad = i["level"] == "bad";
+                        view! { <div class=if bad { "create-note is-bad" } else { "create-note" }>{i["text"].as_str().unwrap_or("").to_string()}</div> }
+                    }).collect_view()}
                     {move || error().map(|e| view! { <div class="create-note is-bad">{e}</div> })}
                     <div class="banner-actions">
-                        <button class="pill is-go" on:click=move |_| ark.act("install", json!({ "id": id.get_value() }), None)>{move || if error().is_some() { "Try again" } else { "Install" }}</button>
+                        <button class="pill is-go" disabled=blocked on:click=move |_| ark.act("install", json!({ "id": id.get_value() }), None)>{move || if error().is_some() { "Try again" } else { "Install" }}</button>
                     </div>
                 }>
                     <div class="ark-lead">{move || state.with(|s| s["phase"].as_str().unwrap_or("Starting").to_string())}</div>
@@ -335,6 +347,7 @@ fn PlayerList(id: String, people: RwSignal<Vec<Person>>) -> impl IntoView {
     let ark = expect_context::<Ark>();
     let id = StoredValue::new(id);
     let picked = RwSignal::new(None::<Person>);
+    let by_id = RwSignal::new(String::new());
     let run = move |cmd: String| {
         let id = id.get_value();
         spawn_local(async move {
@@ -357,13 +370,27 @@ fn PlayerList(id: String, people: RwSignal<Vec<Person>>) -> impl IntoView {
                     }).collect_view()}
                     <Show when=move || people.with(|p| p.is_empty())><span class="hint">"No one is online."</span></Show>
                 </div>
+                <div class="player-actions ark-by-id">
+                    <input type="text" inputmode="numeric" placeholder="Steam ID (for someone offline)" aria-label="Steam ID"
+                        prop:value=move || by_id.get() on:input=move |e| by_id.set(event_target_value(&e)) />
+                    {[("Whitelist", "AllowPlayerToJoinNoCheck"), ("Remove", "DisallowPlayerToJoinNoCheck"), ("Ban", "BanPlayer"), ("Unban", "UnbanPlayer")].into_iter().map(|(label, cmd)| view! {
+                        <button type="button" on:click=move |_| {
+                            let v = by_id.get_untracked();
+                            let v = v.trim();
+                            if v.is_empty() || !v.chars().all(|c| c.is_ascii_digit()) { ark.say("Type the player's Steam ID (numbers only).".to_string(), true); return; }
+                            run(format!("{cmd} {v}"));
+                        }>{label}</button>
+                    }).collect_view()}
+                </div>
                 {move || picked.get().map(|p| {
-                    let (k, b, c) = (p.id.clone(), p.id.clone(), p.id.clone());
+                    let (k, b, c, w) = (p.id.clone(), p.id.clone(), p.id.clone(), p.id.clone());
                     view! {
                         <div class="player-actions">
+                            <header><span>{p.name.clone()}</span><button type="button" aria-label="Close" on:click=move |_| picked.set(None)>"Done"</button></header>
                             <button type="button" on:click=move |_| copy_text(&c)>"Copy ID"</button>
                             <button type="button" class="is-danger" on:click=move |_| run(format!("KickPlayer {k}"))>"Kick"</button>
                             <button type="button" class="is-danger" on:click=move |_| run(format!("BanPlayer {b}"))>"Ban"</button>
+                            <button type="button" on:click=move |_| run(format!("AllowPlayerToJoinNoCheck {w}"))>"Whitelist"</button>
                         </div>
                     }
                 })}

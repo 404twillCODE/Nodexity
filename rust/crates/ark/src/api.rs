@@ -24,6 +24,10 @@ pub fn call(ark: &Ark, name: &str, a: &Value) -> Result<Value, String> {
             "clusters": ark.clusters(), "root": ark.root(),
         }),
         "server" => ark.describe(&ark.server(id)?),
+        "preflight" if a["id"].is_string() => {
+            let server = ark.server(id)?;
+            ark.preflight(server.game(), server.dir().to_str())
+        }
         "preflight" => ark.preflight(Game::parse(s(a, "game")?).ok_or("Unknown game.")?, a["dir"].as_str()),
         "create" => ark.describe(&ark.create(a)?),
         "update" => ark.describe(&ark.update(id, a)?),

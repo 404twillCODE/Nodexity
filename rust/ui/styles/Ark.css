@@ -190,3 +190,13 @@
 /* The rail is glass over the world, also when ARK is shown without the app's own workspace frame. */
 .ark-shell > .rail { position: relative; z-index: 3; background: #0b0d1159; border-right: 1px solid #ffffff14; backdrop-filter: blur(22px) saturate(1.4); box-shadow: inset -1px 0 0 #ffffff08, 8px 0 30px #0003; }
 .ark-root :is(input, textarea, button, .ark-field) { box-sizing: border-box; }
+
+/* Player actions: buttons wrap, the Steam ID box takes the free width. */
+.ark-root .player-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.ark-root .player-actions button{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:inherit;cursor:pointer}
+.ark-root .player-actions button:hover{border-color:var(--go)}
+.ark-root .player-actions .is-danger:hover{border-color:#ff6a5a;color:#ffb3a8}
+.ark-root .ark-by-id input{flex:1 1 180px;min-width:0;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.25);color:inherit;box-sizing:border-box}
+.ark-root .ark-p-people .panel-body{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0}
+.ark-root .ark-p-people .names{flex:0 0 auto;align-content:flex-start;overflow:visible}
+.ark-root .panel .player-actions.ark-by-id{position:static;inset:auto;z-index:auto;padding:0;background:none;border-radius:0;animation:none;margin-top:4px}
