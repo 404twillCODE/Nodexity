@@ -1,0 +1,29 @@
+[package]
+name = "nodexity-launcher"
+version = "0.6.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "Minecraft game launcher backend for Nodexity: instances, Mojang downloads, Microsoft sign-in, Modrinth."
+
+[dependencies]
+nodexity-core = { path = "../core" }
+ureq = "3"
+sha1 = "0.10"
+sha2 = "0.10"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+aes-gcm = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["linux-native"] }
+
+[dev-dependencies]
+tempfile = "3"
