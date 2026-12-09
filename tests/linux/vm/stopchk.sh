@@ -1,0 +1,1 @@
+{ date +%T; echo "java procs: $(pgrep -c -x java)"; ss -ltn | grep -cE ':2556[56]'; for s in ~/.nodexity/servers/*/; do echo "== $s"; grep -hE "Stopping|Saving players|Closing Server|ThreadedAnvil|Saving chunks" "$s"logs/latest.log | tail -3 | cut -c1-120; tail -1 "$s"logs/latest.log | cut -c1-120; done; free -m | sed -n 2p; } > /mnt/nx/out/stop.txt 2>&1
