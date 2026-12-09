@@ -62,7 +62,7 @@
 /* A card is a wrapper so its "own window" button is not a button inside a button. */
 .hub-wrap { position: relative; display: flex; }
 .hub-wrap > .hub-card { flex: 1; }
-.hub-pop { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d11a6; color: #b9c2cc; opacity: 0; transform: scale(.85); transition: opacity .18s, transform .18s, background .18s, color .18s; }
+.hub-pop { position: absolute; bottom: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d11a6; color: #b9c2cc; opacity: 0; transform: scale(.85); transition: opacity .18s, transform .18s, background .18s, color .18s; }
 .hub-pop svg { width: 16px; height: 16px; }
 .hub-wrap:hover .hub-pop, .hub-pop:focus-visible { opacity: 1; transform: none; }
 .hub-pop:hover { background: #ffffff18; color: #fff; }
