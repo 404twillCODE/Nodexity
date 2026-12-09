@@ -418,6 +418,34 @@ Cosmetic: the pop-out button on a Home card overlaps the word "Open"; the Discor
 Not tested: tab animations (not attempted, not even under Xvfb), part windows on a second screen, real graphics hardware, Mac.
 Seen in ARK-only pictures, not followed up: Settings still lists "Server defaults", "Console" and "Java" tabs, and the rail Home button shows the Minecraft grass block.
 
+## Job run: `d49b2b3` and `ea24ccc`, VM (16 GB, 8 CPUs, no disk) and WSL
+
+Seen on `d49b2b3` (VM, fresh data folder, full build) unless it says `ea24ccc`.
+
+**VM setup (no disk, nothing survives a reboot, by design)**
+1. VirtualBox VM `nodexity-linux-test`: 8 CPUs, 16 GB RAM, no hard disk, Ubuntu 26.04.1 desktop ISO in the drive, start it headless (`VBoxManage startvm nodexity-linux-test --type headless`). Boot takes about 5 minutes. Close the "Welcome to Ubuntu" installer window with its X. Never press Install.
+2. Host: `VBoxManage sharedfolder add nodexity-linux-test --name nx --hostpath <folder with the AppImage and tests/linux/vm/*.sh> --transient` (must be redone after every power-off).
+3. Guest (Alt+F2, or a terminal): `sudo mkdir -p /mnt/nx; sudo mount -t vboxsf -o uid=1000,gid=1000 nx /mnt/nx`, then copy the AppImage to `Full.AppImage` in that folder and run `bash /mnt/nx/run.sh` (wipes the app's data folder, starts the app and logs to `/mnt/nx/out/full.log`).
+4. In the app: first-run setup downloads its own Java (about 200 MB, fine). Measuring: `sample.sh LABEL SECONDS` (per-thread CPU), `proc.sh LABEL` (per-process CPU, 30 s), `snap.sh LABEL` (memory, top processes, ports), `stopchk.sh` (any Java left, last log lines). They write to `/mnt/nx/out/`.
+5. The root of the live session is a RAM overlay of 8 GB, so server files also use RAM.
+
+**Results**
+- First run, Skip tour, card clicks, first server created, with 1 GB: works (`d49b2b3`). Server `paper1` reached "Done (24 s)" in its own log and "Ready to join" in the app.
+- Two real Paper servers (version 26.3 downloaded by the app, 1 GB each, ports 25565 and 25566, port 25566 chosen automatically): both reached "Done" (24 s and 50 s, the second while the first was busy), both listened, ran about 8 minutes, stopped with the Stop button, chunks saved, no Java process left, ports free (`d49b2b3`, again with `ea24ccc`: started, stopped, no Java left).
+- Memory with both running: each Java process about 1.5 to 1.7 GB resident for a 1 GB heap, the web view about 0.9 GB, the app 0.2 GB, the desktop 0.4 GB; `free` showed about 9 GB still available of 16 GB. Java CPU about 4 to 12% of one core each once started (the start itself uses more).
+- Idle CPU on Home, no server running, after 2 minutes (`ea24ccc`): nothing above 1% in any process. Home with both servers running (`ea24ccc`): about 5% of one core on average over 40 s, with one-second web view spikes of about 98% roughly every 20 s (cause not found).
+- Server page (Overview with the console) with two servers running: web view about 160% of one core on `d49b2b3`, about 104% on `ea24ccc` (one sample each, the console was scrolling). Still high in the VM. The VM has no 3D, so drawing is on the CPU; on a real PC this was not seen.
+- Cause found for the running-server load: the fireflies, the floating icon and the beating dots. Fix in `ea24ccc`: Linux hides the fireflies (and ARK embers) and stops the floating and beating (only under `data-linux`). Before the fix the compositor thread alone averaged 23.6% of one core on the server page (`d49b2b3`, 60 s).
+- Seen working on `ea24ccc` in the VM: ARK page (empty state, picture), Tunnels page, Discord page, Settings with its tabs (General, Server defaults, Console, Java, Developer, About), switching between Minecraft and ARK in the dock. Pictures were looked at.
+- WSL with Xvfb on `ea24ccc`: core tests, UI tests, Java download test, smoke, self-test (9 steps) all pass.
+- The console shows a `/list` line from Essentials every few seconds. The app sends `list` to read the player count. It is harmless but noisy. Not changed.
+
+**Not reproduced or not tested**
+- "nodexity is not responding": not seen in this run (first run, Skip tour and card clicks, both servers, page switching, in a 8-CPU VM). Earlier sightings were in a 6 GB, 2-CPU VM that ran out of memory. Not proven either way.
+- Not tested this run: ARK-only build (Settings tabs hidden by `d49b2b3`, rail icon), Minecraft and Play part windows, a second screen, tab animations, scrollbars, logo on a real desktop, the pop-out button against "Open", the Discord title against the moon, WebKit memory growth over hours. No Play instance was created.
+
+**Is the VM powerful enough?** Yes for a couple of small servers: two 1 GB Paper servers ran with about 9 GB still available and the 8 CPUs mostly idle. For real play, give the VM 12 to 16 GB RAM (each server's heap plus about 0.5 GB for Java itself, plus 2 GB for the app and desktop), 4 to 8 CPUs, and a real virtual disk of 60 GB or more (worlds and downloads). With no disk the 8 GB RAM overlay is the limit and everything is lost at shutdown.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
