@@ -43,7 +43,14 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
     let alone = part.is_some();
     #[allow(unused_mut)]
     let mut parts: Vec<AnyView> = Vec::new();
-    if !alone {
+    if alone {
+        match part.as_deref() {
+            Some("minecraft") => parts.push(item(Page::Servers, "Servers").into_any()),
+            #[cfg(feature = "launcher")]
+            Some("play") => parts.push(item(Page::Launcher, "Play").into_any()),
+            _ => {}
+        }
+    } else {
         parts.push(item(Page::Servers, "Servers").into_any());
         #[cfg(feature = "launcher")]
         if app.part_on("launcher") {

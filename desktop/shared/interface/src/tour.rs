@@ -1,5 +1,6 @@
 //! A short guided tour of the app: it only talks about the parts this copy has, it can be skipped
 //! at any point, it shows once on the first start and can be taken again from Settings or Home.
+use wasm_bindgen::JsCast;
 use crate::{app::Page, state::use_app};
 use leptos::{ev, prelude::*, task::spawn_local};
 use serde_json::json;
@@ -122,8 +123,11 @@ pub fn Tour(page: RwSignal<Page>, start: RwSignal<bool>) -> impl IntoView {
     });
     window_event_listener(ev::keydown, move |e| {
         if !open.get_untracked() { return; }
+        // A focused button answers Enter itself; this must not move a second step.
+        let on_button = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()).is_some_and(|el| el.tag_name() == "BUTTON");
         match e.key().as_str() {
             "Escape" => finish(),
+            "Enter" if on_button => {}
             "ArrowRight" | "Enter" => go(index.get_untracked() + 1),
             "ArrowLeft" => go(index.get_untracked().saturating_sub(1)),
             _ => {}

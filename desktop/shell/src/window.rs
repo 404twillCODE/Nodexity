@@ -130,6 +130,8 @@ pub fn open_part(app: &AppHandle, part: &str) -> tauri::Result<()> {
         }
     }
     window.show()?;
+    #[cfg(windows)]
+    recover::watch(&window);
     window.set_focus()
 }
 
@@ -247,6 +249,12 @@ mod recover {
                 None => thread::sleep(Duration::from_millis(100)),
             }
         };
+        // Every window shares the dead browser process, so the part windows go too.
+        for (label, other) in app.webview_windows() {
+            if label.starts_with("part-") {
+                let _ = other.destroy();
+            }
+        }
         let Some(old) = app.get_webview_window("main") else { return };
         let minimized = old.is_minimized().unwrap_or(false);
         let maximized = old.is_maximized().unwrap_or(false);

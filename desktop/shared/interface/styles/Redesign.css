@@ -326,7 +326,7 @@
 .about-links a { display: inline-flex; align-items: center; border-style: solid; border-width: 1px; }
 
 /* "Add panel" belongs to the top corner of the page, not to the panels' own box. */
-.app-server-detail > .tab-view.is-overview { position: static; animation-name: fade-in; }
+.app-server-detail > .tab-host > .tab-view.is-overview { position: static; animation-name: fade-in; }
 .board-add { top: 54px; }
 .mini-log { scrollbar-width: none; }
 .app-server-detail > .tab-host { position: static; }

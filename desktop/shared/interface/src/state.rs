@@ -154,6 +154,10 @@ impl App {
     }
 
     fn report_changes(&self, old: &[Server], new: &[Server]) {
+        // Only the main window speaks: it alone knows which stops the person asked for.
+        if crate::app::in_part_window() {
+            return;
+        }
         let wanted = self.settings.with_untracked(|s| s["notifications"].clone());
         if !wanted.is_object() {
             return;

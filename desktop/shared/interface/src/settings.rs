@@ -254,7 +254,7 @@ fn General() -> impl IntoView {
             </h2>
             <div class="space-y-4 text-text-secondary font-mono text-sm">
                 <StartPage />
-                <TourAgain />
+                {(!crate::app::in_part_window()).then(|| view! { <TourAgain /> })}
                 <Setting title="Show boot sequence" help="Display boot animation on launch" key="showBootSequence" default=true />
                 <Setting title="Minimize to system tray" help="Keep app running in background" key="minimizeToTray" />
                 <Setting title="Start when you sign in" help="Launch automatically on system startup" key="startWithWindows" />

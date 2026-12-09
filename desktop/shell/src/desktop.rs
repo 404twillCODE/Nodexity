@@ -140,7 +140,7 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
                 hide_to_tray(window);
             } else if !app.state::<Manager>().running_names().is_empty() {
                 api.prevent_close();
-                let _ = window.emit("close-prompt", ());
+                let _ = app.emit_to("main", "close-prompt", ());
             }
         }
         _ => {}

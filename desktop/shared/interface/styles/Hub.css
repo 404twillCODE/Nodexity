@@ -69,7 +69,7 @@
 .hub-wrap:hover > .hub-card { transform: translateY(-3px); }
 
 /* A window for one part: the Home page is not part of it, and nothing here pushes a tour. */
-.part-window .rail-home { display: none; }
+.part-window .rail:not(.ark-rail) > .rail-home { display: none; }
 .rail-servers.hidden { display: block; visibility: hidden; flex: 1; }
 
 .part-window .rail-switch { display: none; }

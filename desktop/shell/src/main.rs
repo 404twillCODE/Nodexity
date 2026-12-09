@@ -153,6 +153,7 @@ fn open_part_window(app: tauri::AppHandle, part: String) {
 #[tauri::command]
 fn window_action(window: tauri::WebviewWindow, action: String) -> Reply<()> {
     match action.as_str() {
+        "minimize" if window.label() != "main" => window.minimize(),
         "minimize" => desktop::minimize(&window.as_ref().window()),
         "maximize" if window.is_maximized().map_err(text)? => window.unmaximize(),
         "maximize" => window.maximize(),

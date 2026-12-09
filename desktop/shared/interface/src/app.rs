@@ -134,6 +134,7 @@ fn Workspace() -> impl IntoView {
         _ => start_page(&app, app.settings.get_untracked()["startPage"].as_str().unwrap_or("home")),
     });
     api::listen("update-available", move |payload| {
+        if in_part_window() { return; }
         if app.settings.with_untracked(|s| s["notifications"]["updates"] != false) {
             let version = payload["version"].as_str().unwrap_or("");
             app.notify(Tone::Info, "Update available", format!("Nodexity {version} is available."));
@@ -144,6 +145,8 @@ fn Workspace() -> impl IntoView {
     let booted = RwSignal::new(false);
     let tour = RwSignal::new(false);
     let ark_overlay = RwSignal::new(None::<Page>);
+    // Whatever way the page leaves ARK (the tour, a card, the dock), its pages must not stay open.
+    Effect::new(move |_| if !is_ark(page) { ark_overlay.set(None) });
     provide_context(crate::tour::TourStart(tour));
     view! {
         {part.is_none().then(|| view! { <UpdateCenter /> })}
@@ -270,6 +273,6 @@ pub fn Root() -> impl IntoView {
         }}
         // Without this the first-run screens cannot be moved, minimized or closed.
         {move || (screen.get() < 4).then(|| view! { <TitleBar strip=true /> })}
-        <ClosePrompt />
+        {(!in_part_window()).then(|| view! { <ClosePrompt /> })}
     }
 }
