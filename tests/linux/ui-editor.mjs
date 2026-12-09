@@ -53,7 +53,8 @@ put('own.yml','a: 1\nw: '+'⸻'.repeat(150)+' end\nz: last\n');put('broken.json'
 put('server.properties','server-port=25597\ndifficulty=hard\nlevel-name=world\nmax-players=5\nmotd=hi\nquery.port=25565\n');put('server.jar','x');put('world/level.dat','made up');put('world/blob.bin','z'.repeat(3*1024*1024));
 fs.mkdirSync(path.join(ROOT,'plugins/Sample'),{recursive:true});fs.copyFileSync('/opt/nodexity-rust-test/repo/tests/selftest/Sample.jar',path.join(ROOT,'plugins/Sample.jar'));put('plugins/broken.jar','not a jar');put('plugins/Sample/config.yml',body0);
 fs.writeFileSync(path.join(DATA,'servers.json'),JSON.stringify({_setupComplete:true,_appSettings:{serversDirectory:path.join(DATA,'servers'),backupsDirectory:path.join(DATA,'backups'),autoBackup:false,showBootSequence:false,autoUpdateCheck:false,defaultRAM:1},[NAME]:{name:NAME,path:ROOT,serverType:'paper',version:VER,ramGB:1,status:'STOPPED',port:PORT,jarFile:'server.jar'}}));
-await step('Launch',async()=>{await launch();await sleep(2500);if(await btn('CLOSE'))await click('CLOSE',null,true)});if(!sid)process.exit(1);
+const intro=async()=>{for(let i=0;i<10;i++){await sleep(700);if(await btn('Skip tour')){await click('Skip tour');continue}if(/What.s new/i.test(await text())&&await btn('Close')){await click('Close');continue}break}};
+await step('Launch',async()=>{await launch();await sleep(2500);if(await btn('CLOSE'))await click('CLOSE',null,true);await intro()});if(!sid)process.exit(1);
 // ---- helpers
 const geo=()=>{const g=sh('xdotool getwindowgeometry --shell '+win());return [+/^X=(-?\d+)/m.exec(g)[1],+/^Y=(-?\d+)/m.exec(g)[1]]};
 const box=css=>js("const e=[...document.querySelectorAll(arguments[0])].filter(x=>x.getClientRects().length).pop();const r=e.getBoundingClientRect();return [r.left,r.top,e.clientWidth,e.clientHeight]",css);

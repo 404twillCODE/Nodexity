@@ -1,6 +1,8 @@
 #!/bin/bash
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 renice -n 10 $$ >/dev/null # low priority, test servers included
+# Leftovers of earlier runs: a live app makes a new one hand over to it and quit, and its server keeps running.
+for p in $(ls /proc | grep -E '^[0-9]+$'); do c=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null); case "$c" in *nodexity-home.*|*/tmp/.mount_Nodexi*|nodexity*) kill -9 $p 2>/dev/null;; esac; done
 # Runs ui-drive.mjs or ui-update.mjs against the built AppImage on a private Xvfb screen, with throwaway data.
 #   DRV=ui-drive.mjs|ui-worlds.mjs|ui-editor.mjs|ui-damaged.mjs|ui-update.mjs TLANG=en_US.UTF-8 bash tests/linux/ui-test.sh
 HERE=$(cd "$(dirname "$0")" && pwd); OUT=/opt/nodexity-rust-test/${DRV:-ui-drive.mjs}; OUT=${OUT%.mjs}; rm -rf $OUT; mkdir -p $OUT
