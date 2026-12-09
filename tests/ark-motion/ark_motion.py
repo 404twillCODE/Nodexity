@@ -15,7 +15,7 @@ import websocket
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 9333
 tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json"))
 page = next(t for t in tabs if t["type"] == "page")
-ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=20)
+ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=20, suppress_origin=True)
 _id = 0
 failed = []
 
@@ -83,6 +83,10 @@ st = js("""(() => { const r = document.querySelector('.rail-item'); const c = ge
   return {radius: c.borderRadius, width: c.width, rail: getComputedStyle(document.querySelector('.rail')).flexBasis}; })()""")
 check("stylesheet: rail item is 76px wide with 14px corners", st["radius"] == "14px" and st["width"] == "76px", json.dumps(st))
 
+if centre("button", "Skip tour"):
+    click("button", "Skip tour")
+    settle(600)
+
 # --- 2. entering ARK animates ---------------------------------------------------------------
 click(".rail-item", "ARK")
 time.sleep(0.12)
@@ -99,6 +103,17 @@ bad = js("""[...document.querySelectorAll('.ark-root button')].filter(b => b.off
   .filter(b => { const c = getComputedStyle(b); return c.transitionDuration.split(',').every(d => parseFloat(d) === 0) && c.animationName === 'none'; })
   .map(b => (b.className || b.textContent.trim()).slice(0, 30))""")
 check("every visible ARK button has a transition", not bad, ", ".join(bad))
+
+for _ in range(20):
+    if js("!!document.querySelector('.ark-rail .rail-server[title]:not([title^=\"New\"])')"):
+        break
+    time.sleep(0.5)
+pressed = js("""(() => { let n = {pill: false, rail: false, tab: false};
+  for (const sheet of document.styleSheets) { let rules; try { rules = sheet.cssRules } catch (e) { continue }
+    for (const r of rules) { const t = r.cssText || ''; if (!t.includes(':active') || !t.includes('transform')) continue;
+      if (t.includes('.pill')) n.pill = true; if (t.includes('.rail-item')) n.rail = true; if (t.includes('server-tabs')) n.tab = true; } }
+  return n; })()""")
+check("pressed state is defined for pills, rail items and tabs", all(pressed.values()), json.dumps(pressed))
 
 # --- 4. a server page and its tabs ------------------------------------------------------------
 if js("!!document.querySelector('.ark-rail .rail-server[title]:not([title^=\"New\"])')"):
@@ -121,12 +136,57 @@ if js("!!document.querySelector('.ark-rail .rail-server[title]:not([title^=\"New
 else:
     print("SKIP server tabs: create an ARK server in the throwaway data folder first")
 
+# --- 5b. nothing is clipped or sticks out at the smallest window (1200x700) and at 1280x800
+AUDIT = """(() => { const out = [];
+  const vw = innerWidth, scrollers = /(auto|scroll)/;
+  for (const e of document.querySelectorAll('.ark-main *')) {
+    if (!e.offsetParent && getComputedStyle(e).position !== 'fixed') continue;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    const c = getComputedStyle(e);
+    if (r.right > vw + 1 || r.left < -1) out.push('off-screen: ' + (e.className || e.tagName).toString().slice(0, 40));
+    else if (e.scrollWidth > e.clientWidth + 1 && !scrollers.test(c.overflowX) && c.textOverflow !== 'ellipsis' && c.display !== 'inline'
+        && !e.closest('svg') && !e.closest('.ark-scene') && !e.closest('.ark-tile') && e.clientWidth > 0)
+      out.push('clipped: ' + (e.className || e.tagName).toString().slice(0, 40) + ' "' + e.textContent.trim().slice(0, 24) + '"');
+  } return out.slice(0, 12); })()"""
+if js("!!document.querySelector('.server-tabs')"):
+    for size in [(1200, 700), (1280, 800)]:
+        send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
+        for name in ["Overview", "Settings", "Mods", "Backups", "Network"]:
+            click(".server-tabs button", name); settle(900)
+            found = js(AUDIT)
+            check(f"layout {size[0]}x{size[1]} {name}: nothing clipped or off-screen", not found, "; ".join(found))
+    send("Emulation.clearDeviceMetricsOverride")
+
+# --- 5c. toast, dock overlays and the Minecraft switch
+if js("!!document.querySelector('.server-tabs')"):
+    click(".server-tabs button", "Network"); settle(700)
+    click(".ark-card button", "Copy command"); time.sleep(0.1)
+    check("toast animates in", moving(".ark-toast") > 0)
+if js("!!document.querySelector('.ark-rail .rail-pages')"):
+    for label in ["Tunnels", "Discord", "Settings"]:
+        click(".ark-rail .rail-pages .rail-item", label); time.sleep(0.1)
+        check(f"dock {label}: overlay animates in", moving(".ark-overlay") > 0)
+        check(f"dock {label}: dock item is highlighted", js("document.querySelector('.ark-rail .rail-pages [aria-current]')?.innerText.trim()") == label)
+        settle(600)
+    if js("!!document.querySelector('.ark-rail .rail-server[title]:not([title^=\"New\"])')"):
+        click(".ark-rail .rail-server[title]:not([title^='New'])"); time.sleep(0.1)
+        check("leaving an overlay by choosing a server animates the ARK page", moving(".ark-main") > 0)
+        check("the overlay is gone", js("!document.querySelector('.ark-overlay')"))
+        settle(600)
+if js("!!document.querySelector('.ark-rail .rail-switch')"):
+    click(".ark-rail .rail-switch"); time.sleep(0.1)
+    check("Minecraft switch: ARK fades out", js("document.querySelector('.ark-enter.is-leaving') !== null") and moving(".ark-enter", False) > 0)
+    settle(900)
+    check("Minecraft switch: the Minecraft rail is back", js("!!document.querySelector('.rail:not(.ark-rail)')?.offsetParent"))
+    click(".rail-item", "ARK"); settle(1200)
+
 # --- 6. the create dialog opens with motion ------------------------------------------------------
 click(".ark-rail .rail-server[title^='New']")
 time.sleep(0.08)
 check("create dialog animates open", moving(".ark-root .create-dialog, .ark-root .create-card, .ark-root [role=dialog]") > 0)
-js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
 settle(500)
+check("Escape closes the create dialog", js("!document.querySelector('.ark-root .create-layer')"))
 
 print("\nFAILED: " + ", ".join(failed) if failed else "\nAll motion checks passed.")
 sys.exit(1 if failed else 0)

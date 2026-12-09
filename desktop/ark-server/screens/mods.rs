@@ -1,5 +1,5 @@
 //! Mods: Steam Workshop ids for Evolved, CurseForge ids for Ascended.
-use super::api::{rpc, copy_text};
+use super::api::rpc;
 use super::model::Ark;
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::json;
@@ -56,7 +56,7 @@ pub fn Mods(id: String) -> impl IntoView {
                     prop:value=move || paste.get() on:input=move |e| paste.set(event_target_value(&e))></textarea>
                 <div class="ark-actions">
                     <button class="pill is-go" disabled=locked on:click=move |_| add()>"Add"</button>
-                    <button class="pill" on:click=move |_| copy_text(if asa() { "https://www.curseforge.com/ark-survival-ascended/mods" } else { "https://steamcommunity.com/app/346110/workshop/" })>
+                    <button class="pill" on:click=move |_| ark.copy(if asa() { "https://www.curseforge.com/ark-survival-ascended/mods" } else { "https://steamcommunity.com/app/346110/workshop/" })>
                         {move || if asa() { "Copy CurseForge link" } else { "Copy Workshop link" }}</button>
                 </div>
             </section>
@@ -72,7 +72,7 @@ pub fn Mods(id: String) -> impl IntoView {
                                 <span class="ark-row-actions">
                                     <button type="button" title="Move up" disabled=locked on:click=move |_| mv(i, -1)>"↑"</button>
                                     <button type="button" title="Move down" disabled=locked on:click=move |_| mv(i, 1)>"↓"</button>
-                                    <button type="button" title="Copy number" on:click=move |_| copy_text(&copy)>"Copy"</button>
+                                    <button type="button" title="Copy number" on:click=move |_| ark.copy(&copy)>"Copy"</button>
                                     <button type="button" class="is-danger" disabled=locked on:click=move |_| remove(i)>"Remove"</button>
                                 </span>
                             </li>

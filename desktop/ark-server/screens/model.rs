@@ -137,6 +137,12 @@ impl Ark {
         self.loaded.set(true);
     }
 
+    /// Puts text on the clipboard and says so.
+    pub fn copy(self, text: &str) {
+        super::api::copy_text(text);
+        self.say("Copied", false);
+    }
+
     pub fn say(self, text: impl Into<String>, bad: bool) {
         let Some(n) = self.counter.try_update_value(|c| { *c += 1; *c }) else { return };
         let _ = self.toast.try_set(Some(Toast { text: text.into(), bad, n }));

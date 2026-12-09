@@ -1,5 +1,5 @@
 //! Network: the ports to open, the address to share, and clusters.
-use super::api::{rpc, copy_text};
+use super::api::rpc;
 use super::model::Ark;
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
@@ -40,7 +40,7 @@ pub fn Network(id: String) -> impl IntoView {
                 <h2>"Friends on your network"</h2>
                 <p class="hint">{move || info.with(|i| i["how"].as_str().unwrap_or("").to_string())}</p>
                 <div class="ark-join">
-                    <button type="button" class="pill is-big" disabled=move || local().is_none() on:click=move |_| { if let Some(a) = info.with(|i| i["join"].as_str().map(String::from)) { copy_text(&a); ark.say("Copied", false); } }>
+                    <button type="button" class="pill is-big" disabled=move || local().is_none() on:click=move |_| { if let Some(a) = info.with(|i| i["join"].as_str().map(String::from)) { ark.copy(&a); } }>
                         {move || info.with(|i| i["join"].as_str().map(|a| format!("{a}  ·  copy")).unwrap_or_else(|| "No network found".into()))}
                     </button>
                 </div>
@@ -68,7 +68,7 @@ pub fn Network(id: String) -> impl IntoView {
                 <div class="ark-actions">
                     <button class="pill" disabled=move || looking.get() on:click=move |_| find_public()>{move || if looking.get() { "Looking…" } else { "Find my public address" }}</button>
                     {move || public.get().map(|a| { let c = format!("{a}:{}", join_port()); let shown = c.clone(); view! {
-                        <button class="pill is-go" on:click=move |_| { copy_text(&c); ark.say("Copied", false); }>{format!("{shown}  ·  copy")}</button> } })}
+                        <button class="pill is-go" on:click=move |_| ark.copy(&c)>{format!("{shown}  ·  copy")}</button> } })}
                 </div>
                 <p class="hint">"Asking for the public address contacts a lookup website, only when you press the button. No router access? Use Tunnels instead."</p>
             </section>
@@ -76,7 +76,7 @@ pub fn Network(id: String) -> impl IntoView {
                 <h2>{move || info.with(|i| i["firewallTitle"].as_str().unwrap_or("Firewall").to_string())}</h2>
                 <p class="hint">"If friends on your network cannot join, run this once (Windows: administrator terminal)."</p>
                 <p class="ark-line"><code>{move || info.with(|i| i["firewall"].as_str().unwrap_or("").to_string())}</code></p>
-                <div class="ark-actions"><button class="pill" on:click=move |_| copy_text(&info.with_untracked(|i| i["firewall"].as_str().unwrap_or("").to_string()))>"Copy command"</button></div>
+                <div class="ark-actions"><button class="pill" on:click=move |_| ark.copy(&info.with_untracked(|i| i["firewall"].as_str().unwrap_or("").to_string()))>"Copy command"</button></div>
             </section>
             <section class="ark-card">
                 <h2>"Cluster"</h2>

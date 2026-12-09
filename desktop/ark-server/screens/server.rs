@@ -1,5 +1,5 @@
 //! One server: banner with Start and Stop, then Overview, Settings, Mods, Backups and Network.
-use super::api::{bytes, bytes_free, copy_text, every, rpc, uptime};
+use super::api::{bytes, bytes_free, every, rpc, uptime};
 use super::art::Tile;
 use super::model::{status_class, status_words, Ark};
 use leptos::{prelude::*, task::spawn_local};
@@ -387,7 +387,7 @@ fn PlayerList(id: String, people: RwSignal<Vec<Person>>) -> impl IntoView {
                     view! {
                         <div class="player-actions">
                             <header><span>{p.name.clone()}</span><button type="button" aria-label="Close" on:click=move |_| picked.set(None)>"Done"</button></header>
-                            <button type="button" on:click=move |_| copy_text(&c)>"Copy ID"</button>
+                            <button type="button" on:click=move |_| ark.copy(&c)>"Copy ID"</button>
                             <button type="button" class="is-danger" on:click=move |_| run(format!("KickPlayer {k}"))>"Kick"</button>
                             <button type="button" class="is-danger" on:click=move |_| run(format!("BanPlayer {b}"))>"Ban"</button>
                             <button type="button" on:click=move |_| run(format!("AllowPlayerToJoinNoCheck {w}"))>"Whitelist"</button>

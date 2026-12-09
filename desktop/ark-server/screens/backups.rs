@@ -1,5 +1,5 @@
 //! Backups: back up now, restore, delete.
-use super::api::{rpc, bytes, copy_text, every};
+use super::api::{rpc, bytes, every};
 use super::model::Ark;
 use leptos::{prelude::*, task::spawn_local};
 use serde::Deserialize;
@@ -98,7 +98,7 @@ pub fn Backups(id: String) -> impl IntoView {
                         }
                     }).collect_view()}
                 </ul>
-                <div class="ark-actions"><button class="pill" on:click=move |_| copy_text(&folder.get_untracked())>"Copy folder path"</button></div>
+                <div class="ark-actions"><button class="pill" on:click=move |_| ark.copy(&folder.get_untracked())>"Copy folder path"</button></div>
                 <p class="hint ark-line"><code>{move || folder.get()}</code></p>
             </section>
         </div>
