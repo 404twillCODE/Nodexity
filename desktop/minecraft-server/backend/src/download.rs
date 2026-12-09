@@ -77,7 +77,27 @@ fn paper_versions(project: &str) -> Result<Vec<String>> {
         .filter(|v| v.contains('.') && v.chars().all(|c| c.is_ascii_digit() || c == '.'))
         .collect();
     versions.sort_by_key(|v| std::cmp::Reverse(numbers(v)));
+    // The newest versions are listed before their first stable build exists, and a first server
+    // must not be offered one that cannot be downloaded. Only the top few are worth the requests.
+    let mut checked = 0;
+    versions.retain(|v| {
+        if checked >= 4 {
+            return true;
+        }
+        checked += 1;
+        paper_has_stable(project, v)
+    });
     Ok(versions)
+}
+
+/// False only when the builds were read and none is stable; a failed lookup keeps the version.
+fn paper_has_stable(project: &str, version: &str) -> bool {
+    match json(&format!("{PAPER}/{project}/versions/{version}/builds")) {
+        Ok(builds) => builds.as_array().is_none_or(|all| {
+            all.iter().any(|b| matches!(b["channel"].as_str(), Some("STABLE" | "RECOMMENDED")))
+        }),
+        Err(_) => true,
+    }
 }
 
 fn paper_jar(project: &str, version: &str, folder: &Path) -> Result<(PathBuf, u64)> {
