@@ -170,6 +170,7 @@ impl Launcher {
             }
             "delete_world" => {
                 let id = text(a, "id")?;
+                instances::get(dirs, id)?;
                 self.refuse_while_busy(id)?;
                 crate::content::delete_world(dirs, id, text(a, "name")?).map(|_| json!({}))
             }

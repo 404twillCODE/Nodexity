@@ -361,6 +361,9 @@ pub fn set_enabled(dirs: &Dirs, instance: &Instance, c: &Content, on: bool) -> R
     let new = if on { c.file.trim_end_matches(".disabled").to_string() } else { format!("{}.disabled", c.file) };
     let from = folder.join(safe_relative(&c.file).ok_or("Unusual file name")?);
     let to = folder.join(safe_relative(&new).ok_or("Unusual file name")?);
+    if to.exists() {
+        return Err(format!("There is already a file called {new}. Remove one of them first."));
+    }
     fs::rename(from, to).map_err(|e| format!("Could not switch {}: {e}", c.file))?;
     Ok(new)
 }

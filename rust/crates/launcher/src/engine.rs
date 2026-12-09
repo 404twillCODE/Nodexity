@@ -500,15 +500,16 @@ impl Launcher {
         let stop = self.claim(id)?;
         let me = self.clone();
         let id = id.to_string();
+        let since = std::time::SystemTime::now();
         std::thread::spawn(move || {
             let result = me.play_inner(&id, &instance, &account.uuid, &stop);
-            me.finish_run(&id, &stop, result);
+            me.finish_run(&id, &stop, result, since);
         });
         Ok(())
     }
 
     /// Reports how a run ended: stopped by the user, closed fine, crashed, or failed to start.
-    fn finish_run(&self, id: &str, stop: &Arc<AtomicBool>, result: Result<i32>) {
+    fn finish_run(&self, id: &str, stop: &Arc<AtomicBool>, result: Result<i32>, since: std::time::SystemTime) {
         self.release(id);
         if let Ok(mut r) = self.inner.state.running.lock() {
             r.remove(id);
@@ -516,7 +517,7 @@ impl Launcher {
         match result {
             Ok(code) if code == 0 || stop.load(Ordering::Relaxed) => self.state_event(id, "stopped", ""),
             Ok(code) => {
-                let why = crash_summary(&self.dirs().game_dir(id));
+                let why = crash_summary(&self.dirs().game_dir(id), since);
                 let message = match why {
                     Some(why) => format!("Minecraft crashed: {why}. The log shows the details."),
                     None => format!("The game closed with an error (code {code}). The log shows why."),
@@ -536,9 +537,10 @@ impl Launcher {
         let stop = self.claim(id)?;
         let me = self.clone();
         let id = id.to_string();
+        let since = std::time::SystemTime::now();
         std::thread::spawn(move || {
             let result = me.supervise(&id, cmd, "", &stop);
-            me.finish_run(&id, &stop, result);
+            me.finish_run(&id, &stop, result, since);
         });
         Ok(())
     }
@@ -849,9 +851,13 @@ mod tests {
 }
 
 /// The one-line reason from the newest crash report in the game folder, if the game left one.
-pub fn crash_summary(game_dir: &std::path::Path) -> Option<String> {
+/// Reports older than `since` belong to an earlier run and are ignored (file times are a little coarse,
+/// so half a second of slack).
+pub fn crash_summary(game_dir: &std::path::Path, since: std::time::SystemTime) -> Option<String> {
+    let since = since.checked_sub(Duration::from_millis(500)).unwrap_or(since);
     let newest = fs::read_dir(game_dir.join("crash-reports")).ok()?.flatten()
         .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("txt"))
+        .filter(|e| e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t >= since))
         .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())?;
     let text = fs::read_to_string(newest.path()).ok()?;
     let line = text.lines().find_map(|l| l.strip_prefix("Description:"))?.trim().to_string();

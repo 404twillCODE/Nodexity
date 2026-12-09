@@ -18,12 +18,11 @@ type Result<T> = std::result::Result<T, String>;
 
 const KINDS: [(&str, &str); 3] = [("mod", "mods"), ("resourcepack", "resourcepacks"), ("shader", "shaderpacks")];
 
-/// Folders and files in a game folder that are never part of an exported pack.
-const NOT_EXPORTED: [&str; 24] = [
-    "saves", "logs", "crash-reports", "screenshots", "mods", "resourcepacks", "shaderpacks", "versions", "libraries",
-    "assets", ".fabric", ".mixin.out", "backups", "webcache2", "downloads", "local", "debug", "natives", ".cache",
-    "server-resource-packs", "usercache.json", "realms_persistence.json", "launcher_profiles.json", "exports",
-];
+/// The only folders of a game folder that go into an exported pack. Everything else stays out, because
+/// other folders can hold account files (some mods keep sign-in tokens there), server addresses or maps.
+const EXPORTED_FOLDERS: [&str; 7] = ["config", "defaultconfigs", "kubejs", "scripts", "datapacks", "resources", "patchouli_books"];
+/// And the only loose files.
+const EXPORTED_FILES: [&str; 3] = ["options.txt", "optionsshaders.txt", "servers.dat"];
 
 fn plain_files(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir).into_iter().flatten().flatten()
@@ -253,12 +252,9 @@ pub fn export_mrpack(dirs: &Dirs, id: &str, name: &str, version: &str) -> Result
     for e in fs::read_dir(&game).map_err(|e| e.to_string())?.flatten() {
         let Ok(t) = e.file_type() else { continue };
         let n = e.file_name().to_string_lossy().to_string();
-        if NOT_EXPORTED.contains(&n.as_str()) || n.starts_with("hs_err") {
-            continue;
-        }
-        if t.is_dir() {
+        if t.is_dir() && EXPORTED_FOLDERS.contains(&n.as_str()) {
             add_dir(&mut z, &game, &e.path(), "overrides", &mut bundled)?;
-        } else if t.is_file() && matches!(n.as_str(), "options.txt" | "optionsshaders.txt" | "servers.dat") {
+        } else if t.is_file() && EXPORTED_FILES.contains(&n.as_str()) {
             z.start_file(format!("overrides/{n}"), opts).map_err(|e| e.to_string())?;
             let mut f = fs::File::open(e.path()).map_err(|e| e.to_string())?;
             std::io::copy(&mut f, &mut z).map_err(|e| e.to_string())?;
@@ -292,6 +288,23 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert!(all.iter().all(|c| c["untracked"] == true && c["kind"] == "mod"));
         assert!(all.iter().any(|c| c["title"] == "cool-mod") && all.iter().any(|c| c["title"] == "off"));
+    }
+
+    #[test]
+    fn export_leaves_out_account_files_and_other_folders() {
+        let (_d, dirs, i) = setup();
+        let game = dirs.game_dir(&i.id);
+        for (path, bytes) in [("essential/microsoft_accounts.json", "token"), ("XaeroWaypoints/a.txt", "x"), ("config/ok.toml", "fine"), ("options.txt", "o"), ("saves/W/level.dat", "w"), (".hidden/x", "x")] {
+            let p = game.join(path);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, bytes).unwrap();
+        }
+        // Nothing in the mods folders, so no network is needed.
+        let done = export_mrpack(&dirs, &i.id, "T", "1").unwrap();
+        let mut zip = zip::ZipArchive::new(fs::File::open(&done.path).unwrap()).unwrap();
+        let names: Vec<String> = (0..zip.len()).map(|n| zip.by_index(n).unwrap().name().unwrap().to_string()).collect();
+        assert!(names.contains(&"overrides/config/ok.toml".to_string()) && names.contains(&"overrides/options.txt".to_string()), "{names:?}");
+        assert!(!names.iter().any(|n| n.contains("essential") || n.contains("Xaero") || n.contains("saves") || n.contains("hidden")), "{names:?}");
     }
 
     #[test]

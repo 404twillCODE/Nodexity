@@ -121,7 +121,11 @@ pub fn forge_full_version(mc: &str, version: &str) -> String {
 
 /// Which folder in `mc/versions` the installer made for this loader version.
 pub fn find_installed(dirs: &Dirs, loader: &str, loader_version: &str) -> Option<String> {
-    let wanted = loader_version.split('-').next_back().unwrap_or(loader_version).to_lowercase();
+    // Forge numbers look like `1.7.10-10.13.4.1614-1.7.10`: the build is what tells two apart.
+    let wanted = match loader_version.split_once('-') {
+        Some((mc, rest)) => rest.strip_suffix(&format!("-{mc}")).unwrap_or(rest).to_lowercase(),
+        None => loader_version.to_lowercase(),
+    };
     let mut names: Vec<String> = fs::read_dir(dirs.versions()).ok()?.flatten()
         .filter(|e| e.path().join(format!("{}.json", e.file_name().to_string_lossy())).is_file())
         .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -130,7 +134,8 @@ pub fn find_installed(dirs: &Dirs, loader: &str, loader_version: &str) -> Option
     names.into_iter().find(|n| {
         let l = n.to_lowercase();
         let is_neo = l.contains("neoforge");
-        l.contains(&wanted) && if loader == "neoforge" { is_neo } else { l.contains("forge") && !is_neo }
+        let at_boundary = l.match_indices(&wanted).any(|(i, _)| l[i + wanted.len()..].chars().next().is_none_or(|c| !c.is_ascii_digit()) && l[..i].chars().next_back().is_none_or(|c| !c.is_ascii_digit()));
+        at_boundary && if loader == "neoforge" { is_neo } else { l.contains("forge") && !is_neo }
     })
 }
 
@@ -264,6 +269,13 @@ mod tests {
         assert_eq!(find_installed(&d, "forge", "1.20.1-47.2.0").as_deref(), Some("1.20.1-forge-47.2.0"));
         assert_eq!(find_installed(&d, "neoforge", "21.1.77").as_deref(), Some("neoforge-21.1.77"));
         assert_eq!(find_installed(&d, "forge", "1.20.1-99.0.0"), None);
+        // Old numbering: the build tells two versions of the same game apart.
+        for id in ["1.7.10-Forge10.13.4.1558-1.7.10"] {
+            fs::create_dir_all(d.versions().join(id)).unwrap();
+            fs::write(d.version_json(id), "{}").unwrap();
+        }
+        assert_eq!(find_installed(&d, "forge", "1.7.10-10.13.4.1614-1.7.10"), None);
+        assert_eq!(find_installed(&d, "forge", "1.7.10-10.13.4.1558-1.7.10").as_deref(), Some("1.7.10-Forge10.13.4.1558-1.7.10"));
         assert_eq!(find_installed(&d, "neoforge", "47.2.0"), None);
     }
 

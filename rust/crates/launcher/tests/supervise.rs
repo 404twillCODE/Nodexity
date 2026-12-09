@@ -51,11 +51,15 @@ fn a_failing_exit_is_a_crash_and_names_the_reason_from_the_report() {
     let (l, events) = launcher(dir.path());
     let reports = Dirs::new(dir.path()).game_dir("b").join("crash-reports");
     std::fs::create_dir_all(&reports).unwrap();
+    // A report from an earlier run must not be blamed.
+    std::fs::write(reports.join("crash-old.txt"), "Description: Last week's problem\n").unwrap();
+    std::thread::sleep(Duration::from_millis(1100));
+    let slow = if cfg!(windows) { "ping -n 3 127.0.0.1 > nul & exit 3" } else { "sleep 2; exit 3" };
+    l.supervise_detached("b", shell(slow)).unwrap();
     std::fs::write(reports.join("crash-2026.txt"), "---- Minecraft Crash Report ----\nTime: now\nDescription: Exception in server tick loop\n").unwrap();
-    l.supervise_detached("b", shell("exit 3")).unwrap();
     let e = wait_for(&events, "crashed");
     let message = e["message"].as_str().unwrap();
-    assert!(message.contains("Exception in server tick loop"), "{message}");
+    assert!(message.contains("Exception in server tick loop") && !message.contains("Last week"), "{message}");
 }
 
 #[test]

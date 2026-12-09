@@ -44,7 +44,6 @@ fn Progress(id: StoredValue<String>) -> impl IntoView {
 
 /// Height of one row of the file list, with its gap. The list draws only the rows in view.
 const ROW: f64 = 60.0;
-const VISIBLE_ROWS: usize = 24;
 
 fn kind_rank(kind: &str) -> u8 {
     match kind { "mod" => 0, "resourcepack" => 1, _ => 2 }
@@ -80,6 +79,8 @@ fn ContentTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
     let filter = RwSignal::new(String::new());
     let only = RwSignal::new("");
     let top = RwSignal::new(0.0f64);
+    // How tall the list is on screen, so any window size gets enough rows.
+    let view_h = RwSignal::new(900.0f64);
     let area = NodeRef::<leptos::html::Div>::new();
     let busy = Memo::new(move |_| id.with_value(|id| lc.phase(id)) != Phase::Idle);
     let reload = move || spawn_local(async move {
@@ -88,6 +89,11 @@ fn ContentTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
             all.try_set(list);
         }
         loaded.try_set(true);
+    });
+    Effect::new(move |_| {
+        // Once drawn, measure it.
+        all.track();
+        set_timeout(move || { if let Some(el) = area.get_untracked() { view_h.set(f64::from(el.client_height()).max(300.0)); } }, std::time::Duration::from_millis(50));
     });
     // The list is read from the folders, so it also shows files that were dropped in by hand.
     Effect::new(move |_| {
@@ -105,7 +111,7 @@ fn ContentTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
     let window = Memo::new(move |_| {
         let n = shown.with(Vec::len);
         let start = ((top.get() / ROW) as usize).saturating_sub(4).min(n);
-        (start, (start + VISIBLE_ROWS + 4).min(n), n)
+        (start, (start + (view_h.get() / ROW).ceil() as usize + 8).min(n), n)
     });
     let rows = move || {
         let (start, end, _) = window.get();
@@ -206,7 +212,7 @@ fn ContentTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
                 <div class="lc-filter">
                     <input type="search" aria-label="Filter the list" placeholder="Filter…" prop:value=move || filter.get() on:input=move |e| { filter.set(event_target_value(&e)); top.set(0.0); if let Some(el) = area.get_untracked() { el.set_scroll_top(0); } } />
                     {[("", "All"), ("mod", "Mods"), ("resourcepack", "Packs"), ("shader", "Shaders")].map(|(k, label)| view! {
-                        <button type="button" class="chip" aria-pressed=move || (only.get() == k).to_string() on:click=move |_| only.set(k)>{label}</button>
+                        <button type="button" class="chip" aria-pressed=move || (only.get() == k).to_string() on:click=move |_| { only.set(k); top.set(0.0); if let Some(el) = area.get_untracked() { el.set_scroll_top(0); } }>{label}</button>
                     })}
                     <span class="lc-count">{move || format!("{} of {}", shown.with(Vec::len), all.with(Vec::len))}</span>
                 </div>
@@ -217,7 +223,7 @@ fn ContentTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
             <Show when=move || !all.with(Vec::is_empty) && shown.with(Vec::is_empty)>
                 <p class="lc-note">"Nothing matches that."</p>
             </Show>
-            <div class="lc-vlist custom-scrollbar" node_ref=area on:scroll=move |_| { if let Some(el) = area.get_untracked() { top.set(f64::from(el.scroll_top())); } }>
+            <div class="lc-vlist custom-scrollbar" node_ref=area on:scroll=move |_| { if let Some(el) = area.get_untracked() { top.set(f64::from(el.scroll_top())); view_h.set(f64::from(el.client_height())); } }>
                 <ul style=move || { let (s, e, n) = window.get(); format!("padding-top: {}px; padding-bottom: {}px", s as f64 * ROW, (n - e) as f64 * ROW) }>
                     <For each=rows key=|c| format!("{}/{}", c.kind, c.file) children=row />
                 </ul>
