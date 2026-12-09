@@ -9,6 +9,7 @@ use std::{io::{Read, Write}, net::TcpListener, sync::{Arc, Mutex}};
 fn main() {
     let mut args = std::env::args().skip(1);
     let dir = args.next().expect("data dir");
+    let data_dir = dir.clone();
     let port = args.next().unwrap_or("4178".into());
     let events: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(vec![]));
     let sink = events.clone();
@@ -16,7 +17,7 @@ fn main() {
     let server = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
     println!("bridge on {port}");
     for conn in server.incoming().flatten() {
-        let (l, events) = (l.clone(), events.clone());
+        let (l, events, data_dir) = (l.clone(), events.clone(), data_dir.clone());
         std::thread::spawn(move || {
             let mut conn = conn;
             let mut buf = Vec::new();
@@ -39,6 +40,31 @@ fn main() {
             let first = head.lines().next().unwrap_or("").to_string();
             let out = if first.starts_with("OPTIONS") {
                 String::new()
+            } else if first.contains("/spam") {
+                // A stand-in "game" that prints a lot, to watch how the log screen copes.
+                let id = first.split("id=").nth(1).and_then(|s| s.split([' ', '&']).next()).unwrap_or("x").to_string();
+                let mut cmd = if cfg!(windows) {
+                    let mut c = std::process::Command::new("cmd");
+                    c.args(["/C", "for /L %i in (1,1,5000) do @echo [12:00:00] [Render thread/INFO]: line %i of the spam"]);
+                    c
+                } else {
+                    let mut c = std::process::Command::new("sh");
+                    c.args(["-c", "i=1; while [ $i -le 5000 ]; do echo \"[12:00:00] [Render thread/INFO]: line $i of the spam\"; i=$((i+1)); done"]);
+                    c
+                };
+                let _ = &mut cmd;
+                json!({ "ok": l.supervise_detached(&id, cmd).is_ok() }).to_string()
+            } else if first.contains("/crash") {
+                // A stand-in game that leaves a crash report and exits with an error.
+                let id = first.split("id=").nth(1).and_then(|s| s.split([' ', '&']).next()).unwrap_or("x").to_string();
+                let reports = nodexity_launcher::layout::Dirs::new(std::path::Path::new(&data_dir)).game_dir(&id).join("crash-reports");
+                let _ = std::fs::create_dir_all(&reports);
+                let _ = std::fs::write(reports.join("crash-test.txt"), "---- Minecraft Crash Report ----
+Description: Ticking entity
+");
+                let mut c = std::process::Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+                c.args([if cfg!(windows) { "/C" } else { "-c" }, "exit 3"]);
+                json!({ "ok": l.supervise_detached(&id, c).is_ok() }).to_string()
             } else if first.contains("/call") {
                 let v: Value = serde_json::from_slice(&body).unwrap_or(json!({}));
                 l.call(v["command"].as_str().unwrap_or(""), v["args"].clone()).to_string()

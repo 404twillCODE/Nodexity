@@ -39,6 +39,8 @@ pub struct Instance {
     pub java_path: Option<String>,
     pub ram_mb: Option<u32>,
     pub jvm_args: String,
+    /// Extra arguments for the game itself (after its own), typed by the player.
+    pub game_args: String,
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub symbol: Option<String>,
@@ -168,6 +170,9 @@ pub fn apply_changes(instance: &mut Instance, changes: &Value) {
     }
     if let Some(j) = changes["jvmArgs"].as_str() {
         instance.jvm_args = j.trim().to_string();
+    }
+    if let Some(g) = changes["gameArgs"].as_str() {
+        instance.game_args = g.trim().to_string();
     }
     for (key, slot) in [("symbol", &mut instance.symbol), ("color", &mut instance.color)] {
         if let Some(v) = text(key) {

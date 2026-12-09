@@ -134,6 +134,43 @@ pub fn find_installed(dirs: &Dirs, loader: &str, loader_version: &str) -> Option
     })
 }
 
+/// Forge before 1.13 ships a plain description (`install_profile.json` with a `versionInfo`) and its
+/// own jar, and its installer cannot run without a window. This does what that installer would do:
+/// puts the version file in place and the Forge jar in the libraries. `None` means this is a modern
+/// installer, which has to be run.
+pub fn install_legacy(dirs: &Dirs, installer: &Path) -> Result<Option<String>> {
+    let file = fs::File::open(installer).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("The loader installer is damaged: {e}"))?;
+    let profile: Value = {
+        let Ok(mut entry) = zip.by_name("install_profile.json") else { return Ok(None) };
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut entry, &mut text).map_err(|e| e.to_string())?;
+        serde_json::from_str(&text).map_err(|e| format!("The loader installer has an unreadable profile: {e}"))?
+    };
+    if profile["versionInfo"].is_null() {
+        return Ok(None);
+    }
+    let id = profile["versionInfo"]["id"].as_str().ok_or("The loader profile has no name")?.to_string();
+    if crate::layout::safe_name(&id) != id {
+        return Err("The loader profile has an unusual name".into());
+    }
+    let (coordinate, inside) = (profile["install"]["path"].as_str().ok_or("The loader profile names no jar")?, profile["install"]["filePath"].as_str().ok_or("The loader profile names no jar file")?);
+    let target = dirs.libraries().join(crate::layout::safe_relative(&crate::manifest::maven_path(coordinate).ok_or("Unusual loader jar name")?).ok_or("Unusual loader jar name")?);
+    fs::create_dir_all(target.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
+    {
+        let mut entry = zip.by_name(inside).map_err(|_| "The loader installer does not hold its jar".to_string())?;
+        let mut out = fs::File::create(&target).map_err(|e| e.to_string())?;
+        std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+    }
+    // Their old address is plain http; the same files are on the https one.
+    let text = serde_json::to_string_pretty(&profile["versionInfo"]).map_err(|e| e.to_string())?
+        .replace("http://files.minecraftforge.net/maven/", "https://maven.minecraftforge.net/");
+    let path = dirs.version_json(&id);
+    fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
+    fs::write(path, text).map_err(|e| e.to_string())?;
+    Ok(Some(id))
+}
+
 /// Runs the installer. `line` receives its output as it is printed.
 pub fn run_installer(java: &str, installer: &Path, mc_dir: &Path, stop: &AtomicBool, line: &(dyn Fn(&str) + Sync)) -> Result<()> {
     fs::create_dir_all(mc_dir).map_err(|e| e.to_string())?;
@@ -143,6 +180,10 @@ pub fn run_installer(java: &str, installer: &Path, mc_dir: &Path, stop: &AtomicB
         fs::write(&profiles, r#"{"profiles":{},"version":3}"#).map_err(|e| e.to_string())?;
     }
     let mut cmd = Command::new(java);
+    // It writes a log next to where it runs: keep that out of the app's folder.
+    if let Some(parent) = installer.parent() {
+        cmd.current_dir(parent);
+    }
     cmd.arg("-jar").arg(installer).arg("--installClient").arg(mc_dir)
         .stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null());
     #[cfg(windows)]
@@ -224,5 +265,44 @@ mod tests {
         assert_eq!(find_installed(&d, "neoforge", "21.1.77").as_deref(), Some("neoforge-21.1.77"));
         assert_eq!(find_installed(&d, "forge", "1.20.1-99.0.0"), None);
         assert_eq!(find_installed(&d, "neoforge", "47.2.0"), None);
+    }
+
+    fn fake_installer(path: &Path, profile: Value) {
+        use std::io::Write;
+        let mut z = zip::ZipWriter::new(fs::File::create(path).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        z.start_file("install_profile.json", o).unwrap();
+        z.write_all(profile.to_string().as_bytes()).unwrap();
+        z.start_file("forge-1.8.9-1-universal.jar", o).unwrap();
+        z.write_all(b"jar bytes").unwrap();
+        z.finish().unwrap();
+    }
+
+    #[test]
+    fn an_old_forge_installer_is_unpacked_without_running_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = Dirs::new(dir.path());
+        let installer = dir.path().join("i.jar");
+        fake_installer(&installer, json!({
+            "install": { "path": "net.minecraftforge:forge:1.8.9-1", "filePath": "forge-1.8.9-1-universal.jar" },
+            "versionInfo": { "id": "1.8.9-forge1.8.9-1", "inheritsFrom": "1.8.9", "libraries": [{ "name": "a:b:1", "url": "http://files.minecraftforge.net/maven/" }] }
+        }));
+        let id = install_legacy(&dirs, &installer).unwrap().unwrap();
+        assert_eq!(id, "1.8.9-forge1.8.9-1");
+        assert_eq!(fs::read(dirs.libraries().join("net/minecraftforge/forge/1.8.9-1/forge-1.8.9-1.jar")).unwrap(), b"jar bytes");
+        let written = fs::read_to_string(dirs.version_json(&id)).unwrap();
+        assert!(written.contains("https://maven.minecraftforge.net/") && !written.contains("http://files"));
+    }
+
+    #[test]
+    fn a_modern_installer_is_left_to_run_and_an_unsafe_name_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let dirs = Dirs::new(dir.path());
+        let modern = dir.path().join("m.jar");
+        fake_installer(&modern, json!({ "spec": 1, "version": "1.20.1-forge" }));
+        assert_eq!(install_legacy(&dirs, &modern).unwrap(), None);
+        let bad = dir.path().join("b.jar");
+        fake_installer(&bad, json!({ "install": { "path": "a:b:1", "filePath": "forge-1.8.9-1-universal.jar" }, "versionInfo": { "id": "../evil" } }));
+        assert!(install_legacy(&dirs, &bad).is_err());
     }
 }

@@ -24,6 +24,8 @@ pub struct LaunchContext {
     pub version_type: String,
     pub memory_mb: u32,
     pub extra_jvm: Vec<String>,
+    /// Added after the game's own arguments.
+    pub extra_game: Vec<String>,
     pub resolution: Option<(u32, u32)>,
     pub log_config: Option<(PathBuf, String)>,
     pub launcher_version: String,
@@ -117,6 +119,7 @@ pub fn build(meta: &VersionMeta, ctx: &LaunchContext, base_env: &Env) -> Vec<Str
         Some(text) if meta.game_args.is_empty() => out.extend(text.split_whitespace().map(|p| fill(p, &map))),
         _ => out.extend(expand(&meta.game_args, &env, &map)),
     }
+    out.extend(ctx.extra_game.iter().cloned());
     if ctx.resolution.is_some() && !out.iter().any(|a| a == "--width") {
         let (w, h) = ctx.resolution.unwrap_or_default();
         out.extend(["--width".into(), w.to_string(), "--height".into(), h.to_string()]);
@@ -207,5 +210,14 @@ mod tests {
     fn the_token_can_be_hidden() {
         assert_eq!(redact("sent made-up-token-12345 now", "made-up-token-12345"), "sent *** now");
         assert_eq!(redact("short", "abc"), "short");
+    }
+
+    #[test]
+    fn the_players_game_arguments_come_after_the_games_own() {
+        let meta = parse_version(&sample_vanilla()).unwrap();
+        let mut c = LaunchContext::default();
+        c.extra_game = vec!["--quickPlayMultiplayer".into(), "play.example.com".into()];
+        let argv = build(&meta, &c, &env("windows"));
+        assert_eq!(&argv[argv.len() - 2..], ["--quickPlayMultiplayer", "play.example.com"]);
     }
 }

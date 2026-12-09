@@ -94,8 +94,44 @@ fn create_install_search_add_import_and_play_without_account() {
     let game = dir.path().join("launcher/instances").join(&pid2).join("game");
     assert!(game.join("config/hello.txt").is_file());
     assert!(std::fs::read_dir(game.join("mods")).unwrap().count() == 1);
+    // The pack's file was recognised by hash: it has its real name and can be checked for updates.
+    let named = ok(l.call("content", json!({ "id": pid2 })));
+    assert_eq!(named["content"][0]["title"], "Lithium", "{named}");
+    ok(l.call("check_updates", json!({ "id": pid2 })));
+    // Categories and filtered search.
+    let cats = ok(l.call("categories", json!({ "projectType": "mod" })));
+    assert!(cats["categories"].as_array().unwrap().iter().any(|c| c["name"] == "optimization"));
+    let filtered = ok(l.call("search", json!({ "query": "", "projectType": "mod", "categories": ["optimization"], "loader": "fabric", "mcVersion": "1.20.1" })));
+    assert!(!filtered["hits"].as_array().unwrap().is_empty());
+    // A world folder shows up in the worlds list, and a hand-added mod in the content list.
+    let game = dir.path().join("launcher/instances").join(&pid2).join("game");
+    std::fs::create_dir_all(game.join("saves/My world")).unwrap();
+    std::fs::write(game.join("saves/My world/level.dat"), b"x").unwrap();
+    std::fs::write(game.join("mods/by-hand.jar"), b"x").unwrap();
+    assert_eq!(ok(l.call("worlds", json!({ "id": pid2 })))["worlds"][0]["name"], "My world");
+    let listed = ok(l.call("content", json!({ "id": pid2 })));
+    assert!(listed["content"].as_array().unwrap().iter().any(|c| c["file"] == "by-hand.jar" && c["untracked"] == true));
+    ok(l.call("remove_content", json!({ "id": pid2, "file": "by-hand.jar", "kind": "mod" })));
+    assert!(!game.join("mods/by-hand.jar").exists());
+    // Export it again as a .mrpack: the Modrinth file is listed, the config is bundled, saves are left out.
+    let before = events.lock().unwrap().len();
+    ok(l.call("export_modpack", json!({ "id": pid2, "name": "Again", "version": "2.0.0" })));
+    let end = Instant::now() + Duration::from_secs(60);
+    let exported = loop {
+        if let Some(e) = events.lock().unwrap().iter().skip(before).find(|e| e["kind"] == "export") { break e.clone(); }
+        assert!(Instant::now() < end, "export did not finish");
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    assert_eq!(exported["state"], "done", "{exported}");
+    assert_eq!(exported["listed"], 1);
+    let out = std::path::PathBuf::from(exported["path"].as_str().unwrap());
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
+    let names: Vec<String> = (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().unwrap().to_string()).collect();
+    assert!(names.contains(&"overrides/config/hello.txt".to_string()) && !names.iter().any(|n| n.contains("saves")), "{names:?}");
+    let reimported = ok(l.call("import_modpack", json!({ "path": out.to_string_lossy() })));
+    wait_idle(&l, reimported["id"].as_str().unwrap(), 900);
     let all = ok(l.call("instances", json!({})));
-    assert_eq!(all["instances"].as_array().unwrap().len(), 2);
+    assert_eq!(all["instances"].as_array().unwrap().len(), 3);
     // A wrong file type is refused.
     assert_eq!(l.call("import_modpack", json!({ "path": "x.zip" }))["success"], json!(false));
     println!("OK: {} events", events.lock().unwrap().len());

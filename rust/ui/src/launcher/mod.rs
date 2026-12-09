@@ -36,6 +36,8 @@ pub struct Item {
     pub file: String,
     pub title: String,
     pub dependency: bool,
+    /// Found in the folder, not put there by the launcher.
+    pub untracked: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -50,6 +52,9 @@ pub struct Inst {
     pub color: Option<String>,
     pub ram_mb: Option<u32>,
     pub jvm_args: String,
+    pub game_args: String,
+    pub pack_project: Option<String>,
+    pub pack_version: Option<String>,
     pub java_path: Option<String>,
     pub width: Option<u32>,
     pub height: Option<u32>,
@@ -94,7 +99,14 @@ pub struct Lc {
     pub instances: RwSignal<Vec<Inst>>,
     pub loaded: RwSignal<bool>,
     pub runs: RwSignal<HashMap<String, Run>>,
-    pub logs: RwSignal<HashMap<String, Vec<String>>>,
+    /// Game output, newest last, each line with a number that never repeats (for keyed drawing).
+    pub logs: RwSignal<HashMap<String, Vec<(u64, String)>>>,
+    /// Lines that arrived since the last flush: many lines a second must not mean many redraws.
+    pub pending: StoredValue<Vec<(String, String)>>,
+    pub flush_set: StoredValue<bool>,
+    pub seq: StoredValue<u64>,
+    /// The instance being exported, if any.
+    pub exporting: RwSignal<Option<String>>,
     pub accounts: RwSignal<Value>,
     pub login: RwSignal<Login>,
     /// Kept here because event handlers run outside the component, where context cannot be looked up.
@@ -115,6 +127,18 @@ pub fn failed(reply: &Value) -> Option<String> {
 }
 
 #[wasm_bindgen(inline_js = r#"
+export async function lc_copy(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+  } catch (e) {}
+  const area = document.createElement('textarea');
+  area.value = text; area.style.cssText = 'position:fixed;left:-9999px;top:0';
+  document.body.append(area); area.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  area.remove();
+  return ok;
+}
 export function lc_burst(x, y) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.querySelector('.reduce-motion')) return;
   const colors = ['#5ee08a', '#2f9e55', '#8a5a34', '#c8cfd8', '#ffd23c'];
@@ -129,6 +153,8 @@ export function lc_burst(x, y) {
 }
 "#)]
 extern "C" {
+    /// Resolves to whether the text reached the clipboard.
+    pub async fn lc_copy(text: &str) -> JsValue;
     pub fn lc_burst(x: f64, y: f64);
 }
 
@@ -219,6 +245,28 @@ impl Lc {
         });
     }
 
+    /// Moves the waiting log lines into the signal in one go, keeping the newest few thousand.
+    fn flush_logs(self) {
+        self.flush_set.set_value(false);
+        let batch = self.pending.try_update_value(std::mem::take).unwrap_or_default();
+        if batch.is_empty() {
+            return;
+        }
+        let mut next = self.seq.get_value();
+        self.logs.try_update(|l| {
+            for (id, line) in batch {
+                next += 1;
+                l.entry(id).or_default().push((next, line));
+            }
+            for lines in l.values_mut() {
+                if lines.len() > 4000 {
+                    lines.drain(..1000);
+                }
+            }
+        });
+        self.seq.set_value(next);
+    }
+
     fn on_event(self, p: Value) {
         let app = self.app;
         let id = p["id"].as_str().unwrap_or("").to_string();
@@ -237,7 +285,10 @@ impl Lc {
                     }
                 });
                 match state.as_str() {
-                    "running" => self.logs.update(|l| { l.insert(id.clone(), Vec::new()); }),
+                    "running" => {
+                        self.flush_logs();
+                        self.logs.update(|l| { l.insert(id.clone(), Vec::new()); });
+                    }
                     "error" | "crashed" => {
                         let name = self.inst(&id).map(|i| i.name).unwrap_or_default();
                         app.notify(Tone::Error, if state == "crashed" { format!("{name} closed with an error") } else { format!("{name} could not start") }, message);
@@ -256,13 +307,22 @@ impl Lc {
             }),
             "log" => {
                 let line = p["line"].as_str().unwrap_or("").to_string();
-                self.logs.update(|l| {
-                    let lines = l.entry(id).or_default();
-                    lines.push(line);
-                    if lines.len() > 1500 {
-                        lines.drain(..300);
-                    }
-                });
+                self.pending.update_value(|q| q.push((id, line)));
+                if !self.flush_set.get_value() {
+                    self.flush_set.set_value(true);
+                    set_timeout(move || self.flush_logs(), std::time::Duration::from_millis(150));
+                }
+            }
+            "export" => {
+                self.exporting.set(None);
+                match p["state"].as_str().unwrap_or("") {
+                    "done" => app.notify(
+                        Tone::Success,
+                        "Modpack saved",
+                        format!("{} listed, {} bundled. Open the exports folder to find it.", p["listed"].as_u64().unwrap_or(0), p["bundled"].as_u64().unwrap_or(0)),
+                    ),
+                    _ => app.notify(Tone::Error, "Could not export", p["message"].as_str().unwrap_or("").to_string()),
+                }
             }
             "instances" => self.refresh(),
             "login" => match p["state"].as_str().unwrap_or("") {
@@ -381,6 +441,10 @@ pub fn LauncherView() -> impl IntoView {
         loaded: RwSignal::new(false),
         runs: RwSignal::new(HashMap::new()),
         logs: RwSignal::new(HashMap::new()),
+        pending: StoredValue::new(Vec::new()),
+        flush_set: StoredValue::new(false),
+        seq: StoredValue::new(0),
+        exporting: RwSignal::new(None),
         accounts: RwSignal::new(Value::Null),
         login: RwSignal::new(Login::Idle),
         app: use_app(),

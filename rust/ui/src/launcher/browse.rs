@@ -99,9 +99,22 @@ fn Details(hit: Hit, kind: &'static str, target: RwSignal<Option<String>>, on_cl
         });
     };
     let url = format!("https://modrinth.com/{}/{}", page_name(kind), hit.slug);
+    // Escape closes it, and the window gets focus so the keyboard works at once.
+    let panel = NodeRef::<leptos::html::Div>::new();
+    let keys = window_event_listener(leptos::ev::keydown, move |e| {
+        if e.key() == "Escape" {
+            on_close.run(());
+        }
+    });
+    on_cleanup(move || keys.remove());
+    Effect::new(move |_| {
+        if let Some(el) = panel.get() {
+            let _ = el.focus();
+        }
+    });
     view! {
         <div class="nodexity-app app-modal-layer lc-layer" on:click=move |_| on_close.run(())>
-            <div class="lc-details" role="dialog" aria-label=hit.title.clone() on:click=|e| e.stop_propagation()>
+            <div class="lc-details" role="dialog" aria-modal="true" tabindex="-1" node_ref=panel aria-label=hit.title.clone() on:click=|e| e.stop_propagation()>
                 <header>
                     {hit.icon.clone().map(|src| view! { <img class="lc-icon" alt="" src=src /> })}
                     <div>
@@ -172,6 +185,28 @@ pub fn Browse(target: Option<String>) -> impl IntoView {
     let generation = StoredValue::new(0u64);
     let token = StoredValue::new(0u64);
     let inst: Memo<Option<Inst>> = Memo::new(move |_| chosen.get().and_then(|t| lc.inst(&t)));
+    // Filters: a game version and a loader (empty = the instance's, or any), and categories.
+    let version = RwSignal::new(String::new());
+    let loader = RwSignal::new(String::new());
+    let cats = RwSignal::new(Vec::<String>::new());
+    let all_cats = RwSignal::new(Vec::<(String, String)>::new());
+    let cats_open = RwSignal::new(false);
+    let games = RwSignal::new(Vec::<String>::new());
+    spawn_local(async move {
+        let reply = call("game_versions", json!({})).await;
+        let list: Vec<String> = reply["versions"].as_array().into_iter().flatten().filter_map(|v| v["id"].as_str().map(String::from)).collect();
+        games.try_set(list);
+    });
+    Effect::new(move |_| {
+        let kind = kind.get();
+        cats.set(Vec::new());
+        spawn_local(async move {
+            let reply = call("categories", json!({ "projectType": kind })).await;
+            let list = reply["categories"].as_array().into_iter().flatten()
+                .filter_map(|c| Some((c["name"].as_str()?.to_string(), c["group"].as_str().unwrap_or("").to_string()))).collect();
+            all_cats.try_set(list);
+        });
+    });
 
     let fetch = move |offset: usize| {
         generation.update_value(|g| *g += 1);
@@ -186,6 +221,13 @@ pub fn Browse(target: Option<String>) -> impl IntoView {
             args["mcVersion"] = json!(i.mc_version);
             args["loader"] = json!(i.loader);
         }
+        if !version.get_untracked().is_empty() {
+            args["mcVersion"] = json!(version.get_untracked());
+        }
+        if !loader.get_untracked().is_empty() && matches!(kind, "mod" | "modpack") {
+            args["loader"] = json!(loader.get_untracked());
+        }
+        args["categories"] = json!(cats.get_untracked());
         spawn_local(async move {
             let reply = call("search", args).await;
             // An older answer arriving late must not replace a newer one.
@@ -208,6 +250,9 @@ pub fn Browse(target: Option<String>) -> impl IntoView {
         query.track();
         index.track();
         chosen.track();
+        version.track();
+        loader.track();
+        cats.track();
         fetch(0);
     });
     let typing = move |text: String| {
@@ -253,6 +298,43 @@ pub fn Browse(target: Option<String>) -> impl IntoView {
                     <button type="button" class="lc-clear" on:click=move |_| chosen.set(None)>"Any game ✕"</button>
                 </Show>
             </nav>
+            <div class="lc-filters">
+                <label>
+                    <span>"Game version"</span>
+                    <select class="lc-select" aria-label="Game version" on:change=move |e| version.set(event_target_value(&e))>
+                        <option value="" selected=move || version.with(String::is_empty)>{move || inst.get().filter(|_| kind.get() != "modpack").map_or("Any".to_string(), |i| format!("This instance ({})", i.mc_version))}</option>
+                        {move || games.get().into_iter().map(|g| { let (v, mine) = (g.clone(), g.clone()); view! { <option value=v selected=move || version.with(|x| *x == mine)>{g}</option> } }).collect_view()}
+                    </select>
+                </label>
+                <Show when=move || matches!(kind.get(), "mod" | "modpack")>
+                    <label>
+                        <span>"Mod loader"</span>
+                        <select class="lc-select" aria-label="Mod loader" on:change=move |e| loader.set(event_target_value(&e))>
+                            <option value="" selected=move || loader.with(String::is_empty)>{move || inst.get().filter(|_| kind.get() != "modpack").map_or("Any".to_string(), |i| format!("This instance ({})", super::loader_label(&i.loader)))}</option>
+                            {["fabric", "quilt", "forge", "neoforge"].map(|l| view! { <option value=l selected=move || loader.with(|x| x == l)>{super::loader_label(l)}</option> })}
+                        </select>
+                    </label>
+                </Show>
+                <button type="button" class="pill" aria-expanded=move || cats_open.get().to_string() on:click=move |_| cats_open.update(|o| *o = !*o)>
+                    {move || match cats.with(Vec::len) { 0 => "Categories".to_string(), n => format!("Categories · {n}") }}
+                </button>
+                <Show when=move || { !cats.with(Vec::is_empty) || !version.with(String::is_empty) || !loader.with(String::is_empty) }>
+                    <button type="button" class="lc-clear" on:click=move |_| { cats.set(Vec::new()); version.set(String::new()); loader.set(String::new()); }>"Clear filters ✕"</button>
+                </Show>
+            </div>
+            <Show when=move || cats_open.get()>
+                <div class="lc-cats" role="group" aria-label="Categories">
+                    <For each=move || all_cats.get() key=|(n, _)| n.clone() children=move |(name, _group): (String, String)| {
+                        let (a, b) = (name.clone(), name.clone());
+                        view! {
+                            <button type="button" class="chip" aria-pressed=move || cats.with(|c| c.contains(&a)).to_string()
+                                on:click=move |_| cats.update(|c| { if let Some(p) = c.iter().position(|x| *x == b) { c.remove(p); } else { c.push(b.clone()); } })>
+                                {name.replace('-', " ")}
+                            </button>
+                        }
+                    } />
+                </div>
+            </Show>
             {move || problem.get().map(|e| view! { <p class="lc-note is-error">{e}</p> })}
             <div class="lc-grid" class:is-loading=move || loading.get()>
                 <For each=rows key=|(_, h)| h.id.clone() children=move |(n, hit): (usize, Hit)| {

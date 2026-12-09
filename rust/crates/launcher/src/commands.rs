@@ -29,6 +29,12 @@ fn with_success(v: Value) -> Value {
 }
 
 /// An instance as the screens see it, with what is happening to it now.
+/// A tracked record, or (when the player added the file by hand) a stand-in made from its kind and name.
+fn find_content(i: &instances::Instance, file: &str, kind: Option<&str>) -> Option<instances::Content> {
+    i.content.iter().find(|c| c.file == file && kind.map_or(true, |k| c.kind == k)).cloned()
+        .or_else(|| kind.map(|k| instances::Content { kind: k.into(), file: file.into(), ..Default::default() }))
+}
+
 pub fn instance_json(l: &Launcher, i: &instances::Instance) -> Value {
     let state = if l.is_running(&i.id) { "running" } else if l.is_busy(&i.id) { "busy" } else { "idle" };
     let mut v = serde_json::to_value(i).unwrap_or(Value::Null);
@@ -135,8 +141,10 @@ impl Launcher {
                 if !["mod", "modpack", "resourcepack", "shader"].contains(&kind) {
                     return Err("Unknown kind of project".into());
                 }
-                modrinth::search(opt(a, "query").unwrap_or(""), kind, opt(a, "mcVersion"), opt(a, "loader"), opt(a, "index").unwrap_or("relevance"), a["offset"].as_u64().unwrap_or(0).min(10_000) as u32)
+                let categories: Vec<String> = a["categories"].as_array().into_iter().flatten().filter_map(|c| c.as_str().map(String::from)).take(8).collect();
+                modrinth::search_with(opt(a, "query").unwrap_or(""), kind, opt(a, "mcVersion"), opt(a, "loader"), &categories, opt(a, "index").unwrap_or("relevance"), a["offset"].as_u64().unwrap_or(0).min(10_000) as u32)
             }
+            "categories" => Ok(json!({ "categories": modrinth::categories(opt(a, "projectType").unwrap_or("mod"))? })),
             "project" => modrinth::project(text(a, "id")?),
             "project_versions" => {
                 let loader = opt(a, "loader").unwrap_or("");
@@ -147,26 +155,51 @@ impl Launcher {
             }
             "content" => {
                 let i = instances::get(dirs, text(a, "id")?)?;
-                Ok(json!({ "content": i.content }))
+                Ok(json!({ "content": crate::content::all_content(dirs, &i) }))
+            }
+            "identify_content" => {
+                let id = text(a, "id")?;
+                self.refuse_while_busy(id)?;
+                let n = crate::content::identify(dirs, id)?;
+                self.emit(json!({ "kind": "instances" }));
+                Ok(json!({ "found": n }))
+            }
+            "worlds" => {
+                instances::get(dirs, text(a, "id")?)?;
+                Ok(json!({ "worlds": crate::content::worlds(dirs, text(a, "id")?) }))
+            }
+            "delete_world" => {
+                let id = text(a, "id")?;
+                self.refuse_while_busy(id)?;
+                crate::content::delete_world(dirs, id, text(a, "name")?).map(|_| json!({}))
+            }
+            "export_modpack" => self.export_modpack(text(a, "id")?, opt(a, "name"), opt(a, "version")).map(|_| json!({})),
+            "check_pack_update" => {
+                let i = instances::get(dirs, text(a, "id")?)?;
+                let (Some(project), Some(current)) = (&i.pack_project, &i.pack_version) else { return Ok(json!({ "update": null })) };
+                let newest = modrinth::project_versions(project, &modrinth::loaders_for(&i.loader), None)?
+                    .into_iter().find(|v| v.version_type != "alpha");
+                Ok(json!({ "update": newest.filter(|v| &v.id != current).map(|v| v.to_json()) }))
             }
             "add_content" => self.add_content(a),
             "remove_content" => {
                 let (id, file) = (text(a, "id")?, text(a, "file")?);
                 self.refuse_while_busy(id)?;
                 let i = instances::get(dirs, id)?;
-                let c = i.content.iter().find(|c| c.file == file).cloned().ok_or("That file is not in the list")?;
+                let kind = opt(a, "kind");
+                let c = find_content(&i, file, kind).ok_or("That file is not in the list")?;
                 modrinth::remove_file(dirs, &i, &c)?;
-                instances::update(dirs, id, |i| i.content.retain(|c| c.file != file))?;
+                instances::update(dirs, id, |i| i.content.retain(|x| !(x.file == c.file && x.kind == c.kind)))?;
                 Ok(json!({}))
             }
             "set_content_enabled" => {
                 let (id, file) = (text(a, "id")?, text(a, "file")?);
                 self.refuse_while_busy(id)?;
                 let i = instances::get(dirs, id)?;
-                let c = i.content.iter().find(|c| c.file == file).cloned().ok_or("That file is not in the list")?;
+                let c = find_content(&i, file, opt(a, "kind")).ok_or("That file is not in the list")?;
                 let new = modrinth::set_enabled(dirs, &i, &c, a["enabled"].as_bool().unwrap_or(true))?;
                 instances::update(dirs, id, |i| {
-                    if let Some(c) = i.content.iter_mut().find(|c| c.file == file) {
+                    if let Some(c) = i.content.iter_mut().find(|x| x.file == file && x.kind == c.kind) {
                         c.file = new.clone();
                     }
                 })?;
@@ -190,7 +223,7 @@ impl Launcher {
         }
     }
 
-    fn refuse_while_busy(&self, id: &str) -> Result<()> {
+    pub(crate) fn refuse_while_busy(&self, id: &str) -> Result<()> {
         if self.is_running(id) || self.is_busy(id) {
             return Err("Stop the game (or wait for it to finish getting ready) before changing its files".into());
         }

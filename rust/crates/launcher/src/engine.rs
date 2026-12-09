@@ -420,9 +420,17 @@ impl Launcher {
                         // The installer needs the game's own file and libraries to be there.
                         let vanilla_plan = install::plan(&vanilla, dirs, &env, &inst.mc_version);
                         fetch_all(vanilla_plan.items, stop, quick, &self.progress(id, "Game files"))?;
-                        loaders::run_installer(&java_path, &installer, &dirs.mc(), stop, &|l| self.log(id, &format!("[loader] {l}")))?;
-                        let _ = fs::remove_file(&installer);
-                        loaders::find_installed(dirs, &inst.loader, &lv).ok_or("The loader installer finished but its version was not found")?
+                        match loaders::install_legacy(dirs, &installer)? {
+                            Some(done) => {
+                                let _ = fs::remove_file(&installer);
+                                done
+                            }
+                            None => {
+                                loaders::run_installer(&java_path, &installer, &dirs.mc(), stop, &|l| self.log(id, &format!("[loader] {l}")))?;
+                                let _ = fs::remove_file(&installer);
+                                loaders::find_installed(dirs, &inst.loader, &lv).ok_or("The loader installer finished but its version was not found")?
+                            }
+                        }
                     }
                 };
                 inst.loader_version = Some(lv);
@@ -494,17 +502,43 @@ impl Launcher {
         let id = id.to_string();
         std::thread::spawn(move || {
             let result = me.play_inner(&id, &instance, &account.uuid, &stop);
-            me.release(&id);
-            if let Ok(mut r) = me.inner.state.running.lock() {
-                r.remove(&id);
+            me.finish_run(&id, &stop, result);
+        });
+        Ok(())
+    }
+
+    /// Reports how a run ended: stopped by the user, closed fine, crashed, or failed to start.
+    fn finish_run(&self, id: &str, stop: &Arc<AtomicBool>, result: Result<i32>) {
+        self.release(id);
+        if let Ok(mut r) = self.inner.state.running.lock() {
+            r.remove(id);
+        }
+        match result {
+            Ok(code) if code == 0 || stop.load(Ordering::Relaxed) => self.state_event(id, "stopped", ""),
+            Ok(code) => {
+                let why = crash_summary(&self.dirs().game_dir(id));
+                let message = match why {
+                    Some(why) => format!("Minecraft crashed: {why}. The log shows the details."),
+                    None => format!("The game closed with an error (code {code}). The log shows why."),
+                };
+                self.state_event(id, "crashed", &message);
             }
-            match result {
-                Ok(code) if code == 0 || stop.load(Ordering::Relaxed) => me.state_event(&id, "stopped", ""),
-                Ok(code) => me.state_event(&id, "crashed", &format!("The game closed with an error (code {code}). The log above says why.")),
-                Err(e) if e == http::STOPPED => me.state_event(&id, "stopped", ""),
-                Err(e) => me.state_event(&id, "error", &e),
-            }
-            me.emit(json!({ "kind": "instances" }));
+            Err(e) if e == http::STOPPED => self.state_event(id, "stopped", ""),
+            Err(e) => self.state_event(id, "error", &e),
+        }
+        self.emit(json!({ "kind": "instances" }));
+    }
+
+    /// Runs any prepared process the way a game run is supervised: log lines, state events, Stop, and
+    /// how it ended. Used by the game launch, and by tests with a stand-in program.
+    #[doc(hidden)]
+    pub fn supervise_detached(&self, id: &str, cmd: Command) -> Result<()> {
+        let stop = self.claim(id)?;
+        let me = self.clone();
+        let id = id.to_string();
+        std::thread::spawn(move || {
+            let result = me.supervise(&id, cmd, "", &stop);
+            me.finish_run(&id, &stop, result);
         });
         Ok(())
     }
@@ -536,6 +570,7 @@ impl Launcher {
             version_type: if prepared.meta.kind == "release" { "release".into() } else { "Nodexity".into() },
             memory_mb: ram,
             extra_jvm: split_args(&instance.jvm_args),
+            extra_game: split_args(&instance.game_args),
             resolution: instance.width.zip(instance.height),
             log_config: prepared.meta.logging.as_ref().map(|l| (dirs.assets().join("log_configs").join(&l.id), l.argument.clone())),
             launcher_version: env!("CARGO_PKG_VERSION").into(),
@@ -545,15 +580,21 @@ impl Launcher {
         self.log(id, &format!("Starting Minecraft {} with {}", instance.mc_version, if instance.loader == "vanilla" { "no mod loader".to_string() } else { instance.loader.clone() }));
         self.log(id, &format!("Java: {java_path}, memory: {ram} MB"));
         let mut cmd = Command::new(&java_path);
-        cmd.args(&argv).current_dir(&game_dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.args(&argv).current_dir(&game_dir);
+        let token = session.access_token.clone();
+        drop(argv);
+        self.supervise(id, cmd, &token, stop)
+    }
+
+    fn supervise(&self, id: &str, mut cmd: Command, token: &str, stop: &Arc<AtomicBool>) -> Result<i32> {
+        let dirs = self.dirs();
+        cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000);
         }
         let mut child = cmd.spawn().map_err(|e| format!("Could not start Java: {e}"))?;
-        drop(argv);
-        let token = session.access_token.clone();
         if let Ok(mut r) = self.inner.state.running.lock() {
             r.insert(id.to_string(), Running { stop: stop.clone() });
         }
@@ -563,7 +604,7 @@ impl Launcher {
         let started = Instant::now();
         let mut readers = Vec::new();
         for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)].into_iter().flatten() {
-            let (me, id, token) = (self.clone(), id.to_string(), token.clone());
+            let (me, id, token) = (self.clone(), id.to_string(), token.to_string());
             readers.push(std::thread::spawn(move || {
                 for line in BufReader::new(stream).lines().map_while(std::result::Result::ok) {
                     me.log(&id, &args::redact(&line, &token));
@@ -580,8 +621,11 @@ impl Launcher {
                 Err(e) => return Err(e.to_string()),
             }
         };
-        for r in readers {
-            let _ = r.join();
+        // After a Stop, a child of the game may still hold the pipes open: do not wait for them.
+        if !stop.load(Ordering::Relaxed) {
+            for r in readers {
+                let _ = r.join();
+            }
         }
         let secs = started.elapsed().as_secs();
         let _ = instances::update(dirs, id, |i| {
@@ -614,16 +658,21 @@ impl Launcher {
             let result = mrpack::download_files(&pack, &game_dir, &stop, &me.progress(&id, "Pack files"))
                 .and_then(|()| mrpack::extract_overrides(&archive, &game_dir).map(|_| ()))
                 .and_then(|()| {
-                    // Remember the mods so they can be listed and updated.
+                    // Remember the mods so they can be listed and updated (names are filled in just below).
                     instances::update(me.dirs(), &id, |i| {
                         for f in &pack.files {
                             let (kind, rest) = f.path.split_once('/').unwrap_or(("", &f.path));
                             let kind = match kind { "mods" => "mod", "resourcepacks" => "resourcepack", "shaderpacks" => "shader", _ => continue };
-                            i.content.push(instances::Content { kind: kind.into(), file: rest.into(), title: rest.trim_end_matches(".jar").into(), dependency: false, ..Default::default() });
+                            i.content.push(instances::Content { kind: kind.into(), file: rest.into(), title: rest.trim_end_matches(".jar").into(), dependency: false, sha512: f.sha512.clone(), ..Default::default() });
                         }
                     })
                 })
-                .and_then(|()| me.prepare(&id, &stop, true).map(|_| ()));
+                .and_then(|()| me.prepare(&id, &stop, true).map(|_| ()))
+                .map(|()| {
+                    // Best effort: give the files their real names, so they can be checked for updates.
+                    me.state_event(&id, "installing", "Naming the pack's files");
+                    let _ = crate::content::identify(me.dirs(), &id);
+                });
             me.release(&id);
             match result {
                 Ok(()) => me.state_event(&id, "ready", ""),
@@ -661,6 +710,22 @@ impl Launcher {
         Ok(())
     }
 
+    /// Writes the instance as a `.mrpack` into its `exports` folder, on a thread. Reports with `export` events.
+    pub fn export_modpack(&self, id: &str, name: Option<&str>, version: Option<&str>) -> Result<()> {
+        let inst = instances::get(self.dirs(), id)?;
+        self.refuse_while_busy(id)?;
+        let name = name.map(str::trim).filter(|n| !n.is_empty()).unwrap_or(&inst.name).to_string();
+        let version = version.map(str::trim).filter(|n| !n.is_empty()).unwrap_or("1.0.0").to_string();
+        let (me, id) = (self.clone(), id.to_string());
+        std::thread::spawn(move || {
+            match crate::content::export_mrpack(me.dirs(), &id, &name, &version) {
+                Ok(done) => me.emit(json!({ "kind": "export", "id": id, "state": "done", "path": done.path.to_string_lossy(), "listed": done.listed, "bundled": done.bundled })),
+                Err(e) => me.emit(json!({ "kind": "export", "id": id, "state": "error", "message": e })),
+            }
+        });
+        Ok(())
+    }
+
     pub fn open_folder(&self, id: &str, what: &str) -> Result<()> {
         instances::get(self.dirs(), id)?;
         let sub = match what {
@@ -670,9 +735,11 @@ impl Launcher {
             "shaderpacks" => "shaderpacks",
             "saves" => "saves",
             "logs" => "logs",
+            "crash-reports" => "crash-reports",
+            "exports" => "",
             _ => return Err("Unknown folder".into()),
         };
-        let path = self.dirs().game_dir(id).join(sub);
+        let path = if what == "exports" { self.dirs().instance(id).join("exports") } else { self.dirs().game_dir(id).join(sub) };
         fs::create_dir_all(&path).map_err(|e| e.to_string())?;
         let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         Command::new(opener).arg(&path).spawn().map(|_| ()).map_err(|e| format!("Could not open the folder: {e}"))
@@ -779,4 +846,14 @@ mod tests {
         l.logout("u1").unwrap();
         assert!(l.load_accounts().unwrap().accounts.is_empty());
     }
+}
+
+/// The one-line reason from the newest crash report in the game folder, if the game left one.
+pub fn crash_summary(game_dir: &std::path::Path) -> Option<String> {
+    let newest = fs::read_dir(game_dir.join("crash-reports")).ok()?.flatten()
+        .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("txt"))
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())?;
+    let text = fs::read_to_string(newest.path()).ok()?;
+    let line = text.lines().find_map(|l| l.strip_prefix("Description:"))?.trim().to_string();
+    if line.is_empty() { None } else { Some(line) }
 }

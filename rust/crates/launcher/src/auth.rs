@@ -172,7 +172,7 @@ pub fn xsts_authorize(xbl_token: &str) -> Result<(String, String)> {
 /// What the Minecraft login said, in words for a person.
 pub fn login_error_message(status: u16, v: &Value) -> String {
     if v["error"].as_str() == Some("INVALID_REGISTRATION") || v["errorMessage"].as_str().is_some_and(|m| m.contains("Invalid app registration")) {
-        return "Minecraft services do not accept this Azure application yet. New applications must be approved by Mojang first (https://aka.ms/AppRegInfo). See LAUNCHER-INTEGRATION.md.".into();
+        return "Minecraft services do not accept this Azure application yet. New applications must be approved by Mojang first (https://aka.ms/AppRegInfo). Ask them to approve it, then try again.".into();
     }
     format!("Minecraft would not sign in (status {status})")
 }

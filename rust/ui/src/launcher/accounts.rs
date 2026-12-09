@@ -38,7 +38,14 @@ fn Setup() -> impl IntoView {
     view! {
         <div class="system-card lc-setup">
             <h2>"One setup step"</h2>
-            <p>"Signing in needs an Azure application id that belongs to you (free, 5 minutes). It is the id of a \"public client\" app that allows personal Microsoft accounts. Mojang must also approve it once before Minecraft accepts it. Steps: rust/LAUNCHER-INTEGRATION.md."</p>
+            <p>"Minecraft only lets you sign in through an app that is registered with Microsoft. Nodexity does not ship one, so you make your own. It is free and takes a few minutes:"</p>
+            <ol class="lc-steps">
+                <li>"Open "<a class="link" href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade">"Azure, App registrations"</a>" and choose New registration."</li>
+                <li>"For account types pick the option that includes personal Microsoft accounts."</li>
+                <li>"Under Authentication, turn on Allow public client flows. Do not make a secret."</li>
+                <li>"Copy the Application (client) id into the box below."</li>
+                <li>"Ask Mojang to approve the app with "<a class="link" href="https://aka.ms/AppRegInfo">"this form"</a>". Until they do, Minecraft refuses it and sign-in says so."</li>
+            </ol>
             <label class="lc-field">
                 <span>"Application (client) id"</span>
                 <input type="text" placeholder="00000000-0000-0000-0000-000000000000" prop:value=move || id.get() on:input=move |e| id.set(event_target_value(&e)) />

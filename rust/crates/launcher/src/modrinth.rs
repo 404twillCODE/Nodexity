@@ -113,7 +113,8 @@ pub fn folder_for(kind: &str) -> Result<&'static str> {
     }
 }
 
-fn facets(project_type: &str, mc: Option<&str>, loader: Option<&str>) -> Value {
+/// Each chosen category narrows the results (every one must match).
+fn facets_with(project_type: &str, mc: Option<&str>, loader: Option<&str>, categories: &[String]) -> Value {
     let mut f = vec![json!([format!("project_type:{project_type}")])];
     if let Some(mc) = mc.filter(|m| !m.is_empty()) {
         f.push(json!([format!("versions:{mc}")]));
@@ -122,14 +123,22 @@ fn facets(project_type: &str, mc: Option<&str>, loader: Option<&str>) -> Value {
     if let Some(l) = loader.filter(|l| !l.is_empty() && *l != "vanilla" && matches!(project_type, "mod" | "modpack")) {
         f.push(Value::Array(loaders_for(l).iter().map(|n| json!(format!("categories:{n}"))).collect()));
     }
+    for c in categories.iter().filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')) {
+        f.push(json!([format!("categories:{c}")]));
+    }
     Value::Array(f)
 }
 
 pub fn search_url(query: &str, project_type: &str, mc: Option<&str>, loader: Option<&str>, index: &str, offset: u32, limit: u32) -> String {
+    search_url_with(query, project_type, mc, loader, &[], index, offset, limit)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn search_url_with(query: &str, project_type: &str, mc: Option<&str>, loader: Option<&str>, categories: &[String], index: &str, offset: u32, limit: u32) -> String {
     let index = if ["relevance", "downloads", "follows", "newest", "updated"].contains(&index) { index } else { "relevance" };
     format!(
         "{API}/search?query={}&facets={}&index={index}&offset={offset}&limit={}",
-        http::encode(query), http::encode(&facets(project_type, mc, loader).to_string()), limit.clamp(1, 50)
+        http::encode(query), http::encode(&facets_with(project_type, mc, loader, categories).to_string()), limit.clamp(1, 50)
     )
 }
 
@@ -144,11 +153,47 @@ pub fn simplify_hit(h: &Value) -> Value {
 }
 
 pub fn search(query: &str, project_type: &str, mc: Option<&str>, loader: Option<&str>, index: &str, offset: u32) -> Result<Value> {
-    let reply = http::get_json(&search_url(query, project_type, mc, loader, index, offset, 24))?;
+    search_with(query, project_type, mc, loader, &[], index, offset)
+}
+
+pub fn search_with(query: &str, project_type: &str, mc: Option<&str>, loader: Option<&str>, categories: &[String], index: &str, offset: u32) -> Result<Value> {
+    let reply = http::get_json(&search_url_with(query, project_type, mc, loader, categories, index, offset, 24))?;
     Ok(json!({
         "hits": reply["hits"].as_array().into_iter().flatten().map(simplify_hit).collect::<Vec<_>>(),
         "total": reply["total_hits"], "offset": offset,
     }))
+}
+
+/// The categories Modrinth offers for one kind of project, for the filter chips.
+pub fn categories(project_type: &str) -> Result<Vec<Value>> {
+    let all = http::get_json(&format!("{API}/tag/category"))?;
+    Ok(all.as_array().into_iter().flatten()
+        .filter(|c| c["project_type"] == project_type)
+        .map(|c| json!({ "name": c["name"], "group": c["header"] }))
+        .collect())
+}
+
+/// Asks Modrinth which versions the given file hashes belong to (hash -> version).
+pub fn identify(hashes: &[String], algorithm: &str) -> Result<std::collections::HashMap<String, Value>> {
+    if hashes.is_empty() {
+        return Ok(Default::default());
+    }
+    let (status, reply) = http::post_json(&format!("{API}/version_files"), &json!({ "hashes": hashes, "algorithm": algorithm }))?;
+    if status != 200 {
+        return Err(format!("Modrinth could not look the files up (status {status})"));
+    }
+    Ok(reply.as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default())
+}
+
+/// Project titles for a list of project ids.
+pub fn project_titles(ids: &[String]) -> Result<std::collections::HashMap<String, String>> {
+    if ids.is_empty() {
+        return Ok(Default::default());
+    }
+    let list = http::get_json(&format!("{API}/projects?ids={}", http::encode(&json!(ids).to_string())))?;
+    Ok(list.as_array().into_iter().flatten()
+        .filter_map(|p| Some((p["id"].as_str()?.to_string(), p["title"].as_str()?.to_string())))
+        .collect())
 }
 
 pub fn project(id: &str) -> Result<Value> {
@@ -323,19 +368,26 @@ pub fn set_enabled(dirs: &Dirs, instance: &Instance, c: &Content, on: bool) -> R
 /// Asks Modrinth, by file hash, whether newer versions exist for what an instance has.
 /// Returns `(content file, newer version)` for each that can be updated.
 pub fn check_updates(instance: &Instance) -> Result<Vec<(String, VersionInfo)>> {
-    let tracked: Vec<&Content> = instance.content.iter().filter(|c| c.sha512.is_some() && c.version_id.is_some() && c.kind == "mod" && !c.file.ends_with(".disabled")).collect();
-    if tracked.is_empty() {
-        return Ok(vec![]);
+    let live = |c: &&Content| c.sha512.is_some() && c.version_id.is_some() && !c.file.ends_with(".disabled");
+    let mut out = Vec::new();
+    // Mods are matched to the instance's loader; resource packs and shaders have their own loader names.
+    for mods in [true, false] {
+        let tracked: Vec<&Content> = instance.content.iter().filter(live).filter(|c| (c.kind == "mod") == mods).collect();
+        if tracked.is_empty() {
+            continue;
+        }
+        let hashes: Vec<&str> = tracked.iter().filter_map(|c| c.sha512.as_deref()).collect();
+        let mut body = json!({ "hashes": hashes, "algorithm": "sha512", "game_versions": [instance.mc_version] });
+        if mods {
+            body["loaders"] = json!(loaders_for(&instance.loader));
+        }
+        let (status, reply) = http::post_json(&format!("{API}/version_files/update"), &body)?;
+        if status != 200 {
+            return Err(format!("Modrinth could not check for updates (status {status})"));
+        }
+        out.extend(updates_from_reply(&tracked, &reply));
     }
-    let hashes: Vec<&str> = tracked.iter().filter_map(|c| c.sha512.as_deref()).collect();
-    let loaders = loaders_for(&instance.loader);
-    let (status, reply) = http::post_json(&format!("{API}/version_files/update"), &json!({
-        "hashes": hashes, "algorithm": "sha512", "loaders": loaders, "game_versions": [instance.mc_version],
-    }))?;
-    if status != 200 {
-        return Err(format!("Modrinth could not check for updates (status {status})"));
-    }
-    Ok(updates_from_reply(&tracked, &reply))
+    Ok(out)
 }
 
 pub fn updates_from_reply(tracked: &[&Content], reply: &Value) -> Vec<(String, VersionInfo)> {
@@ -452,5 +504,13 @@ mod tests {
         let found = updates_from_reply(&[&mine, &same], &reply);
         assert_eq!(found.len(), 1);
         assert_eq!((found[0].0.as_str(), found[0].1.id.as_str()), ("a.jar", "new"));
+    }
+
+    #[test]
+    fn chosen_categories_narrow_the_search_and_bad_ones_are_dropped() {
+        let url = search_url_with("x", "mod", None, None, &["optimization".to_string(), "bad\"],[".to_string(), "".to_string()], "relevance", 0, 10);
+        let decoded = url.replace("%22", "\"").replace("%5B", "[").replace("%5D", "]").replace("%3A", ":").replace("%2C", ",");
+        assert!(decoded.contains("categories:optimization"), "{decoded}");
+        assert!(!decoded.contains("bad"), "{decoded}");
     }
 }
