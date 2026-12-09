@@ -67,7 +67,7 @@ the "Get Java yourself" link, and the download screen on a real desktop.
 
 ## Real desktop: published 0.6.0 AppImage, Ubuntu 26.04.1 live session (GNOME, Wayland), VirtualBox
 
-Done by hand (keyboard, mouse and screenshots) in a VirtualBox VM: 4 CPUs, 6 GB, no 3D, no sound, 1280x800, booted
+Done by an agent through VBoxManage (headless: screenshots, keyboard and mouse sent into the guest) in a VirtualBox VM: 4 CPUs, 6 GB, no 3D, no sound, 1280x800, booted
 from the verified Ubuntu ISO and not installed. AppImage SHA256 as downloaded: `1da4e2ceaf418c5f0a7519febc61eabb80c982c4e749c494a00d65632032765a`.
 
 Worked:
@@ -380,6 +380,27 @@ WSL, Xvfb, throwaway data, one real Paper 1.21.11 server with 1 GB on 127.0.0.1 
 - Unit tests (core, UI), smoke and self-test (9 steps) passed. No WSLg window, nothing left running.
 - Not tested: a server too slow to save within the time limit (the forced kill after it), a world with players or
   many loaded chunks.
+
+## Full run on `144d360` plus one CSS fix, VM (headless) and WSL
+
+Built from a clean clone in WSL (unit tests, Java download test, AppImage, smoke and self-test all passed), then run in the VM on an
+empty data folder. Screenshots were looked at after nudging the pointer (the VM does not repaint until it moves).
+
+Passed: first run, boot, Home, Minecraft server create, start and stop, Settings, Discord, Tunnels, ARK page and dock, three part windows
+(Minecraft, Play, ARK: one each, no duplicates, restore on screen, minimize and reopen), no scrollbars, logo looks transparent, tray with
+default settings (closing quits) and with "Minimize to system tray" on (process stays, tray icon menu Show Nodexity and Quit both work),
+Start page set to ARK applied after relaunch. ARK-only build (`--no-default-features --features ark`): no Minecraft first-run, tour says
+it runs ARK servers, Home shows only the ARK card, rail has no Minecraft or Play.
+
+Found and fixed: on the ARK page the compositor thread used 25-55% of a core in the VM (pulsing lava and the gliding bird). Both now hold
+still on Linux (`[data-linux]` rule in Ark.css). After the fix the compositor is idle apart from one blip. Idle Home was about 1%.
+
+Not fixed or not found: GNOME showed "nodexity is not responding" twice (after the Minecraft card click, and on the ARK-only first tour
+step); Wait made it recover, cause not found (the VM has no 3D, slow first paint is likely). WebKit memory grew 693 to 798 MB in two
+minutes, unexplained.
+
+Not tested: the rest of the tour past step 2, tab animations (stale pictures make them impossible to judge), closing the main window
+with part windows open (the window went and nothing was left on screen, process not checked), real graphics hardware, Mac.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
