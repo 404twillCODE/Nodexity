@@ -86,7 +86,7 @@ export default function PureHero() {
                       Clean pack generation flow
                     </p>
                   </div>
-                  <div className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs tracking-[0.24em] text-accent">
+                  <div className="shrink-0 whitespace-nowrap rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs tracking-[0.24em] text-accent">
                     V1 Live UI
                   </div>
                 </div>

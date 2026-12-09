@@ -40,7 +40,7 @@ export default function LauncherDemo() {
           <p className="text-sm text-text-muted">Instance</p>
           <p className="truncate text-lg font-bold text-white">Adventure pack · 1.21.1</p>
         </div>
-        <button type="button" className={`btn-primary px-7 py-2.5 ${ready ? "launch-ready" : "opacity-60"}`} data-burst disabled={!ready}>
+        <button type="button" className={`btn-primary cursor-pointer px-7 py-2.5 disabled:cursor-not-allowed ${ready ? "launch-ready" : "opacity-60"}`} data-burst disabled={!ready}>
           Play
         </button>
       </div>
