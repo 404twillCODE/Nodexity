@@ -80,8 +80,21 @@ SteamCMD and the server come from Valve at install time and are never bundled. T
 
 ## 5. Not tested (be plain about it)
 
-- No real SteamCMD run and no real ARK server: install, start, RCON against the real game, the `advertising for join` ready marker, log format and the graceful `SaveWorld` then `DoExit` stop are written from documentation and checked against made-up data and a fake `steamcmd` script only.
+- No real SteamCMD run and no real ARK server: install, start, RCON against the real game, the `advertising for join` ready marker, log format and the graceful `SaveWorld` then `DoExit` stop are written from memory of how the game behaves, not checked against Valve's or Wildcard's documentation, and tested against made-up data and a fake `steamcmd` script only.
 - Linux and macOS: the crate builds the Linux paths and launch line (`args()` rather than Windows `raw_arg`), but only Windows was compiled and run. The Linux fake-steamcmd test script is not run here. macOS has no ARK dedicated server; the UI shows why instead of offering it.
-- Survival Ascended's command line (`-mods=`, `-ClusterDirOverride`) and its log marker are from public documentation and may need adjusting after a first real run.
+- Survival Ascended's command line (`-mods=`, `-ClusterDirOverride`) and its log marker are from memory, unchecked, and may need adjusting after a first real run.
 - The screens were run in a browser against a mock backend (made-up data) on Windows. They were not run inside Tauri with the real backend, and not on Linux or macOS webviews.
 - Unit tests live in the crate (`cargo test -p nodexity-ark`, 35 tests): ini round trip keeping comments and unknown keys, launch line, RCON packets and a fake RCON server, SteamCMD output parsing and a fake SteamCMD run, backup names, create, restore and prune, settings validation.
+
+## 6. Uncommitted shared files
+
+`rust/Cargo.toml` (workspace members already list `crates/ark`) and `rust/Cargo.lock` are shared with the launcher work and were left uncommitted by this part. A clean checkout of HEAD has no `nodexity-ark` member until those are committed.
+
+## 7. Shared items used from other crates
+
+None. `crates/ark` has no dependency on `nodexity_core`, and `ui/src/ark` imports only from itself (`super::`) and the shared CSS class names listed in the style notes. Nothing refers to `App/ARK/`.
+
+## 8. Known gaps
+
+- Ini files saved as UTF-16 (a byte-order mark) are refused rather than overwritten: the settings screen, the raw editor and starting an ASE server say the file could not be read. Not tested with a real file; decoding UTF-16 is the follow-up.
+- A single failed remote-console connection during stop means a kill after a few seconds, without a save.

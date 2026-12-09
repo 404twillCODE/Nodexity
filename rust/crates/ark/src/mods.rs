@@ -11,7 +11,7 @@ pub fn parse_ids(text: &str) -> Vec<String> {
             take_digits(&word[i + 3..])
         } else if word.contains("://") || word.contains('/') {
             // Other links: the last all-number path piece (CurseForge pages end with a name, so none).
-            word.split(['/', '?', '&']).filter(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())).next_back().map(str::to_string).unwrap_or_default()
+            word.split(['/', '?', '&']).rfind(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())).map(str::to_string).unwrap_or_default()
         } else if word.chars().all(|c| c.is_ascii_digit()) {
             word.to_string()
         } else {

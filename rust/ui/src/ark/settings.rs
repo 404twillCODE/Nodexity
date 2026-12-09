@@ -106,11 +106,14 @@ pub fn Settings(id: String) -> impl IntoView {
     let items = RwSignal::new(Vec::<Item>::new());
     let edits = RwSignal::new(Map::<String, Value>::new());
     let group = RwSignal::new("Rates".to_string());
-    let reload = move || spawn_local(async move {
-        if let Ok(v) = rpc("settings", json!({ "id": id.get_value() })).await {
-            if let Ok(list) = serde_json::from_value::<Vec<Item>>(v["items"].clone()) { items.set(list); }
-        }
-    });
+    let reload = move || {
+        let Some(idv) = id.try_get_value() else { return };
+        spawn_local(async move {
+            if let Ok(v) = rpc("settings", json!({ "id": idv })).await {
+                if let Ok(list) = serde_json::from_value::<Vec<Item>>(v["items"].clone()) { let _ = items.try_set(list); }
+            }
+        });
+    };
     reload();
     let groups = move || {
         let mut g: Vec<String> = vec![];
@@ -122,7 +125,7 @@ pub fn Settings(id: String) -> impl IntoView {
         if changes.is_empty() { return; }
         spawn_local(async move {
             match rpc("settings_set", json!({ "id": id.get_value(), "changes": changes })).await {
-                Ok(_) => { edits.set(Map::new()); reload(); ark.say("Saved", false); }
+                Ok(_) => { let _ = edits.try_set(Map::new()); reload(); ark.say("Saved", false); }
                 Err(e) => ark.say(e, true),
             }
         });
@@ -135,7 +138,7 @@ pub fn Settings(id: String) -> impl IntoView {
         file.set(f.to_string());
         spawn_local(async move {
             match rpc("ini_get", json!({ "id": id.get_value(), "file": f })).await {
-                Ok(v) => body.set(Some(v["text"].as_str().unwrap_or("").to_string())),
+                Ok(v) => { let _ = body.try_set(Some(v["text"].as_str().unwrap_or("").to_string())); }
                 Err(e) => ark.say(e, true),
             }
         });

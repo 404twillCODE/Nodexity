@@ -16,17 +16,18 @@ pub fn Mods(id: String) -> impl IntoView {
     let add = move || {
         let text = paste.get_untracked();
         if text.trim().is_empty() { return; }
+        let idv = id.get_value();
+        let mut list = me().launch.mods;
         spawn_local(async move {
             match rpc("mods_parse", json!({ "text": text })).await {
                 Ok(v) => {
                     let found: Vec<String> = v["ids"].as_array().cloned().unwrap_or_default().iter().filter_map(|x| x.as_str().map(String::from)).collect();
                     if found.is_empty() { ark.say("No mod numbers found in that. Paste ids or links.", true); return; }
-                    let mut list = me().launch.mods;
                     let before = list.len();
                     for f in found { if !list.contains(&f) { list.push(f); } }
                     let added = list.len() - before;
-                    paste.set(String::new());
-                    save(list);
+                    let _ = paste.try_set(String::new());
+                    ark.act("update", json!({ "id": idv, "mods": list }), None);
                     ark.say(format!("Added {added} mod{}", if added == 1 { "" } else { "s" }), false);
                 }
                 Err(e) => ark.say(e, true),

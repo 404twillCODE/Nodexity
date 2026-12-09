@@ -1,7 +1,7 @@
 //! Backups of a server's saves and settings, as zip files that name themselves.
 use chrono::{DateTime, Local, NaiveDateTime, TimeZone};
 use std::fs;
-use std::io::{Read, Write};
+
 use std::path::{Path, PathBuf};
 
 /// `<server>_20260102-030405[_label].zip`. The label is made safe for a file name.
@@ -46,7 +46,7 @@ pub fn list(dir: &Path, server_id: &str) -> Vec<BackupInfo> {
 
 fn add_dir(zip: &mut zip::ZipWriter<fs::File>, base: &Path, dir: &Path, prefix: &str) -> Result<u64, String> {
     let mut count = 0;
-    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(true);
     for entry in fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
         let path = entry.path();
         let rel = path.strip_prefix(base).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
@@ -55,12 +55,10 @@ fn add_dir(zip: &mut zip::ZipWriter<fs::File>, base: &Path, dir: &Path, prefix: 
             count += add_dir(zip, base, &path, prefix)?;
         } else if let Ok(mut f) = fs::File::open(&path) {
             // A save being written right now can fail to open; skipping beats failing the backup.
-            let mut data = Vec::new();
-            if f.read_to_end(&mut data).is_ok() {
-                zip.start_file(name, opts).map_err(|e| e.to_string())?;
-                zip.write_all(&data).map_err(|e| e.to_string())?;
-                count += 1;
-            }
+            // Streamed, so a multi-GB world never has to fit in memory.
+            zip.start_file(name, opts).map_err(|e| e.to_string())?;
+            std::io::copy(&mut f, zip).map_err(|e| e.to_string())?;
+            count += 1;
         }
     }
     Ok(count)
@@ -73,11 +71,18 @@ pub fn create(server_id: &str, saves: &Path, config: &Path, dest_dir: &Path, lab
     let target = dest_dir.join(&name);
     let tmp = dest_dir.join(format!("{name}.part"));
     let file = fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipWriter::new(file);
-    let mut count = 0;
-    if saves.is_dir() { count += add_dir(&mut zip, saves, saves, "saves")?; }
-    if config.is_dir() { count += add_dir(&mut zip, config, config, "config")?; }
-    zip.finish().map_err(|e| e.to_string())?;
+    let built = (|| -> Result<u64, String> {
+        let mut zip = zip::ZipWriter::new(file);
+        let mut count = 0;
+        if saves.is_dir() { count += add_dir(&mut zip, saves, saves, "saves")?; }
+        if config.is_dir() { count += add_dir(&mut zip, config, config, "config")?; }
+        zip.finish().map_err(|e| e.to_string())?;
+        Ok(count)
+    })();
+    let count = match built {
+        Ok(c) => c,
+        Err(e) => { let _ = fs::remove_file(&tmp); return Err(e); }
+    };
     if count == 0 {
         let _ = fs::remove_file(&tmp);
         return Err("There is nothing to back up yet: the server has not saved a world.".into());
@@ -87,38 +92,76 @@ pub fn create(server_id: &str, saves: &Path, config: &Path, dest_dir: &Path, lab
 }
 
 /// Puts a backup's files back. The caller has already backed up the current state.
+/// Everything is unpacked beside the target first and swapped in afterwards, so a damaged zip
+/// or a full disk leaves the current files alone.
 pub fn restore(zip_path: &Path, saves: &Path, config: &Path) -> Result<(), String> {
     let file = fs::File::open(zip_path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|_| "That backup file is damaged.".to_string())?;
-    // Read everything first, so a broken zip leaves the current files alone.
-    let mut items: Vec<(PathBuf, Vec<u8>)> = Vec::new();
-    let mut replace_saves = false;
-    let mut replace_config = false;
-    for i in 0..zip.len() {
-        let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
-        if f.is_dir() { continue; }
-        let Some(rel) = f.enclosed_name() else { continue };
-        let mut parts = rel.components();
-        let (root, rest): (String, PathBuf) = match parts.next() {
-            Some(c) => (c.as_os_str().to_string_lossy().into_owned(), parts.as_path().to_path_buf()),
-            None => continue,
-        };
-        let base = match root.as_str() {
-            "saves" => { replace_saves = true; saves }
-            "config" => { replace_config = true; config }
-            _ => continue,
-        };
-        let mut data = Vec::new();
-        f.read_to_end(&mut data).map_err(|_| "That backup file is damaged.".to_string())?;
-        items.push((base.join(rest), data));
+    let stage = |t: &Path| -> PathBuf { let mut n = t.file_name().unwrap_or_default().to_os_string(); n.push(".restoring"); t.with_file_name(n) };
+    let (stage_saves, stage_config) = (stage(saves), stage(config));
+    let _ = fs::remove_dir_all(&stage_saves);
+    let _ = fs::remove_dir_all(&stage_config);
+    let mut got = (false, false);
+    let result = (|| -> Result<(), String> {
+        for i in 0..zip.len() {
+            let mut f = zip.by_index(i).map_err(|_| "That backup file is damaged.".to_string())?;
+            if f.is_dir() { continue; }
+            let Some(rel) = f.enclosed_name() else { continue };
+            let mut parts = rel.components();
+            let Some(root) = parts.next().map(|c| c.as_os_str().to_string_lossy().into_owned()) else { continue };
+            let base = match root.as_str() {
+                "saves" => { got.0 = true; &stage_saves }
+                "config" => { got.1 = true; &stage_config }
+                _ => continue,
+            };
+            let out = base.join(parts.as_path());
+            if let Some(p) = out.parent() { fs::create_dir_all(p).map_err(|e| e.to_string())?; }
+            let mut o = fs::File::create(&out).map_err(|e| e.to_string())?;
+            std::io::copy(&mut f, &mut o).map_err(|_| "That backup file is damaged.".to_string())?;
+        }
+        if !got.0 && !got.1 { return Err("That backup has no files in it.".into()); }
+        Ok(())
+    })();
+    if let Err(e) = result {
+        let _ = fs::remove_dir_all(&stage_saves);
+        let _ = fs::remove_dir_all(&stage_config);
+        return Err(e);
     }
-    if items.is_empty() { return Err("That backup has no files in it.".into()); }
-    if replace_saves && saves.is_dir() { fs::remove_dir_all(saves).map_err(|e| e.to_string())?; }
-    if replace_config && config.is_dir() { fs::remove_dir_all(config).map_err(|e| e.to_string())?; }
-    for (path, data) in items {
-        if let Some(p) = path.parent() { fs::create_dir_all(p).map_err(|e| e.to_string())?; }
-        fs::write(&path, data).map_err(|e| e.to_string())?;
+    let jobs: Vec<(&Path, &PathBuf, PathBuf)> = [(got.0, saves, &stage_saves), (got.1, config, &stage_config)]
+        .into_iter().filter(|j| j.0).map(|(_, t, s)| {
+            let mut n = t.file_name().unwrap_or_default().to_os_string();
+            n.push(".old");
+            (t, s, t.with_file_name(n))
+        }).collect();
+    let cleanup = || { for j in &jobs { let _ = fs::remove_dir_all(j.1); } };
+    // Phase 1: move what is there aside. A leftover `.old` is a world only when its target is gone.
+    let mut moved: Vec<usize> = Vec::new();
+    for (i, (target, _, old)) in jobs.iter().enumerate() {
+        if old.exists() {
+            if target.exists() { let _ = fs::remove_dir_all(old); } else { let _ = fs::rename(old, target); }
+        }
+        if target.exists() {
+            if let Err(e) = fs::rename(target, old) {
+                for &m in &moved { let _ = fs::rename(&jobs[m].2, jobs[m].0); }
+                cleanup();
+                return Err(format!("Could not move the current files aside: {e}. Nothing was changed."));
+            }
+            moved.push(i);
+        }
     }
+    // Phase 2: put the restored files in place; on any failure put everything back.
+    let mut placed: Vec<usize> = Vec::new();
+    for (i, (target, staged, _)) in jobs.iter().enumerate() {
+        let r = match target.parent() { Some(p) => fs::create_dir_all(p), None => Ok(()) }.and_then(|_| fs::rename(staged, target));
+        if let Err(e) = r {
+            for &p in &placed { let _ = fs::rename(jobs[p].0, jobs[p].1); }
+            for &m in &moved { let _ = fs::rename(&jobs[m].2, jobs[m].0); }
+            cleanup();
+            return Err(format!("Could not put the backup in place: {e}. The old files were put back."));
+        }
+        placed.push(i);
+    }
+    for (_, _, old) in &jobs { let _ = fs::remove_dir_all(old); }
     Ok(())
 }
 

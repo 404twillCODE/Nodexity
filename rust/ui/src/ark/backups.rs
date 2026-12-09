@@ -24,12 +24,17 @@ pub fn Backups(id: String) -> impl IntoView {
     let label = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let sure = RwSignal::new(None::<String>);
-    let reload = move || spawn_local(async move {
-        if let Ok(v) = rpc("backups", json!({ "id": id.get_value() })).await {
-            if let Ok(list) = serde_json::from_value::<Vec<Entry>>(v["items"].clone()) { if items.with_untracked(|o| *o != list) { items.set(list); } }
-            folder.set(v["folder"].as_str().unwrap_or("").to_string());
-        }
-    });
+    let reload = move || {
+        let Some(idv) = id.try_get_value() else { return };
+        spawn_local(async move {
+            if let Ok(v) = rpc("backups", json!({ "id": idv })).await {
+                if let Ok(list) = serde_json::from_value::<Vec<Entry>>(v["items"].clone()) {
+                    if items.try_with_untracked(|o| *o != list) == Some(true) { let _ = items.try_set(list); }
+                }
+                let _ = folder.try_set(v["folder"].as_str().unwrap_or("").to_string());
+            }
+        });
+    };
     every(5000, move || async move { reload(); });
     let running = move || matches!(me().status.as_str(), "running" | "starting" | "stopping");
     let make = move || {
@@ -37,15 +42,15 @@ pub fn Backups(id: String) -> impl IntoView {
         spawn_local(async move {
             let l = label.get_untracked();
             match rpc("backup_create", json!({ "id": id.get_value(), "label": l })).await {
-                Ok(_) => { label.set(String::new()); ark.say("Backup saved", false); reload(); }
+                Ok(_) => { let _ = label.try_set(String::new()); ark.say("Backup saved", false); reload(); }
                 Err(e) => ark.say(e, true),
             }
-            busy.set(false);
+            let _ = busy.try_set(false);
         });
     };
     let restore = move |file: String| spawn_local(async move {
         match rpc("backup_restore", json!({ "id": id.get_value(), "file": file })).await {
-            Ok(_) => { sure.set(None); ark.say("Restored. The world you had was saved as a backup first.", false); reload(); }
+            Ok(_) => { let _ = sure.try_set(None); ark.say("Restored. The world you had was saved as a backup first.", false); reload(); }
             Err(e) => ark.say(e, true),
         }
     });

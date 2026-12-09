@@ -97,7 +97,7 @@ pub const DEFS: &[Def] = &[
     d(GUS, SS, "Rules", "AutoSavePeriodMinutes", "Autosave every (minutes)", Kind::Float, "15.0", Some(1.0), Some(1440.0), "How often the world is saved."),
     d(GUS, SS, "Rules", "KickIdlePlayersPeriod", "Kick idle after (seconds)", Kind::Float, "3600.0", Some(0.0), Some(86400.0), "0 never kicks."),
     d(GUS, SS, "Rules", "DifficultyOffset", "Difficulty", Kind::Float, "1.0", Some(0.0), Some(1.0), "0 to 1; higher spawns tougher wild dinos."),
-    d(GUS, SS, "Rules", "OverrideOfficialDifficulty", "Max dino level (difficulty override)", Kind::Float, "5.0", Some(0.0), Some(30.0), "5 means level 150 wild dinos."),
+    d(GUS, SS, "Rules", "OverrideOfficialDifficulty", "Max dino level (difficulty override)", Kind::Float, "0.0", Some(0.0), Some(30.0), "0 leaves it to the game; 5 gives level 150 wild dinos."),
     // Breeding
     d(GAME, GM, "Breeding", "MatingIntervalMultiplier", "Mating interval", Kind::Float, "1.0", MULT.0, Some(1000.0), "Lower means more often."),
     d(GAME, GM, "Breeding", "EggHatchSpeedMultiplier", "Egg hatch speed", Kind::Float, "1.0", MULT.0, Some(1000.0), "Higher hatches faster."),
@@ -165,12 +165,11 @@ pub fn current(def: &Def, ini: &Ini) -> (String, bool) {
     }
 }
 
-/// Writes a checked value. A value equal to the default is removed from the file, so the file
-/// stays short and the game's own default keeps applying.
+/// Writes a checked value, always explicitly (a table default that is slightly off must never
+/// drop what the user typed). An empty text removes the line.
 pub fn apply(ini: &mut Ini, def: &Def, value: &str) -> Result<(), String> {
     let v = normalize(def, value)?;
-    let is_default = def.kind != Kind::Text && normalize(def, def.default).as_deref() == Ok(v.as_str());
-    if is_default || (def.kind == Kind::Text && v.is_empty()) {
+    if def.kind == Kind::Text && v.is_empty() {
         ini.remove(def.section, def.key);
     } else {
         ini.set(def.section, def.key, &v);
@@ -208,13 +207,13 @@ mod tests {
     }
 
     #[test]
-    fn apply_adds_changes_and_drops_defaults() {
+    fn apply_writes_values_explicitly() {
         let mut ini = Ini::parse("[ServerSettings]\n; note\nXPMultiplier=4.0\nUnknown=1\n");
         apply(&mut ini, find("TamingSpeedMultiplier").unwrap(), "3").unwrap();
         assert_eq!(ini.get("ServerSettings", "TamingSpeedMultiplier"), Some("3.0"));
         apply(&mut ini, find("XPMultiplier").unwrap(), "1").unwrap();
-        assert_eq!(ini.get("ServerSettings", "XPMultiplier"), None);
-        assert_eq!(current(find("XPMultiplier").unwrap(), &ini), ("1.0".into(), false));
+        assert_eq!(ini.get("ServerSettings", "XPMultiplier"), Some("1.0"));
+        assert_eq!(current(find("Message").unwrap(), &ini), ("".into(), false));
         let out = ini.render();
         assert!(out.contains("; note") && out.contains("Unknown=1"));
         assert!(apply(&mut ini, find("XPMultiplier").unwrap(), "x").is_err());

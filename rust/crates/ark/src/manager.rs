@@ -12,7 +12,7 @@ use crate::steamcmd::{self, Event};
 use crate::store::{self, Server};
 use chrono::Local;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,6 +29,7 @@ struct Rt {
     ready: bool,
     stopping: bool,
     log_from: u64,
+    last_probe: Instant,
 }
 
 #[derive(Default)]
@@ -54,6 +55,10 @@ struct Inner {
     runtime: Mutex<HashMap<String, Rt>>,
     installs: Mutex<HashMap<String, Arc<Install>>>,
     errors: Mutex<HashMap<String, String>>,
+    /// Servers with a restart waiting to start them again; stop, kill and quit cancel it.
+    restarting: Mutex<HashSet<String>>,
+    /// Servers whose backup is being restored; they must not start meanwhile.
+    restoring: Mutex<HashSet<String>>,
     sys: Mutex<System>,
 }
 
@@ -67,6 +72,16 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn text<E: std::fmt::Display>(e: E) -> String { e.to_string() }
+
+/// A missing file is an empty one. Anything else (not UTF-8, locked) is an error, so a file
+/// that cannot be read is never rewritten from nothing.
+fn read_text(path: &Path) -> Result<String, String> {
+    match std::fs::read_to_string(path) {
+        Ok(t) => Ok(t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(format!("Could not read {}: {e}. Nodexity did not change it.", path.display())),
+    }
+}
 
 fn write_atomic(path: &Path, data: &str) -> Result<(), String> {
     if let Some(p) = path.parent() { std::fs::create_dir_all(p).map_err(text)?; }
@@ -83,7 +98,7 @@ impl Ark {
         let servers = store::load(&root.join("servers.json"));
         let ark = Ark { inner: Arc::new(Inner {
             root, servers: Mutex::new(servers), runtime: Mutex::new(HashMap::new()), installs: Mutex::new(HashMap::new()),
-            errors: Mutex::new(HashMap::new()), sys: Mutex::new(System::new()),
+            errors: Mutex::new(HashMap::new()), restarting: Mutex::new(HashSet::new()), restoring: Mutex::new(HashSet::new()), sys: Mutex::new(System::new()),
         }) };
         ark.adopt_running();
         ark
@@ -275,7 +290,9 @@ impl Ark {
         if self.is_alive(id) { return Err("Stop the server before updating it.".into()); }
         if self.installing(id) { return Err("It is already installing.".into()); }
         let report = machine::preflight(server.game(), &server.dir());
-        if report["canInstall"] != true {
+        // An update only needs room for what changed; a first install needs the whole game.
+        let enough = if server.installed { report["freeDiskGb"].as_u64().is_none_or(|f| f >= 8) } else { report["canInstall"] == true };
+        if !enough {
             let why = report["issues"].as_array().and_then(|a| a.iter().find(|i| i["level"] == "bad"))
                 .and_then(|i| i["text"].as_str()).unwrap_or("This computer cannot install it.");
             return Err(why.to_string());
@@ -313,7 +330,7 @@ impl Ark {
         // An update of a server that has saves gets a backup first.
         if server.installed && server.saves_dir().is_dir() {
             lock(&state.data).phase = "Backing up before the update".into();
-            let _ = backup::create(id, &server.saves_dir(), &server.config_dir(), &self.backups_dir(id), Some("before-update"), Local::now());
+            safety_backup(self, id, server, "before-update")?;
         }
         std::fs::create_dir_all(server.dir()).map_err(text)?;
         let args = steamcmd::install_args(&server.dir(), server.game().app_id());
@@ -351,7 +368,7 @@ impl Ark {
             let exe = s.exe();
             if !s.installed || rt.contains_key(&s.id) { continue; }
             if let Some(p) = sys.processes().values().find(|p| p.exe().is_some_and(|e| e == exe)) {
-                rt.insert(s.id.clone(), Rt { pid: p.pid().as_u32(), child: None, ready: true, stopping: false, log_from: 0 });
+                rt.insert(s.id.clone(), Rt { pid: p.pid().as_u32(), child: None, ready: true, stopping: false, log_from: 0, last_probe: Instant::now() });
             }
         }
     }
@@ -383,14 +400,26 @@ impl Ark {
         let Ok(server) = self.server(id) else { return "stopped" };
         if self.installing(id) { return "installing"; }
         if !self.is_alive(id) { return if server.installed { "stopped" } else { "not-installed" }; }
-        let mut rt = lock(&self.inner.runtime);
-        let Some(r) = rt.get_mut(id) else { return "stopped" };
-        if r.stopping { return "stopping"; }
-        if !r.ready {
-            let (lines, _) = logs::read_from(&server.log_file(), Some(r.log_from));
-            if lines.iter().any(|l| l.text.contains(READY_MARKER)) { r.ready = true; }
+        let (stopping, ready, from, probe_due, pid) = {
+            let rt = lock(&self.inner.runtime);
+            let Some(r) = rt.get(id) else { return "stopped" };
+            (r.stopping, r.ready, r.log_from, r.last_probe.elapsed() > Duration::from_secs(10), r.pid)
+        };
+        if stopping { return "stopping"; }
+        if ready { return "running"; }
+        // Ready when the log says so, or when the remote console answers. No lock is held while reading.
+        let (lines, next) = logs::read_from(&server.log_file(), Some(from));
+        let mut now_ready = lines.iter().any(|l| l.text.contains(READY_MARKER));
+        let probed = !now_ready && probe_due && server.launch.rcon_enabled;
+        if probed {
+            now_ready = Rcon::connect("127.0.0.1", server.launch.rcon_port, &server.launch.admin_password, Duration::from_secs(1)).is_ok();
         }
-        if r.ready { "running" } else { "starting" }
+        if let Some(r) = lock(&self.inner.runtime).get_mut(id).filter(|r| r.pid == pid) {
+            r.log_from = next;
+            if now_ready { r.ready = true; }
+            if probed { r.last_probe = Instant::now(); }
+        }
+        if now_ready { "running" } else { "starting" }
     }
 
     pub fn start(&self, id: &str) -> Result<(), String> {
@@ -399,6 +428,7 @@ impl Ark {
         if self.installing(id) { return Err("It is still installing.".into()); }
         if !server.installed || !server.exe().exists() { return Err("The server is not installed yet. Install it first.".into()); }
         if self.is_alive(id) { return Err("It is already running.".into()); }
+        if lock(&self.inner.restoring).contains(id) { return Err("A backup is being restored. Try again in a moment.".into()); }
         server.launch.validate()?;
         let l = &server.launch;
         for (port, what) in [(l.port, "game"), (l.port + 1, "game (raw)"), (l.query_port, "query")] {
@@ -423,7 +453,7 @@ impl Ark {
         cmd.args(l.args());
         let child = cmd.spawn().map_err(|e| format!("The server would not start: {e}"))?;
         lock(&self.inner.errors).remove(id);
-        lock(&self.inner.runtime).insert(id.to_string(), Rt { pid: child.id(), child: Some(child), ready: false, stopping: false, log_from });
+        lock(&self.inner.runtime).insert(id.to_string(), Rt { pid: child.id(), child: Some(child), ready: false, stopping: false, log_from, last_probe: Instant::now() });
         Ok(())
     }
 
@@ -432,7 +462,7 @@ impl Ark {
         std::fs::create_dir_all(server.config_dir()).map_err(text)?;
         if server.game() == Game::Ase {
             let path = server.config_dir().join(File::GameUserSettings.file_name());
-            let mut ini = Ini::parse(&std::fs::read_to_string(&path).unwrap_or_default());
+            let mut ini = Ini::parse(&read_text(&path)?);
             if server.launch.mods.is_empty() {
                 ini.remove("ServerSettings", "ActiveMods");
             } else {
@@ -461,37 +491,50 @@ impl Ark {
         Ok(parse_players(&self.command(id, "ListPlayers")?))
     }
 
-    /// Saves and shuts the server down in the background; kills it if it will not leave.
+    /// Marks a running server as stopping. False when it is not running or already stopping.
+    fn begin_stop(&self, id: &str) -> Option<u32> {
+        if !self.is_alive(id) { return None; }
+        let mut rt = lock(&self.inner.runtime);
+        match rt.get_mut(id) {
+            Some(r) if !r.stopping => { r.stopping = true; Some(r.pid) }
+            _ => None,
+        }
+    }
+
+    fn alive_pid(&self, id: &str, pid: u32) -> bool {
+        lock(&self.inner.runtime).get(id).is_some_and(|r| r.pid == pid) && self.is_alive(id)
+    }
+
+    /// Saves, asks the game to exit, waits, and kills it only if it will not leave. Tied to the
+    /// process that was running when it began, so a server started meanwhile is never touched.
+    fn stop_blocking(&self, id: &str, server: &Server, pid: u32) {
+        let mut connected = false;
+        if let Ok(mut r) = self.rcon(server) {
+            connected = true;
+            let _ = r.exec("SaveWorld");
+            let _ = r.exec("DoExit"); // the game may close the connection before it answers
+        }
+        let deadline = Instant::now() + Duration::from_secs(if connected { 120 } else { 3 });
+        while Instant::now() < deadline && self.alive_pid(id, pid) { std::thread::sleep(Duration::from_millis(500)); }
+        if self.alive_pid(id, pid) { self.kill_now(id, Some(pid)); }
+        let mut rt = lock(&self.inner.runtime);
+        if rt.get(id).is_some_and(|r| r.pid == pid) { rt.remove(id); }
+    }
+
     pub fn stop(&self, id: &str) -> Result<(), String> {
         let server = self.server(id)?;
-        if !self.is_alive(id) { return Ok(()); }
-        let ready = {
-            let mut rt = lock(&self.inner.runtime);
-            let Some(r) = rt.get_mut(id) else { return Ok(()) };
-            if r.stopping { return Ok(()); }
-            r.stopping = true;
-            r.ready
-        };
+        lock(&self.inner.restarting).remove(id);
+        let Some(pid) = self.begin_stop(id) else { return Ok(()) };
         let this = self.clone();
         let id = id.to_string();
-        std::thread::spawn(move || {
-            if ready {
-                if let Ok(mut r) = this.rcon(&server) {
-                    let _ = r.exec("SaveWorld");
-                    let _ = r.exec("DoExit");
-                }
-            }
-            let deadline = Instant::now() + Duration::from_secs(if ready { 120 } else { 2 });
-            while Instant::now() < deadline && this.is_alive(&id) { std::thread::sleep(Duration::from_millis(500)); }
-            if this.is_alive(&id) { this.kill_now(&id); }
-            lock(&this.inner.runtime).remove(&id);
-        });
+        std::thread::spawn(move || this.stop_blocking(&id, &server, pid));
         Ok(())
     }
 
-    fn kill_now(&self, id: &str) {
+    fn kill_now(&self, id: &str, only_pid: Option<u32>) {
         let mut rt = lock(&self.inner.runtime);
         let Some(r) = rt.get_mut(id) else { return };
+        if only_pid.is_some_and(|p| p != r.pid) { return; }
         let pid = r.pid;
         match r.child.as_mut() {
             Some(c) => {
@@ -512,17 +555,22 @@ impl Ark {
     }
 
     pub fn kill(&self, id: &str) -> Result<(), String> {
-        self.kill_now(id);
+        lock(&self.inner.restarting).remove(id);
+        self.kill_now(id, None);
         Ok(())
     }
 
+    /// Stop, then start again, all in one background job.
     pub fn restart(&self, id: &str) -> Result<(), String> {
         if !self.is_alive(id) { return self.start(id); }
-        self.stop(id)?;
+        let server = self.server(id)?;
+        let Some(pid) = self.begin_stop(id) else { return Ok(()) };
+        lock(&self.inner.restarting).insert(id.to_string());
         let this = self.clone();
         let id = id.to_string();
         std::thread::spawn(move || {
-            while this.is_alive(&id) { std::thread::sleep(Duration::from_millis(500)); }
+            this.stop_blocking(&id, &server, pid);
+            if !lock(&this.inner.restarting).remove(&id) { return; } // stopped or killed meanwhile
             if let Err(e) = this.start(&id) { lock(&this.inner.errors).insert(id, e); }
         });
         Ok(())
@@ -530,6 +578,7 @@ impl Ark {
 
     /// For when the app closes: save and stop every running server, waiting for them.
     pub fn stop_all(&self) {
+        lock(&self.inner.restarting).clear();
         let ids: Vec<String> = self.servers().into_iter().map(|s| s.id).filter(|id| self.is_alive(id)).collect();
         for id in &ids { let _ = self.stop(id); }
         let deadline = Instant::now() + Duration::from_secs(130);
@@ -568,8 +617,8 @@ impl Ark {
 
     fn ini_path(&self, server: &Server, file: File) -> PathBuf { server.config_dir().join(file.file_name()) }
 
-    fn read_ini(&self, server: &Server, file: File) -> Ini {
-        Ini::parse(&std::fs::read_to_string(self.ini_path(server, file)).unwrap_or_default())
+    fn read_ini(&self, server: &Server, file: File) -> Result<Ini, String> {
+        Ok(Ini::parse(&read_text(&self.ini_path(server, file))?))
     }
 
     fn write_ini(&self, server: &Server, file: File, ini: &Ini) -> Result<(), String> {
@@ -585,7 +634,7 @@ impl Ark {
 
     pub fn settings(&self, id: &str) -> Result<Value, String> {
         let server = self.server(id)?;
-        let (gus, game) = (self.read_ini(&server, File::GameUserSettings), self.read_ini(&server, File::Game));
+        let (gus, game) = (self.read_ini(&server, File::GameUserSettings)?, self.read_ini(&server, File::Game)?);
         let items: Vec<Value> = settings::DEFS.iter().map(|d| {
             let ini = if d.file == File::Game { &game } else { &gus };
             let (value, set) = settings::current(d, ini);
@@ -600,7 +649,7 @@ impl Ark {
     pub fn settings_set(&self, id: &str, changes: &Value) -> Result<(), String> {
         let server = self.server(id)?;
         let map = changes.as_object().ok_or("Nothing to change.")?;
-        let (mut gus, mut game) = (self.read_ini(&server, File::GameUserSettings), self.read_ini(&server, File::Game));
+        let (mut gus, mut game) = (self.read_ini(&server, File::GameUserSettings)?, self.read_ini(&server, File::Game)?);
         let (mut touch_gus, mut touch_game) = (false, false);
         for (key, value) in map {
             let def = settings::find(key).ok_or_else(|| format!("Unknown setting {key}."))?;
@@ -621,7 +670,7 @@ impl Ark {
     pub fn ini_get(&self, id: &str, file: &str) -> Result<String, String> {
         let server = self.server(id)?;
         let file = File::parse(file).ok_or("Unknown file.")?;
-        Ok(std::fs::read_to_string(self.ini_path(&server, file)).unwrap_or_default())
+        read_text(&self.ini_path(&server, file))
     }
 
     pub fn ini_put(&self, id: &str, file: &str, body: &str) -> Result<(), String> {
@@ -662,8 +711,12 @@ impl Ark {
         if self.is_alive(id) { return Err("Stop the server before restoring a backup.".into()); }
         let path = self.backup_file(id, file)?;
         // Keep what is there now, in case this was a mistake.
-        let _ = backup::create(id, &server.saves_dir(), &server.config_dir(), &self.backups_dir(id), Some("before-restore"), Local::now());
-        backup::restore(&path, &server.saves_dir(), &server.config_dir())
+        if !lock(&self.inner.restoring).insert(id.to_string()) { return Err("A restore is already running.".into()); }
+        let result = safety_backup(self, id, &server, "before-restore")
+            .map_err(|e| format!("{e} Nothing was changed."))
+            .and_then(|_| backup::restore(&path, &server.saves_dir(), &server.config_dir()));
+        lock(&self.inner.restoring).remove(id);
+        result
     }
 
     pub fn backup_delete(&self, id: &str, file: &str) -> Result<(), String> {
@@ -708,6 +761,15 @@ impl Ark {
         }
         json!(map.iter().map(|(id, v)| json!({ "id": id, "dir": self.root().join("clusters").join(id), "game": v[0].game().id(),
             "servers": v.iter().map(|s| json!({ "id": s.id, "name": s.name })).collect::<Vec<_>>() })).collect::<Vec<_>>())
+    }
+}
+
+/// Backs up before something that replaces files. Nothing to back up is fine; a failure is not.
+fn safety_backup(ark: &Ark, id: &str, server: &Server, label: &str) -> Result<(), String> {
+    match backup::create(id, &server.saves_dir(), &server.config_dir(), &ark.backups_dir(id), Some(label), Local::now()) {
+        Ok(_) => Ok(()),
+        Err(e) if e.starts_with("There is nothing") => Ok(()),
+        Err(e) => Err(format!("Could not back up the current world first: {e}")),
     }
 }
 

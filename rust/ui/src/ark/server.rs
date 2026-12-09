@@ -149,7 +149,7 @@ fn InstallCard(id: String) -> impl IntoView {
     let me = move || id.with_value(|id| ark.server(id)).unwrap_or_default();
     let state = RwSignal::new(Value::Null);
     every(1000, move || async move {
-        if let Ok(v) = rpc("install_state", json!({ "id": id.get_value() })).await { state.set(v); }
+        if let Ok(v) = rpc("install_state", json!({ "id": id.get_value() })).await { let _ = state.try_set(v); }
     });
     let installing = move || me().status == "installing";
     let pct = move || state.with(|s| s["percent"].as_f64().unwrap_or(0.0));
@@ -204,27 +204,28 @@ fn Board(id: String) -> impl IntoView {
         if let Ok(v) = rpc("stats", json!({ "id": id.get_value() })).await {
             let s = &v["stats"];
             if s["running"] == true {
-                let push = |sig: RwSignal<Vec<f32>>, x: f32| sig.update(|h| { h.push(x); if h.len() > 40 { h.remove(0); } });
+                // The page may have been left during the call, so every write is a try.
+                let push = |sig: RwSignal<Vec<f32>>, x: f32| { let _ = sig.try_update(|h| { h.push(x); if h.len() > 40 { h.remove(0); } }); };
                 push(cpu, s["cpu"].as_f64().unwrap_or(0.0) as f32);
                 push(ram, s["ramMb"].as_f64().unwrap_or(0.0) as f32);
-                uptime_s.set(s["uptime"].as_u64().unwrap_or(0));
+                let _ = uptime_s.try_set(s["uptime"].as_u64().unwrap_or(0));
             }
         }
     });
     every(6000, move || async move {
         if me().status != "running" { if !people.with_untracked(|p| p.is_empty()) { people.set(vec![]); } return; }
         match rpc("players", json!({ "id": id.get_value() })).await {
-            Ok(v) => people.set(v["players"].as_array().cloned().unwrap_or_default().iter()
-                .map(|p| Person { name: p["name"].as_str().unwrap_or("").into(), id: p["id"].as_str().unwrap_or("").into() }).collect()),
+            Ok(v) => { let _ = people.try_set(v["players"].as_array().cloned().unwrap_or_default().iter()
+                .map(|p| Person { name: p["name"].as_str().unwrap_or("").into(), id: p["id"].as_str().unwrap_or("").into() }).collect()); }
             Err(_) => {}
         }
     });
     every(1500, move || async move {
         if let Ok(v) = rpc("logs", json!({ "id": id.get_value(), "offset": offset.get_untracked() })).await {
-            if let Some(next) = v["offset"].as_u64() { offset.set(Some(next)); }
+            if let Some(next) = v["offset"].as_u64() { let _ = offset.try_set(Some(next)); }
             let fresh: Vec<LogLine> = serde_json::from_value(v["lines"].clone()).unwrap_or_default();
             if !fresh.is_empty() {
-                lines.update(|l| { l.extend(fresh); let n = l.len(); if n > 500 { l.drain(..n - 500); } });
+                let _ = lines.try_update(|l| { l.extend(fresh); let n = l.len(); if n > 500 { l.drain(..n - 500); } });
             }
         }
     });
@@ -288,7 +289,7 @@ fn Console(id: String, lines: RwSignal<Vec<LogLine>>) -> impl IntoView {
             if el.scroll_height() - el.scroll_top() - el.client_height() < 160 { el.set_scroll_top(el.scroll_height()); }
         }
     });
-    let push = move |kind: &str, text: String| lines.update(|l| l.push(LogLine { time: String::new(), text, kind: kind.into() }));
+    let push = move |kind: &str, text: String| { let _ = lines.try_update(|l| l.push(LogLine { time: String::new(), text, kind: kind.into() })); };
     let send = move |cmd: String| {
         let cmd = cmd.trim().to_string();
         if cmd.is_empty() { return; }

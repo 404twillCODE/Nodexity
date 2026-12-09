@@ -14,16 +14,16 @@ pub fn Network(id: String) -> impl IntoView {
     let looking = RwSignal::new(false);
     let cluster = RwSignal::new(me().launch.cluster_id.unwrap_or_default());
     spawn_local(async move {
-        if let Ok(v) = rpc("net", json!({ "id": id.get_value() })).await { info.set(v); }
+        if let Ok(v) = rpc("net", json!({ "id": id.get_value() })).await { let _ = info.try_set(v); }
     });
     let find_public = move || {
         looking.set(true);
         spawn_local(async move {
             match rpc("public_address", json!({})).await {
-                Ok(v) => public.set(v["address"].as_str().map(String::from)),
+                Ok(v) => { let _ = public.try_set(v["address"].as_str().map(String::from)); }
                 Err(e) => ark.say(e, true),
             }
-            looking.set(false);
+            let _ = looking.try_set(false);
         });
     };
     let game_port = move || me().launch.port;

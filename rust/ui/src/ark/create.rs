@@ -48,7 +48,7 @@ fn Form() -> impl IntoView {
         let (g, f) = (game.get(), folder.get());
         if g.is_empty() { return; }
         spawn_local(async move {
-            if let Ok(r) = rpc("preflight", json!({ "game": g, "dir": f })).await { report.set(r); }
+            if let Ok(r) = rpc("preflight", json!({ "game": g, "dir": f })).await { let _ = report.try_set(r); }
         });
     });
 
@@ -71,7 +71,7 @@ fn Form() -> impl IntoView {
                     if let Err(e) = super::api::rpc("install", json!({ "id": id })).await { ark.say(e, true); }
                     ark.refresh().await;
                 }
-                Err(e) => { busy.set(false); ark.say(e, true); }
+                Err(e) => { let _ = busy.try_set(false); ark.say(e, true); }
             }
         });
     };

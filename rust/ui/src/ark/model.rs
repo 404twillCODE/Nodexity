@@ -120,6 +120,8 @@ impl Ark {
 
     pub async fn refresh(self) {
         let Ok(v) = rpc("overview", json!({})).await else { return };
+        // The part may have been closed while the call was away.
+        if self.root.try_get_untracked().is_none() { return; }
         let parse = |k: &str| v.get(k).cloned().unwrap_or(Value::Null);
         if let Ok(s) = serde_json::from_value::<Vec<Srv>>(parse("servers")) {
             // Only touch the signal when something changed, so screens do not redraw for nothing.
@@ -136,11 +138,11 @@ impl Ark {
     }
 
     pub fn say(self, text: impl Into<String>, bad: bool) {
-        let n = self.counter.try_update_value(|c| { *c += 1; *c }).unwrap_or(0);
-        self.toast.set(Some(Toast { text: text.into(), bad, n }));
+        let Some(n) = self.counter.try_update_value(|c| { *c += 1; *c }) else { return };
+        let _ = self.toast.try_set(Some(Toast { text: text.into(), bad, n }));
         spawn_local(async move {
             sleep(if bad { 7000 } else { 3500 }).await;
-            if self.toast.with_untracked(|t| t.as_ref().is_some_and(|t| t.n == n)) { self.toast.set(None); }
+            if self.toast.try_with_untracked(|t| t.as_ref().is_some_and(|t| t.n == n)) == Some(true) { let _ = self.toast.try_set(None); }
         });
     }
 
