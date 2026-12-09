@@ -5,6 +5,7 @@ pub mod config;
 pub mod discord;
 pub mod files;
 pub mod nbt;
+pub mod playit;
 pub mod download;
 pub mod java;
 pub mod javaget;

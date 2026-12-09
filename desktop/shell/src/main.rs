@@ -6,6 +6,7 @@ mod selftest;
 mod discord;
 mod javacmd;
 mod parts;
+mod playit;
 mod updates;
 mod window;
 
@@ -241,6 +242,7 @@ fn main() {
         .manage(desktop::Quitting::default())
         .manage(window::Replacing::default())
         .manage(discord::Bot::default())
+        .manage(nodexity_core::playit::Agent::default())
         .manage(javacmd::Downloading::default())
         .manage(updates::Updates::default())
         .on_window_event(desktop::window_event)
@@ -291,6 +293,7 @@ fn main() {
             commands::get_modrinth_plugins,
             commands::get_modrinth_mods, smoke_enabled, smoke_report,
             selftest::selftest_log, selftest::selftest_done,
+            playit::playit_status, playit::playit_find, playit::playit_pick, playit::playit_start, playit::playit_stop,
             parts::app_parts, parts::launcher_call, parts::launcher_pick_pack, parts::ark_call
         ])
         .setup(|app| {
@@ -346,6 +349,7 @@ fn main() {
             if let tauri::RunEvent::Exit = event {
                 desktop::stop_all(app);
                 parts::stop_all(app);
+                playit::stop_all(app);
                 // Give up the one-copy lock first, or an updated copy could find us and quit.
                 tauri_plugin_single_instance::destroy(app);
                 updates::restart(app);

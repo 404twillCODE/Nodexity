@@ -2,6 +2,10 @@
 use crate::{detail::copy_text, state::{use_app, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 
+#[path = "playit_card.rs"]
+mod playit_card;
+use playit_card::PlayitCard;
+
 #[component]
 pub fn TunnelsView() -> impl IntoView {
     let app = use_app();
@@ -36,9 +40,10 @@ pub fn TunnelsView() -> impl IntoView {
                     }
                 }).collect_view()}
             </div>
+            <PlayitCard server_id=Signal::derive(move || chosen.get().or_else(|| app.servers.with(|all| all.first().map(|s| s.id.clone())))) />
             <div class="tunnels">
                 <section class="tunnel is-best">
-                    <header><h2>"playit.gg"</h2><em>"Easiest"</em></header>
+                    <header><h2>"playit.gg, by hand"</h2><em>"Easiest"</em></header>
                     <p>"Free, made for games. Friends just type the address."</p>
                     <ol>
                         <li>"Download and open the playit app."<a class="btn-primary" href="https://playit.gg/download">"Get playit"</a></li>

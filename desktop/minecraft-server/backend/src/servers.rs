@@ -168,9 +168,16 @@ pub fn update_details(store: &Store, name: &str, changes: &Value) -> Value {
     let mut patch = serde_json::Map::new();
     for key in ["icon", "color", "publicAddress"] {
         let Some(text) = changes[key].as_str().map(str::trim) else { continue };
-        if text.len() > 253 || text.chars().any(|c| c.is_whitespace() || c.is_control()) {
-            return failure("That does not look like an address. Use something like name.playit.gg:12345.");
-        }
+        let text = &*if key == "publicAddress" {
+            match crate::playit::check_address(text) {
+                Ok(clean) => clean,
+                Err(problem) => return failure(problem),
+            }
+        } else if text.len() > 253 || text.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return failure("That does not look like a valid value.");
+        } else {
+            text.to_string()
+        };
         patch.insert(key.into(), if text.is_empty() { Value::Null } else { json!(text) });
     }
     // The page shrinks the user's picture before sending it; only a small PNG is kept.

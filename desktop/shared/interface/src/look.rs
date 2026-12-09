@@ -277,11 +277,11 @@ pub fn Address(#[prop(into)] server: Signal<Option<Server>>, local: RwSignal<Opt
                 <small>"Local"</small><code>{move || local_full.get()}</code><span aria-hidden="true">"⧉"</span>
             </button>
             <div class="address-public">
-                <small>"Public address"</small>
+                <small>"Join address"</small>
                 {move || if editing.get() {
                     view! {
                         <form on:submit=move |e| { e.prevent_default(); store(); }>
-                            <input type="text" aria-label="Public address" placeholder="name.playit.gg:12345" autofocus=true
+                            <input type="text" aria-label="Join address" placeholder="name.playit.gg:12345" autofocus=true
                                 prop:value=move || draft.get() on:input=move |e| draft.set(event_target_value(&e))
                                 on:keydown=move |e| if e.key() == "Escape" { editing.set(false) } />
                             <button type="submit">"Save"</button>
@@ -294,7 +294,7 @@ pub fn Address(#[prop(into)] server: Signal<Option<Server>>, local: RwSignal<Opt
                         <div>
                             <code>{address}</code>
                             <button type="button" on:click=move |_| copy(copied.clone())>"Copy"</button>
-                            <button type="button" aria-label="Edit public address" title="Edit" on:click=move |_| edit()>"✎"</button>
+                            <button type="button" aria-label="Edit join address" title="Edit" on:click=move |_| edit()>"✎"</button>
                         </div>
                     }.into_any()
                 } else {
