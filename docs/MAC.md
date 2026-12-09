@@ -30,7 +30,7 @@ Your data lives in `~/.nodexity`. Updating keeps it.
 
 ## Hand test on a real Mac (commit 5801cc1, plus the part-window fix in 76445a7)
 
-Mac mini/MacBook with an Apple M2 Pro, macOS 27.0.1, throwaway data folder, Java 17 installed on the Mac. What was seen on screen:
+MacBook Pro with an Apple M2 Pro, macOS 27.0.1, throwaway data folder, Java 17 installed on the Mac. What was seen on screen:
 
 - `tests/mac-test.sh` passed (unit tests, screens, packaged app, self-test).
 - First run: the scan found Java 17 and listed Java 8, 17, 21 and 25 per Minecraft version. Downloading Java 21 (46 MB) worked and was detected as 21.0.13.1. Real Paper 1.21.11 servers need Java 21, so the app is right to offer it; Java 17 on the Mac is not used for them.
