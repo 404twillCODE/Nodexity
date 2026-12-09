@@ -7,3 +7,7 @@ pub mod args;
 pub mod manifest;
 pub mod install;
 pub mod layout;
+pub mod instances;
+pub mod loaders;
+pub mod modrinth;
+pub mod mrpack;
