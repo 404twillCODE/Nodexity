@@ -50,7 +50,7 @@ const broot=()=>path.join(DATA,'backups',NAME,'manual-worlds');
 // button in a world card or backup row
 const cardBtn=(n,l)=>js("const [n,l]=arguments;const h=[...document.querySelectorAll('h3')].find(h=>h.firstChild&&h.firstChild.textContent.trim()===n||h.textContent.replace(/In use$/i,'').trim()===n);if(!h)return null;const c=h.closest('.system-card');return [...c.querySelectorAll('button')].find(b=>b.innerText.trim().toLowerCase()===l.toLowerCase())||null",n,l);
 const rowBtn=(n,l)=>js("const [n,l]=arguments;const r=[...document.querySelectorAll('div.border-t.pt-3')].find(r=>r.querySelector('.text-text-primary')?.textContent.trim()===n);return r&&[...r.querySelectorAll('button')].find(b=>l.test?l.test(b.innerText):b.innerText.trim().toLowerCase()===l.toLowerCase())||null",n,l);
-const press=async(f,n,l)=>{const b=await wait(()=>f(n,l),8000,n+' '+l);await elClick(b);await sleep(300)};
+const press=async(f,n,l)=>{const b=await wait(()=>f(n,l),8000,n+' '+l);await js('arguments[0].scrollIntoView({block:"center"})',b);await sleep(200);await elClick(b);await sleep(300)};
 const cards=()=>js("return [...document.querySelectorAll('.system-card h3.text-lg')].map(h=>h.closest('.system-card').innerText.split('\\n').slice(0,4).join('|'))");
 const worldsTab=async()=>{await openDetail();await click('Overview');await sleep(300);await click('Worlds');await sleep(1200)};
 const idle=async()=>{await wait(async()=>!/ing\.\.\.$/m.test(await text()),60000,'idle');await sleep(700)};
