@@ -1,40 +1,35 @@
-## Contributing to Nodexity
+# Contributing to Nodexity
 
 Thanks for wanting to help.
 
-### Before you start
-- Check existing issues (or ask in Discord): `https://discord.gg/rFJeUQ6CbE`
-- Keep PRs small and focused.
+## Before you start
+- Check existing issues, or ask in Discord: https://discord.gg/rFJeUQ6CbE
+- Keep pull requests small and focused.
+- Read [docs/NODEXITY-NOTES.md](docs/NODEXITY-NOTES.md) first: the stack, the commands and the known problems.
 
-### Project structure
-- `App/Minecraft/` — Minecraft Electron + React desktop app (AGPL-3.0)
-- `App/ARK/` — ARK desktop app (AGPL-3.0)
-- `Website/` — Next.js marketing site (MIT)
-- `archive/` — Inactive prototypes retained for reference
-- `assets/branding/` — Shared brand artwork and editable source files
+## Folders
+- `rust/`: the app, all Rust (AGPL-3.0)
+- `Website/`: the website (MIT)
+- `docs/`: notes for contributors
+- `tests/`: the self-test and platform scripts
+- `archive/`: old material kept for reference; please do not change it
 
-### Development (App)
+## Working on the app
 ```bash
-cd App/Minecraft
-npm ci
-npm run dev
+rustup target add wasm32-unknown-unknown
+cargo install trunk --locked --version 0.21.14
+cd rust/ui && trunk build --release && cd ..
+cargo test -p nodexity-ui -p nodexity-core
+cargo run --release --features custom-protocol -p nodexity
 ```
+Java is needed to start Minecraft servers. Set `NODEXITY_DATA_DIR` so your development data stays apart from your real servers. The automated click-through test is described in [docs/SELFTEST.md](docs/SELFTEST.md).
 
-Run `npm test`, `npm run build`, and `npm run lint` from `App/Minecraft` before submitting Minecraft changes.
-Java is required to start Minecraft servers; the required Java version depends on the Minecraft version.
-Use `NODEXITY_DATA_DIR` to isolate development data from your regular servers and settings.
-
-### Development (Website)
+## Working on the website
 ```bash
 cd Website
 npm install
 npm run dev
 ```
 
-### Reporting bugs
-Open a GitHub issue with:
-- What you expected vs what happened
-- Steps to reproduce
-- Screenshots/logs if applicable
-- OS version and app version
-
+## Reporting bugs
+Open a GitHub issue with what you expected and what happened, the steps to reproduce it, screenshots or logs if you have them, and your system and Nodexity version.

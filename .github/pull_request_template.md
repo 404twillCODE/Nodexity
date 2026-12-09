@@ -1,10 +1,9 @@
 ## Summary
-- 
+-
 
-## Test plan (Nodexity)
-- [ ] App: `npm run dev` in `App/` (if relevant)
-- [ ] Website: `npm run dev` in `Website/` (if relevant)
+## Test plan
+- [ ] App: `cargo test -p nodexity-ui -p nodexity-core` in `rust/` (if relevant)
+- [ ] Website: `npm run build` in `Website/` (if relevant)
 
 ## Notes
-- 
-
+-

@@ -1,10 +1,13 @@
-# Archived prototypes
+# Archive
 
-These sources are retained for reference and are not part of the active build.
+Old material kept for reference. None of it is part of Nodexity today, and none of it is built.
 
-- `website-prototype/`: former `Unused/Website` prototype.
-- `playit-integration/`: former `playit.gg_old` integration. See its README before restoring.
-
-Active applications live in `App/Minecraft`, `App/ARK`, and `Website`.
-
-`local-builds/` contains obsolete generated builds preserved on this computer only; it is ignored by Git.
+| Folder | What it was |
+| --- | --- |
+| `old-ark-electron-app/` | The first ARK server manager (Electron and React). The new one is built in Rust. |
+| `website-prototype/` | An earlier website prototype. |
+| `playit-integration/` | An earlier playit.gg tunnel integration. Read its README before reusing it. |
+| `design-concepts/` | The interface mockups the current look was chosen from. |
+| `old-branding/` | Earlier logos and artwork. |
+| `old-docs/` | Notes from the move to Rust and from the earlier repository setup. |
+| `local-builds/` | Old generated builds. Kept on this computer only; not in Git. |

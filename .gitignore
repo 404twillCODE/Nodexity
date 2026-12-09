@@ -4,12 +4,9 @@ dist/
 out/
 .env
 .env.local
-App/release/
 release/
 .vite/
 *.tsbuildinfo
 *.log
 archive/local-builds/
 
-# Local leftovers of the removed React and Electron app.
-App/Minecraft/

@@ -1,51 +1,44 @@
-# Nodexity
+<h1 align="center">Nodexity</h1>
 
-[![License (App: AGPL-3.0)](https://img.shields.io/badge/License-App%20AGPL--3.0-blue.svg)](rust/LICENSE) [![License (Website: MIT)](https://img.shields.io/badge/License-Website%20MIT-green.svg)](Website/LICENSE) [![GitHub repo](https://img.shields.io/badge/GitHub-404twillCODE%2FNodexity-24292e?logo=github)](https://github.com/404twillCODE/Nodexity)
+<p align="center">
+  <b>Run Minecraft servers with a few clicks, play with your friends, and (soon) launch the game and host ARK too.</b><br>
+  Free, local-first, and built in Rust. <a href="https://nodexity.com">nodexity.com</a>
+</p>
 
-> **⚠️ Early Development Notice**
-> 
-> This project is currently in early development. Nothing is finished, and features are still being actively worked on. The software and website are not production-ready and may have bugs, incomplete features, or breaking changes.
+<p align="center">
+  <a href="https://github.com/404twillCODE/Nodexity/releases/latest">Download</a> ·
+  <a href="https://nodexity.com">Website</a> ·
+  <a href="https://discord.gg/rFJeUQ6CbE">Discord</a> ·
+  <a href="PATCH-NOTES.md">Patch notes</a> ·
+  <a href="https://github.com/404twillCODE/Nodexity/issues/new/choose">Report a problem</a>
+</p>
 
-## Overview
+> **Early development.** Nodexity is not fully released yet. Things change, some parts are unfinished, and bugs are expected.
 
-Nodexity is a local-first Minecraft server management system. It provides a desktop application for server creation and management, a custom Minecraft launcher for game and mod management, and planned hosting infrastructure. All data remains local and portable by default.
+## What it is
 
-## Current Status
+Nodexity is one desktop app with three parts. Install all of them or only the ones you want, and open each in the same window or its own.
 
-### In Development
-- **Website**: Marketing and landing site for Nodexity
-- **Server Manager**: Desktop application for creating and managing Minecraft servers
+| Part | What it does | State |
+| --- | --- | --- |
+| **Minecraft server manager** | Create, run and look after Minecraft servers. Paper, Vanilla, Fabric, Purpur, Forge, Spigot and proxies. Plugins and mods from Modrinth, worlds and backups, a live console, graphs and players, a file editor, and a public address for friends. | Working, in early development |
+| **Minecraft launcher** | Play Minecraft with mods and modpacks, in the spirit of the Modrinth App: instances, one-click Play, updates. | In development |
+| **ARK server manager** | The same simple server management for ARK: Survival, with its own jungle-and-dinosaur look. | In development |
 
-### Planned
-- **Launcher**: Custom Minecraft launcher application
-- **Premium Hosting**: Premium hosting infrastructure
-- **Recycle Hosting**: Budget hosting using recycled business PCs
+Everything stays on your computer. Nothing is uploaded, and there is nothing to pay for.
 
-## Which systems are tested
+## Download
+
+Get the newest version from [Releases](https://github.com/404twillCODE/Nodexity/releases/latest).
 
 - **Windows and Linux:** tested by us.
-- **Mac: may or may not work.** Last version tested by hand on a real Mac: **none yet**. Every release is built and click-tested automatically on GitHub's Mac computers (Apple silicon and Intel), which cannot catch everything. The app is not signed by Apple, so macOS blocks it the first time you open it.
+- **Mac:** may or may not work. Every release is built and click-tested on GitHub's Mac computers (Apple silicon and Intel), but nobody has tried it by hand on a real Mac yet. The app is not signed by Apple, so macOS blocks it the first time you open it.
 
-Something not working? Please [open an issue](https://github.com/404twillCODE/Nodexity/issues/new/choose) and say which system and Nodexity version you have.
+Something not working? [Open an issue](https://github.com/404twillCODE/Nodexity/issues/new/choose) and say which system and Nodexity version you have.
 
-## Project Structure
+## Build it yourself
 
-- `/rust` - the Minecraft desktop application, all Rust (Tauri backend, Leptos screens)
-- `/App/ARK` - ARK desktop application
-- `/archive` - Retained website and tunnel-integration prototypes
-- `/docs` - Project documentation
-- `/assets/branding` - Brand assets and editable logo sources
-- `/Website` - Marketing/landing website (Next.js)
-
-## Getting Started
-
-This project is still in active development. Check back later for installation and usage instructions.
-
-### Running the App Locally (Development)
-
-To just use the app, download it from [the latest release](https://github.com/404twillCODE/Nodexity/releases/latest).
-
-To build it you need Rust and Java (to run Minecraft servers). Linux and Mac also need the tools listed in [LINUX.md](LINUX.md) and [MAC.md](MAC.md).
+You need Rust and Java (Minecraft servers run on Java). Linux and Mac also need the tools in [docs/LINUX.md](docs/LINUX.md) and [docs/MAC.md](docs/MAC.md).
 
 ```bash
 git clone https://github.com/404twillCODE/Nodexity.git
@@ -57,52 +50,26 @@ cd ..
 cargo run --release --features custom-protocol -p nodexity
 ```
 
-## Website
+Use `NODEXITY_DATA_DIR` to keep a development copy away from your real servers and settings.
 
-🌐 Live Website: [nodexity.com](https://nodexity.com)
+## What is in this repository
 
-> **Note:** The website is also in active development and may have incomplete features or styling issues.
+| Folder | What is in it |
+| --- | --- |
+| [`rust/`](rust) | The app: `crates/core` (servers, files, Java), `app` (the desktop shell), `ui` (the screens). |
+| [`Website/`](Website) | The website, nodexity.com (Next.js). |
+| [`docs/`](docs) | Notes for people working on Nodexity: stack and commands, the self-test, Linux and Mac, roadmap. |
+| [`tests/`](tests) | The automated click-through test and platform scripts. |
+| [`assets/`](assets) | The current logo. |
+| [`archive/`](archive) | Old apps, prototypes, artwork and notes, kept for reference. Not part of Nodexity today. |
 
-## Community
+## Community and support
 
-- Discord: `https://discord.gg/rFJeUQ6CbE`
-
-## Support
-
-Want to support Nodexity development? Here are ways you can help:
-
-- Join the Discord and share feedback: `https://discord.gg/rFJeUQ6CbE`
-- Star the repo on GitHub
-- Donate (coming soon):
-  - GitHub Sponsors: [Coming soon](#)
-  - Ko-fi: [Coming soon](#)
-  - PayPal: [Coming soon](#)
-
-See [DONATE.md](DONATE.md) for more information.
-
-## Repository
-
-GitHub: [https://github.com/404twillCODE/Nodexity](https://github.com/404twillCODE/Nodexity)
-
-For renaming the repo and updating GitHub Settings (description, secrets, environments, Pages), see [docs/GITHUB_SETTINGS_CHECKLIST.md](docs/GITHUB_SETTINGS_CHECKLIST.md).
+- [Discord](https://discord.gg/rFJeUQ6CbE): feedback, questions and updates.
+- Star the repository, or see [docs/DONATE.md](docs/DONATE.md).
 
 ## License
 
-This repository is **multi-licensed by directory**:
+This repository is licensed by folder: the app in `rust/` is **AGPL-3.0** ([license](rust/LICENSE)), and the website in `Website/` is **MIT** ([license](Website/LICENSE)). The Nodexity name and logo are covered by [docs/TRADEMARKS.md](docs/TRADEMARKS.md).
 
-- `App/` (Desktop app / Server Manager): **AGPL-3.0**
-- `Website/` (Marketing site): **MIT**
-
-Hosting backend/infra code will be kept private until it is ready.
-
-## Upgrade Notes (rebrand to Nodexity)
-
-- **Brand:** All visible branding is now Nodexity (app name, window titles, tray, default paths).
-- **Data directory:** New installs use `AppData\Roaming\.nodexity` (Windows). To keep using an existing `.hexnode` folder, set `NODEXITY_DATA_DIR` to that path.
-- **Env:** Use `NODEXITY_DATA_DIR`; `HEXNODE_DATA_DIR` is still supported for one release with a deprecation warning.
-- **URLs:** Update links to the new repo and GitHub Pages URL (e.g. `.../Nodexity/`). The Minecraft implementation supports both data-directory variables.
-
-## Disclaimer
-
-Nodexity is not affiliated with Mojang AB or Microsoft. “Minecraft” is a trademark of Mojang AB.
-
+Nodexity is not affiliated with Mojang AB, Microsoft or Studio Wildcard. "Minecraft" is a trademark of Mojang AB. "ARK" belongs to Studio Wildcard.

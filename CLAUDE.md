@@ -1,6 +1,6 @@
 # Nodexity: working rules for Claude chats
 
-Read [NODEXITY-NOTES.md](NODEXITY-NOTES.md) first (stack, commands, known problems). The automated UI test is described in [SELFTEST.md](SELFTEST.md). Linux: [LINUX.md](LINUX.md). Mac: [MAC.md](MAC.md) and [MAC-TEST.md](MAC-TEST.md).
+Read [NODEXITY-NOTES.md](docs/NODEXITY-NOTES.md) first (stack, commands, known problems). The automated UI test is described in [SELFTEST.md](docs/SELFTEST.md). Linux: [LINUX.md](docs/LINUX.md). Mac: [MAC.md](docs/MAC.md) and [MAC-TEST.md](docs/MAC-TEST.md).
 
 ## Rules (every chat: Windows, Linux, Mac)
 - Work on `main` only, no other branches. Always `git fetch` and rebase before pushing. Never force push.

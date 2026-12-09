@@ -4,7 +4,7 @@
 
 ## 🖥️ Desktop App Roadmap
 
-The app is written in Rust (Tauri backend, Leptos screens) for Windows, macOS and Linux. What each release changed is in [PATCH-NOTES.md](PATCH-NOTES.md); known problems are in [NODEXITY-NOTES.md](NODEXITY-NOTES.md).
+The app is written in Rust (Tauri backend, Leptos screens) for Windows, macOS and Linux. What each release changed is in [PATCH-NOTES.md](../PATCH-NOTES.md); known problems are in [NODEXITY-NOTES.md](NODEXITY-NOTES.md).
 
 ### Next
 - Test on a real Mac and on a real Linux desktop (so far: WSL, and a start check on macOS)
