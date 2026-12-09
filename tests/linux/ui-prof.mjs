@@ -63,6 +63,7 @@ for(const tab of ["Overview","Console","Files","Plugins","Worlds","Game settings
 }
 await clickText("Home");await sleep(25000);
 await phase("settled 25 s on Home, servers running");
+for(let i=2;i<=(+process.env.HOMEN||1);i++){await phase("Home, servers running, reading "+i);}
 await inv("stop_server",{serverName:NAMES[1]});
 await wait(async()=>{const a=await inv("list_servers");const s=a.find(x=>x.name===NAMES[1]);return s&&s.status!=="RUNNING"&&s.status!=="STOPPING"},120000,"stopped",2000);
 const r2=await inv("start_server",{serverName:NAMES[1],ramGb:1});log("restart "+NAMES[1]+": "+JSON.stringify(r2).slice(0,80));

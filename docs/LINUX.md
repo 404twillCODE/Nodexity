@@ -452,11 +452,11 @@ Seen on `d49b2b3` (VM, fresh data folder, full build) unless it says `ea24ccc`.
 **Running-server CPU (found by experiment, fixed in `01b988b`)**
 - Harness: `tests/linux/ui-prof.mjs` (`DRV=ui-prof.mjs bash tests/linux/ui-test.sh`): two 1 GB Paper servers running, settles 25 s on each server tab and on Home, then measures the web view over 15 s (CPU, timers, DOM changes, running animations, main-thread stalls over 100 ms).
 - Cause: the pulsing 6 px status dot (`.pulse`, shown on the Advanced tab) under software drawing (no GPU). Before: Advanced tab 775 to 854% of one core. After (`data-linux` rule, animation off): 22%. Timers, polling, the `/list` poll and the console are not the cause (0 stalls over 100 ms, few DOM changes). Windows and Mac are unchanged (the rule only applies under `data-linux`).
-- After, same harness: Overview 23%, Console 0%, Files 0%, Plugins 0%, Worlds 0%, Game settings 0%, Advanced 22%, Home with both servers running 0% (one 15 s sample each, WSL, not the VM).
+- After, same harness, one 60 s reading per tab (`SECS=60`): Overview 23%, Console 0%, Files 0%, Plugins 0%, Worlds 0%, Game settings 0%, Advanced 14% (a 15 s reading gave 22%). Home with both servers running, four 60 s readings in a row (`HOMEN=4`): 0%, 0%, 0%, 0%. Home with no server: 6%. WSL, not the VM. The Overview 23% is steady (about 26 page updates per reading from the live uptime and player numbers); not looked into further.
 - Opening a server page still has a short drawing burst (about 10 s, about 240%) that none of the tested CSS switches removed. Not fixed.
 - NOT done: the VM before/after in the same setup. The user stopped all VM work, so the VM's earlier ~68% on Overview (before) has no after-number. Real-GPU machines are not measured.
 
-**`/list` lines** (`c5a0e4c`): the app's own player-count poll echoed `/list` into the console. The app now hides that echo only while its own poll is waiting for the answer (unit test `knows_the_echo_of_its_own_list`). WSL check after a restart of a server: 0 echo lines loaded into the console.
+**`/list` lines** (`c5a0e4c`): the app's own player-count poll echoed `/list` into the console. The app now hides that echo only while its own poll is waiting for the answer (unit test `knows_the_echo_of_its_own_list`). Only the unit test proves this. The harness servers have no Essentials, so no echo line ever appeared (0 in the server log, 0 in the console) and the filter was never exercised end to end. Older echo lines already in `latest.log` are still shown when a console is opened (the history comes straight from the log file); not changed.
 
 **paper2's stack trace**: not reproduced. The original log was deleted before it could be read. A restart of a Paper server in the harness gives 47 lines, only WARN lines (running as root, "behind latest release"), no Exception. So it is not shown to be an app bug, a port clash or a world lock; it is unknown.
 
@@ -466,7 +466,7 @@ Seen on `d49b2b3` (VM, fresh data folder, full build) unless it says `ea24ccc`.
 
 **Part windows** (`ui-parts.mjs`, `e3a557f`): PASS. Play, ARK and Minecraft each open one window, a second open does not duplicate, all three alongside the main window, no page errors.
 
-**ARK-only build** (`ui-ark.mjs`, built from `e3a557f` with `--no-default-features --features ark`): PASS in WSL. Rail has Home, New, ARK, Tunnels, Discord, Settings (no Minecraft servers, no Play). Settings tabs are General, Developer, About (Server defaults, Console, Java hidden). The tour says it runs ARK servers. No script errors. The picture of Settings was looked at. Tunnels is still in the rail (not changed).
+**ARK-only build** (`ui-ark.mjs`, built from `e3a557f` with `--no-default-features --features ark`): PASS in WSL. Rail has Home, New, ARK, Tunnels, Discord, Settings (no Minecraft servers, no Play). Settings tabs are General, Developer, About (Server defaults, Console, Java hidden). The tour says it runs ARK servers. No script errors. The picture of Settings was looked at. Tunnels is still in the rail (not changed). In the picture the Home button of the ARK-only build shows a Minecraft block icon (not changed, to be decided). Rebuild with `tests/linux/arkbuild.sh` after `tests/linux/build.sh` (it replaces the bundle folder, so copy the full AppImage back before running other tests). The test seeds `tourDone` and closes "What's new".
 
 **Not tested**: the VM for these builds, a second screen, a real GPU, Mac, WebKit memory over hours, Play launcher animation cost, the logo on a real desktop.
 
