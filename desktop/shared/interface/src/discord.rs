@@ -199,7 +199,29 @@ fn DiscordForm() -> impl IntoView {
                             {feature("enableSetPrefix", "Per-server prefixes", "Allow admins to run ", "set-prefix", " to change the command prefix.", "Enable set-prefix command")}
                             {feature("enableSetName", "Per-server nickname", "Allow admins to run ", "set-name", " to change the bot nickname.", "Enable set-name command")}
                             {feature("enableNxServers", "Nodexity servers list", "Enable ", "nx-servers", " to list Nodexity-managed servers.", "Enable nx-servers command")}
-                            {cfg!(feature = "ark").then(|| feature("includeArk", "Include ARK servers", "Let ", "ark-servers", ", ark-status, ark-players and (for admins) ark-start, ark-stop and ark-restart manage your ARK servers.", "Include ARK servers"))}
+                            {cfg!(feature = "ark").then(|| view! {
+                                <div class="flex items-center justify-between gap-4">
+                                    <div>
+                                        <span>"Include ARK servers"</span>
+                                        <p class="text-xs text-text-muted">"Let people in your Discord servers use "<code>"ark-servers"</code>", "<code>"ark-status"</code>" and "<code>"ark-players"</code>". Off until you switch it on."</p>
+                                    </div>
+                                    <ToggleSwitch
+                                        checked=Signal::derive(move || app.settings.with(|s| s["discordBot"]["features"]["includeArk"] == true))
+                                        on_change=move |checked: bool| {
+                                            let mut features: Map<String, Value> = get("features").as_object().cloned().unwrap_or_default();
+                                            features.insert("includeArk".to_string(), checked.into());
+                                            save("features", Value::Object(features));
+                                        }
+                                        label="Include ARK servers" />
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block mb-2 text-text-primary">"Who may start, stop and restart ARK servers from Discord"</label>
+                                    <input type="text" class=INPUT placeholder="Discord user IDs, separated by commas (empty: nobody)"
+                                        prop:value=move || text("arkControlUsers")
+                                        on:change=move |e| save("arkControlUsers", event_target_value(&e).into()) />
+                                    <p class="text-xs text-text-muted mt-1">"These people need the Administrator permission in that Discord server as well. In Discord, turn on Developer Mode, right-click yourself and choose Copy User ID."</p>
+                                </div>
+                            })}
                         </div>
                     </div>
                 </div>

@@ -120,6 +120,10 @@ fn Scene() -> impl IntoView {
 /// Opens an ARK page; if one of the app's own pages is showing it is closed first.
 fn open_route(ark: Ark, route: Route) {
     ark.route.set(route);
+    leave_overlay();
+}
+
+fn leave_overlay() {
     if let Some(o) = use_context::<Overlay>() {
         if o.is_open() {
             if let Some(leave) = o.leave { leave.run(()); }
@@ -169,7 +173,7 @@ pub fn ArkRail() -> impl IntoView {
                         </button>
                     }
                 } />
-                <button type="button" class="rail-item rail-server" title="New ARK server" on:click=move |_| ark.creating.set(true)>
+                <button type="button" class="rail-item rail-server" title="New ARK server" on:click=move |_| { ark.creating.set(true); leave_overlay(); }>
                     <span class="rail-plus">"+"</span>
                     <span>"New"</span>
                 </button>

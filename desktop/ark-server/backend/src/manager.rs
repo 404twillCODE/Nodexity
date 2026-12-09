@@ -538,7 +538,9 @@ impl Ark {
         if command.is_empty() { return Err("Type a command first.".into()); }
         if command.contains(['\n', '\r']) { return Err("One command at a time.".into()); }
         if !self.is_alive(id) { return Err("The server is not running.".into()); }
-        self.rcon(&server)?.exec(command)
+        let reply = self.rcon(&server)?.exec(command)?;
+        // ARK answers a command that prints nothing with this line; it is not a failure.
+        Ok(if reply.contains("Server received, But no response") { "Done.".into() } else { reply })
     }
 
     pub fn players(&self, id: &str) -> Result<Vec<Value>, String> {

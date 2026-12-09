@@ -12,7 +12,7 @@ Needs: pip install websocket-client. Exit code 1 if anything fails.
 import json, sys, time, urllib.request
 import websocket
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 9333
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 9444
 tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json"))
 page = next(t for t in tabs if t["type"] == "page")
 ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=20, suppress_origin=True)
@@ -139,7 +139,8 @@ else:
 # --- 5b. nothing is clipped or sticks out at the smallest window (1200x700) and at 1280x800
 AUDIT = """(() => { const out = [];
   const vw = innerWidth, scrollers = /(auto|scroll)/;
-  for (const e of document.querySelectorAll('.ark-main *')) {
+  for (const e of document.querySelectorAll('.ark-root *')) {
+    if (e.closest('.ark-scene, .ark-rail')) continue;  // the landscape is meant to overflow; rail tooltips sit outside the rail
     if (!e.offsetParent && getComputedStyle(e).position !== 'fixed') continue;
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
     const c = getComputedStyle(e);
@@ -148,13 +149,23 @@ AUDIT = """(() => { const out = [];
         && !e.closest('svg') && !e.closest('.ark-scene') && !e.closest('.ark-tile') && e.clientWidth > 0)
       out.push('clipped: ' + (e.className || e.tagName).toString().slice(0, 40) + ' "' + e.textContent.trim().slice(0, 24) + '"');
   } return out.slice(0, 12); })()"""
+BUTTONS = """[...document.querySelectorAll('.ark-root button')].filter(b => b.offsetParent !== null)
+  .filter(b => { const c = getComputedStyle(b); return c.transitionDuration.split(',').every(d => parseFloat(d) === 0) && c.animationName === 'none'; })
+  .map(b => (b.className || b.textContent.trim()).slice(0, 30))"""
 if js("!!document.querySelector('.server-tabs')"):
     for size in [(1200, 700), (1280, 800)]:
         send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
+        click(".ark-rail .rail-home"); settle(900)
+        found = js(AUDIT); check(f"layout {size[0]}x{size[1]} Home: nothing clipped or off-screen", not found, "; ".join(found))
+        click(".ark-rail .rail-server[title^='New']"); settle(900)
+        found = js(AUDIT); check(f"layout {size[0]}x{size[1]} create dialog: nothing clipped or off-screen", not found, "; ".join(found))
+        js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))"); settle(500)
+        click(".ark-rail .rail-server[title]:not([title^='New'])"); settle(900)
         for name in ["Overview", "Settings", "Mods", "Backups", "Network"]:
             click(".server-tabs button", name); settle(900)
             found = js(AUDIT)
             check(f"layout {size[0]}x{size[1]} {name}: nothing clipped or off-screen", not found, "; ".join(found))
+            bad = js(BUTTONS); check(f"{name}: every visible button has a transition", not bad, ", ".join(bad))
     send("Emulation.clearDeviceMetricsOverride")
 
 # --- 5c. toast, dock overlays and the Minecraft switch
@@ -179,6 +190,18 @@ if js("!!document.querySelector('.ark-rail .rail-switch')"):
     settle(900)
     check("Minecraft switch: the Minecraft rail is back", js("!!document.querySelector('.rail:not(.ark-rail)')?.offsetParent"))
     click(".rail-item", "ARK"); settle(1200)
+
+# reduce-motion also stops the dialog and the overlays
+js("document.querySelector('.nodexity-app').classList.add('reduce-motion')")
+click(".ark-rail .rail-server[title^='New']"); time.sleep(0.08)
+check("reduce-motion: create dialog does not animate", moving(".ark-root .create-layer") == 0, str(moving(".ark-root .create-layer")))
+js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))"); settle(400)
+if js("!!document.querySelector('.ark-rail .rail-pages')"):
+    click(".ark-rail .rail-pages .rail-item", "Settings"); time.sleep(0.08)
+    check("reduce-motion: overlay does not animate", moving(".ark-overlay") == 0, str(moving(".ark-overlay")))
+    click(".ark-rail .rail-home"); settle(400)
+js("document.querySelector('.nodexity-app').classList.remove('reduce-motion')")
+settle(400)
 
 # --- 6. the create dialog opens with motion ------------------------------------------------------
 click(".ark-rail .rail-server[title^='New']")
