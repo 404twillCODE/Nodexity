@@ -39,8 +39,28 @@ struct State {
 #[derive(Clone, Copy, Default)]
 struct Poll {
     owed: u8,
-    /// Old servers put the names on the line after the count.
-    names_next: bool,
+    /// Old servers and EssentialsX put the names on the lines after the count: how many are
+    /// still to come, and when the count was seen.
+    follow: Option<(u32, Instant)>,
+}
+
+/// The names on a line that continues a `list` answer, or `None` if it is something else.
+fn follow_names(line: &str) -> Option<Vec<String>> {
+    let text = strip_formatting(line.trim_end());
+    let body = text.rsplit_once("]: ").map_or(text.as_str(), |(_, body)| body).trim();
+    // EssentialsX writes "default: Alex, [AFK] ~Sam". A group is one word, so
+    // "Alex lost connection: Disconnected" is not taken for one.
+    let list = match body.split_once(": ") {
+        Some((group, list)) if !group.contains(' ') => list,
+        Some(_) => return None,
+        None => body,
+    };
+    let mut names = Vec::new();
+    for entry in list.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+        let bare = entry.rsplit(']').next().unwrap_or(entry).trim().trim_start_matches('~');
+        names.push(split_names(bare).into_iter().next().filter(|n| n == bare)?);
+    }
+    Some(names)
 }
 
 #[derive(Clone)]
@@ -209,7 +229,10 @@ pub fn parse_player_count(line: &str) -> Option<(u32, u32)> {
         return None;
     }
     let mut numbers = body.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok());
-    Some((numbers.next()?, numbers.next()?))
+    let (online, next) = (numbers.next()?, numbers.next()?);
+    // EssentialsX with hidden players says "1/1 out of maximum 20".
+    let max = if body.contains("out of maximum") { numbers.last().unwrap_or(next) } else { next };
+    Some((online, max))
 }
 
 /// The names after "players online:".
@@ -494,18 +517,18 @@ impl Manager {
         let mut shown = String::with_capacity(chunk.len());
         for line in chunk.split_inclusive('\n') {
             let mut poll = state.polled.get(name).copied().unwrap_or_default();
-            if poll.names_next {
-                let text = line.trim_end();
-                let body = text.rsplit_once("]: ").map_or(text, |(_, body)| body);
-                // EssentialsX lists each group on its own line: "default: Alex, Sam".
-                let group = body.split_once(": ");
-                let names = split_names(group.map_or(body, |g| g.1));
-                poll.names_next = group.is_some() && !names.is_empty();
-                state.polled.insert(name.to_string(), poll);
-                if !names.is_empty() {
+            if let Some((left, since)) = poll.follow.take() {
+                // Only lines that arrive with the answer, and only as many names as it counted.
+                let found = follow_names(line).filter(|names| since.elapsed() < Duration::from_millis(300)
+                    && (names.is_empty() == (left == 0)) && names.len() <= left as usize);
+                if let Some(names) = found {
+                    let left = left - names.len() as u32;
+                    poll.follow = (left > 0).then_some((left, since));
                     state.names.entry(name.to_string()).or_default().extend(names);
+                    state.polled.insert(name.to_string(), poll);
                     continue;
                 }
+                state.polled.insert(name.to_string(), poll);
             }
             let Some(count) = parse_player_count(line) else {
                 shown.push_str(line);
@@ -516,7 +539,10 @@ impl Manager {
             state.players.insert(name.to_string(), count);
             state.names.insert(name.to_string(), names);
             if poll.owed > 0 {
-                state.polled.insert(name.to_string(), Poll { owed: poll.owed - 1, names_next: more });
+                // 1.12 follows even an empty list with an empty line.
+                let old = line.contains('/') && line.trim_end().ends_with("players online:");
+                let follow = (more || (count.0 == 0 && old)).then(|| (count.0, Instant::now()));
+                state.polled.insert(name.to_string(), Poll { owed: poll.owed - 1, follow });
             } else {
                 shown.push_str(line);
             }
@@ -682,7 +708,9 @@ impl Manager {
         // Proxies have no `list` command, so asking would only print an error each time.
         let proxy = self.store.server(name).is_some_and(|c| c.get("serverType").and_then(Value::as_str)
             .is_some_and(|t| ["velocity", "waterfall", "bungeecord"].contains(&t)));
-        if proxy || !self.is_running(name) {
+        // Asked before the server is ready, the answers would all arrive at once later.
+        let ready = self.store.server(name).is_some_and(|c| c.get("status").and_then(Value::as_str) == Some("RUNNING"));
+        if proxy || !ready || !self.is_running(name) {
             return json!({ "success": true, "online": 0, "max": max });
         }
         {
@@ -729,6 +757,9 @@ mod tests {
         assert_eq!(parse_player_count("[12:00:00 INFO]: There are 0 out of maximum 20 players online."), Some((0, 20)));
         assert_eq!(split_names(" Alex, .Sam_2"), ["Alex", ".Sam_2"]);
         assert!(split_names("<Alex> hi").is_empty());
+        assert_eq!(follow_names("[12:00:00 INFO]: default: Alex, [AFK] ~Sam").unwrap(), ["Alex", "Sam"]);
+        assert_eq!(follow_names("[12:00:00 INFO]: Alex lost connection: Disconnected"), None);
+        assert_eq!(parse_player_count("There are 1/1 out of maximum 20 players online."), Some((1, 20)));
     }
 
     #[test]

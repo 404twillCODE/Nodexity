@@ -89,7 +89,9 @@ pub fn installed(store: &Store) -> Vec<Runtime> {
     own.sort();
     candidates.extend(own.into_iter().map(text));
     candidates.extend(usual_places().into_iter().map(|home| home.join("bin").join(binary)).filter(|p| p.is_file()).map(text));
-    candidates.dedup();
+    // The same Java can be reached by several routes; start each only once.
+    let mut seen = std::collections::HashSet::new();
+    candidates.retain(|c| seen.insert(std::fs::canonicalize(c).unwrap_or_else(|_| PathBuf::from(c))));
     candidates.iter().filter_map(|c| probe(c)).collect()
 }
 

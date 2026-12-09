@@ -188,6 +188,7 @@ fn watch_activity(d: Detail) {
                 }
                 Some(_) => {}
                 None => {
+                    d.player_names.try_set(Vec::new());
                     d.players.try_set(None);
                 }
             }

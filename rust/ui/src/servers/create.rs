@@ -1,7 +1,7 @@
 //! The create / import dialog: its state and what its buttons do. Markup is in `create_view`.
 //! Work carries on if the dialog is removed, so everything after an `await` uses `try_` access.
 use crate::javafit;
-use crate::{api, look, state::{use_app, App}};
+use crate::{api, look, state::{use_app, App, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -29,6 +29,8 @@ pub struct Dialog {
     pub version: RwSignal<Option<String>>,
     pub versions: RwSignal<Vec<String>>,
     pub loading_versions: RwSignal<bool>,
+    /// Counts version requests, so only the newest one is listened to.
+    request: StoredValue<u32>,
     pub jar: RwSignal<Option<String>>,
     pub ram: RwSignal<u32>,
     pub max_ram: RwSignal<u32>,
@@ -82,6 +84,7 @@ impl Dialog {
             version: RwSignal::new(None),
             versions: RwSignal::new(Vec::new()),
             loading_versions: RwSignal::new(false),
+            request: StoredValue::new(0),
             jar: RwSignal::new(None),
             ram: RwSignal::new(4),
             max_ram: RwSignal::new(16),
@@ -151,13 +154,19 @@ impl Dialog {
             return;
         }
         self.loading_versions.set(true);
+        self.request.update_value(|r| *r += 1);
+        let this = self.request.get_value();
+        let newest = move || self.request.try_get_value() == Some(this);
         spawn_local(async move {
-            match fetch_versions(kind).await {
+            let fetched = fetch_versions(kind).await;
+            if !newest() {
+                return;
+            }
+            match fetched {
                 // Newest first, so the first one is selected.
                 Ok(list) if !list.is_empty() => {
                     let needs = javafit::needs(kind, &list).await;
-                    // Another type may have been chosen while this one loaded.
-                    if self.kind.try_get_untracked() != Some(kind) {
+                    if !newest() {
                         return;
                     }
                     if self.version.try_get_untracked() == Some(None) {
@@ -341,7 +350,10 @@ impl Dialog {
         let version = self.version.get_untracked();
         let jar = self.jar.get_untracked();
         let port = self.port.get_untracked();
-        let problem = if kind == "manual" && jar.is_none() {
+        let taken = self.app.servers.with_untracked(|all| all.iter().any(|s| s.id.eq_ignore_ascii_case(&name)));
+        let problem = if taken {
+            Some("You already have a server with that name.")
+        } else if kind == "manual" && jar.is_none() {
             Some("Please select a JAR file.")
         } else if kind != "manual" && version.is_none() {
             Some("Please select a version.")
@@ -376,8 +388,11 @@ impl Dialog {
                         self.open.try_set(false);
                         self.reset_form();
                     }
+                    // The server exists by now: leaving the form up would invite a second one.
                     Err(e) => {
-                        self.error.try_set(Some(e));
+                        self.app.notify(Tone::Error, "Created, with a problem", e);
+                        self.open.try_set(false);
+                        self.reset_form();
                     }
                 }
             } else {
