@@ -1,0 +1,192 @@
+/* ARK: the same layout, glass, pills and dark theme as the rest of Nodexity, in a jungle at the
+   foot of a volcano. Everything is scoped under .ark-root so it never touches other screens.
+   Needs Redesign.css loaded first. */
+.ark-root { --go: #ff9a4a; --ember: #ff8a3d; --ember-soft: #ff8a3d22; --ember-line: #ff8a3d77; }
+.ark-shell { position: relative; display: flex; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: var(--ink); }
+.ark-main { position: relative; z-index: 1; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+
+/* Accent: ember where the rest of the app uses green. */
+.ark-root .rail-item[aria-current="page"] { background: #ff8a3d1f; box-shadow: inset 0 0 0 1px #ff8a3d66; }
+.ark-root .server-tabs button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #ff8a3d88; }
+.ark-root .pill.is-go, .ark-root .btn-primary { color: #2a1004; }
+.ark-root .btn-primary:hover:not(:disabled) { background: #ffb070; border-color: #ffb070; color: #2a1004; }
+.ark-root .chip[aria-pressed="true"] { border-color: var(--ember); background: #ff8a3d26; color: #ffb27a; }
+.ark-root .create-body label b { color: var(--go); }
+.ark-root .create-body input:focus, .ark-root .ark-field input:focus, .ark-root .ark-text:focus { border-color: var(--ember); box-shadow: 0 0 0 3px #ff8a3d33; }
+.ark-root .create-range { background: linear-gradient(90deg, var(--ember) var(--fill), #ffffff1a var(--fill)); }
+.ark-root .create-go { background: var(--go); color: #2a1004; }
+.ark-root .create-go:hover:not(:disabled) { box-shadow: 0 10px 28px #ff8a3d55; }
+.ark-root .names button[aria-pressed="true"] { border-color: var(--ember); background: #ff8a3d1f; }
+.ark-root .panel.is-target { border-color: var(--ember); box-shadow: inset 0 0 0 1px var(--ember); }
+.ark-root .create-hint { line-height: 1.5; }
+
+/* ---- The world: dusk in a jungle under a volcano ---- */
+.ark-scene .sky { background: linear-gradient(#08121a, #12303a 50%, #6a3a22 100%); transition: filter 1.4s ease; }
+.ark-scene.is-dormant .sky { filter: saturate(.35) brightness(1.35); }
+.ark-scene .layer { background-position: center bottom; }
+.ark-scene .ark-stars { --d: .08; --p: -6px; background-image: url("/art/ark-stars.svg"); background-position: center top; animation: none; }
+.ark-scene .ark-clouds { --d: .18; --p: -12px; background-image: url("/art/ark-clouds.svg"); background-position: center top; animation: none; }
+.ark-scene .ark-far { --d: .32; --p: -16px; background-image: url("/art/ark-far.svg"); animation-delay: .05s; }
+.ark-scene .ark-lava { --d: .32; --p: -16px; background-image: url("/art/ark-lava.svg"); opacity: .4; animation: build 1s cubic-bezier(.2, 1.1, .3, 1) .08s backwards, ark-pulse 5s ease-in-out 1.2s infinite; }
+.ark-scene.is-alive .ark-lava { opacity: 1; animation-duration: 1s, 3.2s; }
+.ark-scene.is-dormant .ark-lava { opacity: 0; }
+.ark-scene .ark-mid { --d: .6; --p: -30px; background-image: url("/art/ark-mid.svg"); animation-delay: .14s; }
+.ark-scene .ark-near { --d: 1; --p: -50px; background-image: url("/art/ark-near.svg"); animation-delay: .23s; }
+.ark-scene.is-dormant :is(.ark-far, .ark-mid, .ark-near) { filter: saturate(.5) brightness(1.2); }
+.ark-scene.is-dormant .ark-stars { opacity: .4; }
+@keyframes ark-pulse { 50% { filter: brightness(1.35) saturate(1.2); } }
+
+/* A glider crosses the sky now and then. */
+.ark-glider { position: absolute; top: 90px; left: 0; width: 58px; color: #0b1822; opacity: .85; animation: ark-glide 52s linear infinite; }
+.ark-glider svg { display: block; width: 100%; fill: currentColor; transform-origin: 50% 55%; animation: ark-flap 1.7s ease-in-out infinite; }
+@keyframes ark-glide { from { transform: translate3d(-12vw, 50px, 0); } 50% { transform: translate3d(50vw, -10px, 0); } to { transform: translate3d(112vw, 70px, 0); } }
+@keyframes ark-flap { 50% { transform: scaleY(.68) translateY(2px); } }
+
+/* Embers rise from the volcano while a server runs. */
+.ark-scene .embers { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s; }
+.ark-scene.is-alive .embers { opacity: 1; }
+.embers i { position: absolute; bottom: 30%; width: 3px; height: 3px; border-radius: 50%; background: #ffb25a; box-shadow: 0 0 8px 2px #ff7a2a88; opacity: 0; animation: ark-ember calc(7s + var(--i) * .5s) ease-out calc(var(--i) * -1.4s) infinite; animation-play-state: paused; }
+.ark-scene.is-alive .embers i { animation-play-state: running; }
+@keyframes ark-ember { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 12% { opacity: 1; } 55% { transform: translate3d(calc(var(--i) * 2px - 18px), -26vh, 0); } 100% { opacity: 0; transform: translate3d(calc(var(--i) * -3px + 24px), -58vh, 0) scale(.4); } }
+.is-away .embers i, .is-away .ark-glider, .is-away .ark-glider svg, .is-away .ark-scene .ark-lava { animation-play-state: paused !important; }
+.still-background .ark-glider { display: none; }
+.no-fireflies .ark-scene .embers { display: none; }
+
+/* ---- Pictures: dinosaur on a hill ---- */
+.ark-tile { overflow: hidden; }
+.ark-tile > .ark-dino { grid-area: 1 / 1; width: 86%; height: 86%; fill: #fff7ec; filter: drop-shadow(0 3px 3px #0006); transform-origin: 50% 88%; image-rendering: auto; }
+.ark-tile > .ark-hill { grid-area: 1 / 1; align-self: end; justify-self: center; width: 130%; height: 34%; margin-bottom: -14%; border-radius: 50% 50% 0 0; background: #0000004d; filter: none; }
+.icon-preview .ark-tile, .create-tile .ark-tile { border-radius: 22px; }
+
+/* ---- Home ---- */
+.ark-home .home-head h1 { letter-spacing: -.02em; }
+.ark-world { animation: ark-grow .8s cubic-bezier(.2, 1, .3, 1) backwards; }
+.ark-world:nth-child(2) { animation-delay: 80ms; } .ark-world:nth-child(3) { animation-delay: 160ms; } .ark-world:nth-child(n+4) { animation-delay: 240ms; }
+.ark-world.is-running .world-open { animation: none; }
+.ark-world.is-running .ark-tile > .ark-dino { animation: ark-breathe 3.4s ease-in-out infinite; }
+.ark-world.is-running .world-open .server-icon { box-shadow: inset 0 0 0 2px var(--ember), 0 0 38px #ff8a3d66, 0 22px 40px #0009; }
+.ark-world.is-starting .world-open .server-icon { animation: ark-stir 1.8s ease-in-out infinite; }
+.ark-world .world-open { cursor: pointer; }
+@keyframes ark-grow { from { opacity: 0; transform: translateY(34px) scale(.92); filter: blur(8px); } }
+@keyframes ark-breathe { 50% { transform: scale(1.05, 1.025); } }
+@keyframes ark-stir { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(-4px); } }
+.ark-empty { max-width: 560px; margin: 56px auto 0; padding: 28px; text-align: center; }
+.ark-empty h2 { margin: 0 0 6px; font-size: 24px; font-weight: 800; }
+.ark-empty p { color: var(--soft); }
+.ark-empty ul { display: flex; flex-direction: column; gap: 8px; margin: 18px 0 22px; padding: 0; list-style: none; text-align: left; }
+.ark-empty li { display: flex; flex-direction: column; padding: 10px 14px; border-radius: 12px; background: #ffffff08; font-size: 13px; }
+.ark-empty li span { color: var(--faint); }
+.ark-empty li.is-off { opacity: .55; }
+
+/* Other motion than the Minecraft screens: things come into focus rather than unfold. */
+.ark-root .panel, .ark-root .ark-card { animation: ark-grow .7s cubic-bezier(.2, 1, .3, 1) backwards; transform-origin: 50% 100%; }
+.ark-root .panel:nth-child(2) { animation-delay: 60ms; } .ark-root .panel:nth-child(3) { animation-delay: 120ms; } .ark-root .panel:nth-child(4) { animation-delay: 180ms; } .ark-root .panel:nth-child(n+5) { animation-delay: 240ms; }
+.ark-root .tab-view.is-card { animation: ark-grow .55s cubic-bezier(.2, 1, .3, 1) backwards; transform-origin: 50% 100%; }
+.ark-root .banner-text > h1, .ark-root .home-head h1, .ark-root .app-page-header h1 { animation: ark-title .9s cubic-bezier(.2, 1, .3, 1) backwards; }
+@keyframes ark-title { from { opacity: 0; letter-spacing: .1em; filter: blur(8px); transform: translateY(10px); } }
+.ark-root .app-modal-layer > *, .ark-root .create-layer > .create { animation: ark-grow .45s cubic-bezier(.2, 1, .3, 1) backwards; }
+
+/* ---- Server page ---- */
+.ark-detail .banner { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.ark-detail .banner-text { flex: 1; }
+.ark-detail .banner-icon-wrap { flex-shrink: 0; margin-top: 30px; transition: transform .38s cubic-bezier(.2, .8, .2, 1); }
+.ark-detail .banner-icon { display: block; width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 18px 40px #0009; transition: width .38s, height .38s; }
+.ark-detail .banner-icon:hover { transform: none; }
+.ark-detail .banner-icon .server-icon { border-radius: 30px; }
+.ark-detail.is-small .banner-icon-wrap { margin-top: 2px; }
+.ark-detail.is-small .banner-icon { width: 76px; height: 76px; border-radius: 20px; }
+.ark-detail .tab-host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ark-error { margin-top: 10px; max-width: 640px; }
+.ark-detail .tab-host > .tab-view { flex: 1; min-height: 0; }
+.ark-overview { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 20px; }
+.ark-board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: 156px minmax(320px, 1fr); gap: 16px; min-height: calc(100% - 4px); }
+.ark-p-players, .ark-p-cpu, .ark-p-ram, .ark-p-facts { grid-column: span 3; }
+.ark-p-console { grid-column: span 8; }
+.ark-p-people { grid-column: span 4; }
+.ark-board .panel > header { cursor: default; }
+.ark-board .big { font-size: 46px; }
+.ark-board .panel-body { padding-bottom: 12px; }
+@media (max-width: 1100px) { .ark-p-players, .ark-p-cpu, .ark-p-ram, .ark-p-facts { grid-column: span 6; } .ark-p-console, .ark-p-people { grid-column: span 12; } .ark-board { grid-template-rows: repeat(2, 156px) 360px 220px; } }
+.ark-spark { display: block; flex: 1; min-height: 34px; width: 100%; margin-top: 2px; overflow: visible; }
+.ark-spark-line { fill: none; stroke: var(--ember); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ark-spark-fill { fill: #ff8a3d22; }
+.ark-board .facts div { padding: 3px 0; }
+.ark-board .facts dd { color: #fff; }
+.ark-p-console .panel-body { padding-top: 8px; }
+.ark-p-console .mini-log { font-size: 13px; line-height: 1.75; }
+.mini-log .is-reply { color: #9fb4c6; }
+.ark-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ark-shortcuts button { padding: 5px 14px; border-radius: 99px; border: 1px solid var(--line); background: #0b0d11; font-size: 12px; color: #d5dbe3; transition: background .18s, border-color .18s, transform .2s cubic-bezier(.2, 1.4, .4, 1); }
+.ark-shortcuts button:hover:not(:disabled) { border-color: #ffffff55; transform: translateY(-2px); }
+.ark-shortcuts button:disabled { opacity: .4; }
+.mini-command input:disabled { opacity: .55; }
+.ark-face { width: 14px !important; height: 14px !important; border-radius: 50% !important; background: linear-gradient(135deg, #ffb25a, #c8501a); }
+.ark-install { grid-column: 1 / -1; max-width: 640px; margin: 24px auto 0; min-height: 0; animation-name: ark-grow; }
+.ark-install .panel-body { overflow: visible; gap: 6px; padding-bottom: 20px; }
+.ark-lead { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.ark-progress { height: 14px; margin: 10px 0 4px; border-radius: 99px; background: #ffffff14; overflow: hidden; }
+.ark-progress > i { position: relative; display: block; height: 100%; overflow: hidden; border-radius: inherit; background: linear-gradient(90deg, #ff7a2a, #ffc24d); transition: width .8s ease; }
+.ark-progress > i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #fff6, transparent); transform: translateX(-100%); animation: ark-shimmer 1.8s linear infinite; }
+@keyframes ark-shimmer { to { transform: translateX(100%); } }
+.ark-install-log { flex: none; max-height: 150px; margin-top: 10px; font-size: 12px; line-height: 1.7; mask-image: none; -webkit-mask-image: none; }
+.ark-install .banner-actions { margin-top: 12px; }
+
+/* ---- Cards inside the tabs ---- */
+.ark-settings { display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 24px; }
+.ark-card { flex-shrink: 0; padding: 18px 20px; border-radius: 16px; border: 1px solid var(--line); background: #ffffff06; }
+.nodexity-app .ark-card h2, .ark-card h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+.ark-card .hint { margin: 4px 0; line-height: 1.6; }
+.ark-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 16px; margin: 12px 0; }
+.ark-field { position: relative; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--soft); }
+.ark-field small { color: var(--faint); font-size: 11px; }
+.ark-field input, .ark-text { width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #ffffff1a; background: #ffffff0a; color: #fff; font-size: 14px; outline: none; transition: border-color .18s, box-shadow .18s; }
+.ark-field input:disabled, .ark-text:disabled { opacity: .5; }
+.ark-field.is-changed input { border-color: var(--ember); }
+.ark-field > .chip { align-self: flex-start; height: 40px; }
+.ark-field > .chips { gap: 6px; }
+.ark-field > .chips .chip { height: 34px; padding: 0 12px; }
+.ark-reset { position: absolute; right: 7px; bottom: 7px; width: 26px; height: 26px; border-radius: 8px; background: #ffffff14; color: var(--soft); font-size: 14px; transition: background .18s, transform .3s cubic-bezier(.2, 1.4, .4, 1); }
+.ark-reset:hover:not(:disabled) { background: #ffffff2a; color: #fff; transform: rotate(-90deg); }
+.ark-field > .chip ~ .ark-reset { bottom: 7px; right: auto; left: 70px; }
+.ark-text { display: block; height: auto; min-height: 90px; padding: 10px 12px; resize: vertical; font: 13px/1.6 Consolas, Menlo, monospace; }
+.ark-groups { margin: 10px 0 4px; }
+.ark-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.ark-line code { display: block; padding: 10px 12px; overflow-wrap: anywhere; border-radius: 10px; border: 1px solid var(--line); background: #0a0c10; font: 12px/1.6 Consolas, Menlo, monospace; color: #c3c9d2; user-select: text; }
+.ark-danger { border-color: #ff6b5b33; }
+.ark-mods { counter-reset: mod; display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
+.ark-mods li { counter-increment: mod; display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); animation: slide-in .3s ease-out backwards; }
+.ark-mods li::before { content: counter(mod); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #ffffff12; font-size: 12px; font-weight: 700; }
+.ark-mods code { font-size: 14px; }
+.ark-row-actions { display: flex; gap: 6px; margin-left: auto; }
+.ark-row-actions button { padding: 5px 12px; border-radius: 99px; background: #ffffff0d; font-size: 12px; transition: background .18s, transform .2s cubic-bezier(.2, 1.4, .4, 1); }
+.ark-row-actions button:hover:not(:disabled) { background: #ffffff1f; transform: translateY(-2px); }
+.ark-row-actions button:disabled { opacity: .4; }
+.ark-row-actions .is-danger { color: #ff9d8f; }
+.ark-backups { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
+.ark-backups li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 70px auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; animation: slide-in .3s ease-out backwards; }
+.ark-when { color: #fff; font-weight: 600; }
+.ark-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.ark-join { margin: 12px 0 4px; }
+.ark-steps { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; padding-left: 20px; font-size: 13px; color: var(--soft); }
+.ark-ports { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ark-ports th { padding: 6px 10px 6px 0; text-align: left; font-weight: 400; color: var(--faint); font-size: 12px; }
+.ark-ports td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); }
+.ark-ports tr.is-private td { color: var(--faint); }
+
+/* Notices */
+.ark-toast { position: fixed; z-index: 99999; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: min(560px, 90vw); padding: 12px 20px; border-radius: 14px; border: 1px solid #ffffff26; background: #161a21f5; box-shadow: 0 16px 40px #000b; font-size: 14px; cursor: pointer; animation: ark-toast .35s cubic-bezier(.2, 1.2, .3, 1) backwards; }
+.ark-toast.is-bad { border-color: #ff6b5b88; }
+@keyframes ark-toast { from { opacity: 0; transform: translate(-50%, 18px) scale(.94); } }
+
+/* Create */
+.ark-dinos { grid-template-columns: repeat(6, 1fr); }
+.ark-dinos button { padding: 4px; }
+.ark-dinos svg { display: block; width: 100%; height: 100%; fill: #e8edf3; }
+.ark-dinos button[aria-pressed="true"] { background: #ff8a3d33; outline-color: var(--ember); }
+.ark-colors { grid-template-columns: repeat(6, 1fr); }
+.ark-colors button { aspect-ratio: 1.6; }
+.ark-create .create-picture { align-items: flex-start; }
+
+/* The rail is glass over the world, also when ARK is shown without the app's own workspace frame. */
+.ark-shell > .rail { position: relative; z-index: 3; background: #0b0d1159; border-right: 1px solid #ffffff14; backdrop-filter: blur(22px) saturate(1.4); box-shadow: inset -1px 0 0 #ffffff08, 8px 0 30px #0003; }
+.ark-root :is(input, textarea, button, .ark-field) { box-sizing: border-box; }

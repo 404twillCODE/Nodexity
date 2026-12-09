@@ -1,0 +1,87 @@
+# ARK part: what the lead session wires in
+
+The ARK server manager is two new folders and nothing else:
+
+- `rust/crates/ark` (crate `nodexity-ark`): the backend. No UI toolkit, no Tauri. One entry point, `nodexity_ark::api::call(&ark, name, &args)`.
+- `rust/ui/src/ark/` plus `rust/ui/styles/Ark.css` plus `rust/ui/art/ark-*.svg`: the screens. Nothing in the folder uses another file of the UI crate, so it can be shown, hidden or removed whole.
+
+No shared file was edited. Everything below is for you to add.
+
+## 1. Workspace and app crate
+
+`rust/Cargo.toml`: `crates/ark` must be in `members` (the launcher session's edit already lists it; it was uncommitted when this was written).
+
+`rust/app/Cargo.toml`:
+
+```toml
+nodexity-ark = { path = "../crates/ark" }
+```
+
+## 2. Tauri: one command, one state (`rust/app/src/main.rs`, `commands.rs`)
+
+```rust
+// commands.rs (or main.rs)
+#[tauri::command]
+pub async fn ark_call(ark: tauri::State<'_, nodexity_ark::Ark>, name: String, args: serde_json::Value) -> Result<serde_json::Value, String> {
+    let ark = ark.inner().clone(); // Ark is a cheap Arc handle
+    // RCON, backups and the address lookup block, so never run them on the UI thread.
+    tauri::async_runtime::spawn_blocking(move || nodexity_ark::api::call(&ark, &name, &args))
+        .await
+        .map_err(|e| e.to_string())?
+}
+```
+
+- Add `commands::ark_call` to `generate_handler![ ... ]`.
+- In `.setup(|app| ...)`: `app.manage(nodexity_ark::Ark::new(<Nodexity data folder>.join("ark")));`. That folder holds `servers.json`, `steamcmd/`, `servers/<id>/` (game files, tens of GB), `backups/<id>/`, `clusters/`. A server can also be created in a folder the user picks.
+- No capability change is needed: app commands are allowed by default (`capabilities/default.json` only lists `core:` permissions and `build.rs` has no command manifest).
+- On quit: call `ark.stop_all()` from the place that confirms the close (it saves the worlds and stops the servers, and waits up to about two minutes). Run it on a thread, not in the close handler itself. If you skip this the servers keep running after Nodexity closes; on the next start `Ark::new` finds them again by their program path and shows them as running.
+- Calls the UI makes (all JSON in, JSON out, errors are plain-words strings): `overview, server, preflight, create, update, delete, install, install_state, cancel_install, start, stop, restart, kill, stats, logs, command, players, settings, settings_set, ini_get, ini_put, mods_parse, backups, backup_create, backup_restore, backup_delete, net, public_address`. The UI polls (1.5 s to 6 s); there are no Tauri events to register.
+
+## 3. UI crate (`rust/ui`)
+
+`src/main.rs`: add `mod ark;`.
+
+`index.html`: add after `Redesign.css`:
+
+```html
+<link data-trunk rel="css" href="styles/Ark.css" />
+```
+
+(`art/` is already copied with `copy-dir`, so `ark-*.svg` come with it.)
+
+`src/app.rs` / `sidebar.rs`: the ARK part brings its own landscape, rail, pages, dialogs and notices as one component:
+
+```rust
+<crate::ark::ArkRoot back=Callback::new(move |_| page.set(Page::Servers)) back_label="Minecraft" />
+```
+
+Props: `bare` (leave out ARK's own rail, so you can show `crate::ark::ArkRail` inside your sidebar instead), `back` and `back_label` (adds a button at the bottom of the rail that returns to the other screens).
+
+- Page enum entry: `Page::Ark`. When `page == Page::Ark`, render `ArkRoot` in place of the Minecraft `Scene` + `Sidebar` + page (it draws its own, same glass rail), and hide the Minecraft ones.
+- Sidebar entry: one rail item that sets `Page::Ark` (label "ARK"; use the dinosaur tile or the icon path of your choice). Hide it when ARK is not installed.
+- Separate window: open a second Tauri window on `index.html#ark` (add its label to `capabilities/default.json` `windows`) and, in `main()`, mount `<div class="nodexity-app app-workspace" style="height:100vh;display:flex"><ark::ArkRoot /></div>` when `location.hash == "#ark"`. `ArkRoot` fills its parent, so no other change is needed.
+- Installed separately: put the crate behind an optional cargo feature (`ark`) in `app/Cargo.toml` and the UI behind `#[cfg(feature = "ark")]` around `mod ark;` and the sidebar entry. The ARK code has no dependency on the rest of Nodexity, so cutting it out is mechanical.
+
+Styles: everything is scoped under `.ark-root` and uses the same classes as the Minecraft screens (`.rail`, `.world`, `.panel`, `.pill`, `.chip`, `.create-*`, `.banner`, `.server-tabs`). Redesign.css must load before Ark.css. Only the accent colour (ember orange instead of green) and the scenery differ.
+
+## 4. What is covered
+
+| | ARK: Survival Evolved (Steam app 376030) | ARK: Survival Ascended (2430930) |
+|---|---|---|
+| Dedicated server | Windows and Linux | Windows only (Mac: neither exists) |
+| Mods | Steam Workshop ids, written to `ActiveMods` and `-automanagedmods` | CurseForge project ids, `-mods=` |
+| Install | SteamCMD, anonymous login, about 20 GB (30 GB free required) | same, about 30 GB (50 GB free required) |
+
+Server pages: Overview (players, CPU and memory graphs, live console over RCON, shortcuts, kick and ban), Settings (server, about 50 typed game settings with defaults, limits and validation, both ini files as text, remove), Mods, Backups (zip, restore, prune, an automatic backup before every update and restore), Network (ports to forward, join address, optional public-address lookup, Windows firewall command, cluster name). Settings, mods and ports are locked while a server runs, because ARK rewrites its ini files at shutdown.
+
+Disk and memory are checked before any install (free disk on the chosen drive, total and free RAM), and the install button refuses when the drive is too small.
+
+SteamCMD and the server come from Valve at install time and are never bundled. The create dialog says so and links nothing else; the user confirms by pressing Create and install.
+
+## 5. Not tested (be plain about it)
+
+- No real SteamCMD run and no real ARK server: install, start, RCON against the real game, the `advertising for join` ready marker, log format and the graceful `SaveWorld` then `DoExit` stop are written from documentation and checked against made-up data and a fake `steamcmd` script only.
+- Linux and macOS: the crate builds the Linux paths and launch line (`args()` rather than Windows `raw_arg`), but only Windows was compiled and run. The Linux fake-steamcmd test script is not run here. macOS has no ARK dedicated server; the UI shows why instead of offering it.
+- Survival Ascended's command line (`-mods=`, `-ClusterDirOverride`) and its log marker are from public documentation and may need adjusting after a first real run.
+- The screens were run in a browser against a mock backend (made-up data) on Windows. They were not run inside Tauri with the real backend, and not on Linux or macOS webviews.
+- Unit tests live in the crate (`cargo test -p nodexity-ark`, 35 tests): ini round trip keeping comments and unknown keys, launch line, RCON packets and a fake RCON server, SteamCMD output parsing and a fake SteamCMD run, backup names, create, restore and prune, settings validation.

@@ -50,6 +50,7 @@ const GAME: File = File::Game;
 const SS: &str = "ServerSettings";
 const GM: &str = "/script/shootergame.shootergamemode";
 
+#[allow(clippy::too_many_arguments)]
 const fn d(file: File, section: &'static str, group: &'static str, key: &'static str, label: &'static str, kind: Kind, default: &'static str, min: Option<f64>, max: Option<f64>, help: &'static str) -> Def {
     Def { key, file, section, group, label, kind, default, min, max, help }
 }
