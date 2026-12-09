@@ -124,15 +124,58 @@ pub fn open_part(app: &AppHandle, part: &str) -> tauri::Result<()> {
         window.set_position(PhysicalPosition::new(x + 48, y + 48))?;
         window.set_size(PhysicalSize::new((w - 96).max(900) as u32, (h - 96).max(600) as u32))?;
     } else if let Some(main) = app.get_webview_window("main") {
-        if let (Ok(at), Ok(monitor)) = (main.outer_position(), main.current_monitor()) {
-            let _ = monitor;
-            window.set_position(PhysicalPosition::new(at.x + 60, at.y + 60))?;
-        }
+        place_beside(app, &main, &window);
     }
     window.show()?;
     #[cfg(windows)]
     recover::watch(&window);
     window.set_focus()
+}
+
+/// Puts a part window where it does not hide the main one: centred on another screen when there
+/// is one, otherwise nudged from the main window and kept inside that screen.
+fn place_beside(app: &AppHandle, main: &WebviewWindow, window: &WebviewWindow) {
+    let (Ok(at), Ok(Some(here))) = (main.outer_position(), main.current_monitor()) else { return };
+    let size = window.outer_size().unwrap_or(PhysicalSize::new(1200, 760));
+    let other = app.available_monitors().ok().and_then(|all| all.into_iter().find(|m| m.position() != here.position()));
+    let (x, y) = beside((at.x, at.y), *here.work_area(), other.map(|m| *m.work_area()), (size.width as i32, size.height as i32));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+type Area = tauri::PhysicalRect<i32, u32>;
+
+/// The pure part of `place_beside`: centred on the other screen if there is one, otherwise nudged
+/// from the main window's corner, and in both cases kept inside the screen it lands on.
+fn beside(main: (i32, i32), here: Area, other: Option<Area>, size: (i32, i32)) -> (i32, i32) {
+    let (area, x, y) = match other {
+        Some(a) => (a, a.position.x + (a.size.width as i32 - size.0) / 2, a.position.y + (a.size.height as i32 - size.1) / 2),
+        None => (here, main.0 + 60, main.1 + 60),
+    };
+    let x = x.min(area.position.x + area.size.width as i32 - size.0).max(area.position.x);
+    let y = y.min(area.position.y + area.size.height as i32 - size.1).max(area.position.y);
+    (x, y)
+}
+
+#[cfg(test)]
+mod place_tests {
+    use super::*;
+    fn area(x: i32, y: i32, w: u32, h: u32) -> Area {
+        tauri::PhysicalRect { position: PhysicalPosition::new(x, y), size: PhysicalSize::new(w, h) }
+    }
+    #[test]
+    fn second_screen_gets_the_centred_window() {
+        let at = beside((100, 100), area(0, 0, 2560, 1400), Some(area(2560, -300, 1920, 1080)), (1200, 760));
+        assert_eq!(at, (2560 + 360, -300 + 160));
+    }
+    #[test]
+    fn one_screen_nudges_but_stays_inside() {
+        assert_eq!(beside((100, 100), area(0, 0, 2560, 1400), None, (1200, 760)), (160, 160));
+        assert_eq!(beside((1900, 1200), area(0, 0, 2560, 1400), None, (1200, 760)), (1360, 640));
+    }
+    #[test]
+    fn window_larger_than_screen_sits_at_the_corner() {
+        assert_eq!(beside((0, 0), area(0, 0, 1000, 600), None, (1200, 760)), (0, 0));
+    }
 }
 
 /// Whether the usual window, with a dock and a top bar beside it, would not fit the main screen.

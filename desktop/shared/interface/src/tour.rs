@@ -18,23 +18,43 @@ struct Step {
     text: &'static str,
 }
 
+/// Text that names only the parts this copy has; kept for the life of the app.
+fn said(text: String) -> &'static str {
+    Box::leak(text.into_boxed_str())
+}
+
 fn steps(app: crate::state::App) -> Vec<Step> {
+    let mut names: Vec<&str> = Vec::new();
+    if app.part_on("minecraft") { names.push("Servers"); }
+    if app.part_on("launcher") { names.push("Play"); }
+    if app.part_on("ark") { names.push("ARK"); }
+    let what = match (app.part_on("minecraft"), app.part_on("launcher"), app.part_on("ark")) {
+        (true, true, true) => "runs Minecraft and ARK servers and launches Minecraft".to_string(),
+        (false, false, true) => "runs ARK servers".to_string(),
+        (false, true, false) => "launches Minecraft".to_string(),
+        (true, false, false) => "runs Minecraft servers".to_string(),
+        (false, true, true) => "runs ARK servers and launches Minecraft".to_string(),
+        (true, true, false) => "runs Minecraft servers and launches Minecraft".to_string(),
+        (true, false, true) => "runs Minecraft and ARK servers".to_string(),
+        _ => "keeps your games in one place".to_string(),
+    };
     let mut all = vec![
         Step { page: Page::Home, target: None, title: "Welcome to Nodexity",
-            text: "This takes under a minute. Nodexity runs Minecraft and ARK servers and launches Minecraft, all in one place. You can skip the tour whenever you like, and take it again from Settings." },
+            text: said(format!("This takes under a minute. Nodexity {what}, all in one place. You can skip the tour whenever you like, and take it again from Settings.")) },
         Step { page: Page::Home, target: Some(".hub-grid"), title: "Home: your parts",
             text: "Each card is one part of Nodexity, and only the parts installed on this computer are here. Click a card to open it. Home always brings you back to this page." },
         Step { page: Page::Home, target: Some(".rail-pages"), title: "The dock",
-            text: "This dock jumps straight to a part or a page: Servers, Play, ARK, Play with friends, Discord and Settings. Hover an icon to see its name." },
-        Step { page: Page::Servers, target: Some(".home-head"), title: "Minecraft servers",
-            text: "Create a server with the Create server button: pick Paper, Fabric, Forge and others, then a version. Start it with one click. Open a server to see its console, players, files, plugins and mods, worlds and settings." },
+            text: said(format!("This dock jumps straight to a part or a page: {}Play with friends, Discord and Settings. Hover an icon to see its name.", names.iter().map(|n| format!("{n}, ")).collect::<String>())) },
     ];
+    if app.part_on("minecraft") { all.push(
+Step { page: Page::Servers, target: Some(".home-head"), title: "Minecraft servers",
+            text: "Create a server with the Create server button: pick Paper, Fabric, Forge and others, then a version. Start it with one click. Open a server to see its console, players, files, plugins and mods, worlds and settings." }); }
     #[cfg(feature = "launcher")]
     if app.part_on("launcher") { all.push(Step { page: Page::Launcher, target: None, title: "Play Minecraft",
         text: "This is the launcher. Create an instance (a copy of Minecraft with its own mods), then press Play. Browse finds mods, modpacks, resource packs and shaders from Modrinth. To play you sign in with your Microsoft account on the Account tab, which also explains the one-time setup." }); }
     #[cfg(feature = "ark")]
     if app.part_on("ark") { all.push(Step { page: Page::Ark, target: None, title: "ARK servers",
-        text: "Here you host ARK: Survival Evolved or Ascended. New server downloads the server files (a lot of disk space, Nodexity checks first), then you can start it, watch the console, manage players, mods and backups, and see which ports to open. The Minecraft button at the bottom of the rail brings you back." }); }
+        text: "Here you host ARK: Survival Evolved or Ascended. New server downloads the server files (a lot of disk space, Nodexity checks first), then you can start it, watch the console, manage players, mods and backups, and see which ports to open. The button at the bottom of the rail brings you back." }); }
     all.push(Step { page: Page::Tunnels, target: None, title: "Play with friends",
         text: "Friends outside your home network need a way in. This page helps you share a server's address, and explains each option in plain words." });
     all.push(Step { page: Page::Discord, target: None, title: "Discord",

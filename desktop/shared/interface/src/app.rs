@@ -63,6 +63,14 @@ pub fn in_part_window() -> bool {
 
 /// The page chosen in Settings to open on; a part this copy does not have falls back to Home.
 fn start_page(app: &App, name: &str) -> Page {
+    // Without Minecraft the first part that is left is the home screen of this copy.
+    if !app.part_on("minecraft") {
+        #[cfg(feature = "ark")]
+        if app.part_on("ark") && (name == "ark" || !app.part_on("launcher")) { return Page::Ark; }
+        #[cfg(feature = "launcher")]
+        if app.part_on("launcher") && (name == "play" || !app.part_on("ark")) { return Page::Launcher; }
+        return Page::Home;
+    }
     match name {
         "servers" => Page::Servers,
         #[cfg(feature = "launcher")]
@@ -86,6 +94,7 @@ fn is_ark(page: RwSignal<Page>) -> bool {
 fn ark_screen(page: RwSignal<Page>, overlay: RwSignal<Option<Page>>) -> Option<AnyView> {
     #[cfg(feature = "ark")]
     if is_ark(page) {
+        let minecraft = expect_context::<App>().part_on("minecraft");
         use crate::ark::DockItem;
         let item = move |label: &'static str, icon: &'static str, target: Page| DockItem {
             label,
@@ -108,8 +117,8 @@ fn ark_screen(page: RwSignal<Page>, overlay: RwSignal<Option<Page>>) -> Option<A
         return Some(view! {
             <div class="app-workspace flex flex-1 min-h-0 overflow-hidden">
                 <crate::ark::ArkRoot
-                    back=Callback::new(move |_| { overlay.set(None); page.set(Page::Servers) })
-                    back_label="Minecraft"
+                    back=Callback::new(move |_| { overlay.set(None); page.set(if minecraft { Page::Servers } else { Page::Home }) })
+                    back_label=if minecraft { "Minecraft" } else { "Home" }
                     dock=dock
                     overlay=make
                     overlay_open=Signal::derive(move || overlay.with(Option::is_some))
@@ -226,7 +235,11 @@ pub fn Root() -> impl IntoView {
     let complete = RwSignal::new(None::<bool>);
     // An error skips setup rather than trapping someone in it.
     // A part window opens only once the app itself has been set up.
-    spawn_local(async move { complete.set(Some(in_part_window() || api::call::<bool>("is_setup_complete", json!({})).await.unwrap_or(true))) });
+    // A copy without the Minecraft part has nothing to set up.
+    spawn_local(async move {
+        let minecraft = api::call::<Value>("app_parts", json!({})).await.map_or(true, |p| p["minecraft"] != false);
+        complete.set(Some(in_part_window() || !minecraft || api::call::<bool>("is_setup_complete", json!({})).await.unwrap_or(true)));
+    });
     let step = RwSignal::new(Step::Boot);
     let loaded = Memo::new(move |_| app.settings.with(|s| !s.is_null()) && app.parts.with(Option::is_some));
     let boot = Memo::new(move |_| app.setting_bool("showBootSequence", true));

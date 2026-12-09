@@ -38,7 +38,7 @@ pub fn stop_all(app: &AppHandle) {
 /// Which parts this build has, so the screens can hide the others.
 #[tauri::command]
 pub fn app_parts() -> Value {
-    json!({ "launcher": cfg!(feature = "launcher"), "ark": cfg!(feature = "ark") })
+    json!({ "minecraft": cfg!(feature = "minecraft"), "launcher": cfg!(feature = "launcher"), "ark": cfg!(feature = "ark") })
 }
 
 #[tauri::command(async)]

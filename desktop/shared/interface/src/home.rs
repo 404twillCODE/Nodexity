@@ -43,8 +43,11 @@ pub fn HomeView(page: RwSignal<Page>) -> impl IntoView {
         }
     });
     #[allow(unused_mut, unused_variables)]
-    let mut cards: Vec<AnyView> = vec![card(page, Page::Servers, "minecraft", "green", "Minecraft servers",
-        "Run Paper, Fabric, Forge and more on this computer.", servers, "M5 7h14v4H5zM5 13h14v4H5zM8 9h.01M8 15h.01")];
+    let mut cards: Vec<AnyView> = Vec::new();
+    if app.part_on("minecraft") {
+        cards.push(card(page, Page::Servers, "minecraft", "green", "Minecraft servers",
+            "Run Paper, Fabric, Forge and more on this computer.", servers, "M5 7h14v4H5zM5 13h14v4H5zM8 9h.01M8 15h.01"));
+    }
     #[cfg(feature = "launcher")]
     if app.part_on("launcher") {
         let stat = RwSignal::new("Loading…".to_string());
@@ -67,11 +70,11 @@ pub fn HomeView(page: RwSignal<Page>) -> impl IntoView {
         cards.push(card(page, Page::Ark, "ark", "ember", "ARK servers",
             "Survival Evolved and Ascended, with backups, mods and a live console.", stat.into(), crate::ark::ICON));
     }
-    let recent = Memo::new(move |_| app.servers.with(|all| {
+    let recent = Memo::new(move |_| if !app.part_on("minecraft") { Vec::new() } else { app.servers.with(|all| {
         let mut v: Vec<_> = all.iter().cloned().collect();
         v.sort_by_key(|s| s.status != "RUNNING");
         v.into_iter().take(4).collect::<Vec<_>>()
-    }));
+    }) });
     view! {
         <div class="hub custom-scrollbar">
             <header class="hub-head">

@@ -224,11 +224,14 @@ fn StartPage() -> impl IntoView {
     let app = use_app();
     let chosen = Signal::derive(move || app.settings.with(|s| s["startPage"].as_str().unwrap_or("home").to_string()));
     #[allow(unused_mut)]
-    let mut options = vec![("home", "Home"), ("servers", "Minecraft servers")];
+    let mut options = vec![("home", "Home")];
+    if app.part_on("minecraft") {
+        options.push(("servers", "Minecraft servers"));
+    }
     #[cfg(feature = "launcher")]
-    options.push(("play", "Play Minecraft"));
+    if app.part_on("launcher") { options.push(("play", "Play Minecraft")); }
     #[cfg(feature = "ark")]
-    options.push(("ark", "ARK servers"));
+    if app.part_on("ark") { options.push(("ark", "ARK servers")); }
     view! {
         <div class="flex items-center justify-between">
             <div>

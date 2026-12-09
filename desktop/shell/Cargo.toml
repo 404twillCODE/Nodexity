@@ -29,7 +29,8 @@ tauri-build = { version = "2", features = [] }
 
 [features]
 # Parts of the app: leave one out with --no-default-features and name the ones wanted.
-default = ["launcher", "ark"]
+default = ["minecraft", "launcher", "ark"]
+minecraft = []
 launcher = ["dep:nodexity-launcher"]
 ark = ["dep:nodexity-ark"]
 custom-protocol = ["tauri/custom-protocol"]

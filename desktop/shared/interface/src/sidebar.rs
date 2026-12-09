@@ -51,7 +51,9 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
             _ => {}
         }
     } else {
-        parts.push(item(Page::Servers, "Servers").into_any());
+        if app.part_on("minecraft") {
+            parts.push(item(Page::Servers, "Servers").into_any());
+        }
         #[cfg(feature = "launcher")]
         if app.part_on("launcher") {
             parts.push(item(Page::Launcher, "Play").into_any());
@@ -69,7 +71,7 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
                 <img src="/art/logo.png" alt="" draggable="false" />
                 <span>"Home"</span>
             </button>
-            <nav class="rail-servers custom-scrollbar" aria-label="Your servers" class:hidden=move || alone && !minecraft_only>
+            <nav class="rail-servers custom-scrollbar" aria-label="Your servers" class:hidden=move || (alone && !minecraft_only) || !app.part_on("minecraft")>
                 <For each=move || app.servers.get() key=|s| s.id.clone() children=move |first: Server| {
                     let id = StoredValue::new(first.id.clone());
                     let server = Memo::new(move |_| id.with_value(|id| app.servers.with(|all| all.iter().find(|s| s.id == *id).cloned())));
