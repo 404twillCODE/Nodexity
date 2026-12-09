@@ -215,4 +215,23 @@ mod tests {
         assert!(restore(&dest.join("s_20260102-050000.zip"), &saves, &config).unwrap_err().contains("damaged"));
         assert!(saves.join("TheIsland/world.ark").exists());
     }
+
+    #[test]
+    fn restore_recovers_leftovers_and_cleans_up() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (saves, config, dest) = (tmp.path().join("saves"), tmp.path().join("cfg"), tmp.path().join("backups"));
+        fs::create_dir_all(&saves).unwrap();
+        fs::write(saves.join("w.ark"), b"good").unwrap();
+        let z = create("s", &saves, &config, &dest, None, at(1, 0, 0)).unwrap();
+        // A crash left the real world in `.old` and nothing at the target.
+        fs::remove_dir_all(&saves).unwrap();
+        fs::create_dir_all(tmp.path().join("saves.old")).unwrap();
+        fs::write(tmp.path().join("saves.old/w.ark"), b"precious").unwrap();
+        fs::write(dest.join("bad.zip"), b"junk").unwrap();
+        assert!(restore(&dest.join("bad.zip"), &saves, &config).is_err());
+        assert!(!tmp.path().join("saves.restoring").exists());
+        restore(&dest.join(&z), &saves, &config).unwrap();
+        assert_eq!(fs::read(saves.join("w.ark")).unwrap(), b"good");
+        for n in ["saves.old", "saves.restoring", "cfg.old", "cfg.restoring"] { assert!(!tmp.path().join(n).exists(), "{n}"); }
+    }
 }

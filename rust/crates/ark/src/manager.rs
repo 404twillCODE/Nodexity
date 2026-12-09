@@ -509,10 +509,14 @@ impl Ark {
     /// process that was running when it began, so a server started meanwhile is never touched.
     fn stop_blocking(&self, id: &str, server: &Server, pid: u32) {
         let mut connected = false;
-        if let Ok(mut r) = self.rcon(server) {
+        for attempt in 0..3 {
+            if attempt > 0 { std::thread::sleep(Duration::from_secs(2)); }
+            if !self.alive_pid(id, pid) { break; }
+            let Ok(mut r) = self.rcon(server) else { continue };
             connected = true;
             let _ = r.exec("SaveWorld");
             let _ = r.exec("DoExit"); // the game may close the connection before it answers
+            break;
         }
         let deadline = Instant::now() + Duration::from_secs(if connected { 120 } else { 3 });
         while Instant::now() < deadline && self.alive_pid(id, pid) { std::thread::sleep(Duration::from_millis(500)); }
@@ -708,10 +712,16 @@ impl Ark {
 
     pub fn backup_restore(&self, id: &str, file: &str) -> Result<(), String> {
         let server = self.server(id)?;
-        if self.is_alive(id) { return Err("Stop the server before restoring a backup.".into()); }
-        let path = self.backup_file(id, file)?;
-        // Keep what is there now, in case this was a mistake.
         if !lock(&self.inner.restoring).insert(id.to_string()) { return Err("A restore is already running.".into()); }
+        if self.is_alive(id) {
+            lock(&self.inner.restoring).remove(id);
+            return Err("Stop the server before restoring a backup.".into());
+        }
+        let path = match self.backup_file(id, file) {
+            Ok(p) => p,
+            Err(e) => { lock(&self.inner.restoring).remove(id); return Err(e); }
+        };
+        // Keep what is there now, in case this was a mistake.
         let result = safety_backup(self, id, &server, "before-restore")
             .map_err(|e| format!("{e} Nothing was changed."))
             .and_then(|_| backup::restore(&path, &server.saves_dir(), &server.config_dir()));

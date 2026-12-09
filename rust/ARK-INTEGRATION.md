@@ -98,3 +98,4 @@ None. `crates/ark` has no dependency on `nodexity_core`, and `ui/src/ark` import
 
 - Ini files saved as UTF-16 (a byte-order mark) are refused rather than overwritten: the settings screen, the raw editor and starting an ASE server say the file could not be read. Not tested with a real file; decoding UTF-16 is the follow-up.
 - A single failed remote-console connection during stop means a kill after a few seconds, without a save.
+- Restart cancel (stop/kill/quit during a restart), the restore swap rollback and the `.part` cleanup are written but never exercised by a test. The restore leftover/cleanup path is.
