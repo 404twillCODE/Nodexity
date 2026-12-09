@@ -447,6 +447,29 @@ Seen on `d49b2b3` (VM, fresh data folder, full build) unless it says `ea24ccc`.
 
 **Is the VM powerful enough?** Yes for a couple of small servers: two 1 GB Paper servers ran with about 9 GB still available and the 8 CPUs mostly idle. For real play, give the VM 12 to 16 GB RAM (each server's heap plus about 0.5 GB for Java itself, plus 2 GB for the app and desktop), 4 to 8 CPUs, and a real virtual disk of 60 GB or more (worlds and downloads). With no disk the 8 GB RAM overlay is the limit and everything is lost at shutdown.
 
+## Job run 2: `c5a0e4c`, `01b988b`, `e3a557f`, WSL with Xvfb (the VM was stopped at the user's request before its after-numbers)
+
+**Running-server CPU (found by experiment, fixed in `01b988b`)**
+- Harness: `tests/linux/ui-prof.mjs` (`DRV=ui-prof.mjs bash tests/linux/ui-test.sh`): two 1 GB Paper servers running, settles 25 s on each server tab and on Home, then measures the web view over 15 s (CPU, timers, DOM changes, running animations, main-thread stalls over 100 ms).
+- Cause: the pulsing 6 px status dot (`.pulse`, shown on the Advanced tab) under software drawing (no GPU). Before: Advanced tab 775 to 854% of one core. After (`data-linux` rule, animation off): 22%. Timers, polling, the `/list` poll and the console are not the cause (0 stalls over 100 ms, few DOM changes). Windows and Mac are unchanged (the rule only applies under `data-linux`).
+- After, same harness: Overview 23%, Console 0%, Files 0%, Plugins 0%, Worlds 0%, Game settings 0%, Advanced 22%, Home with both servers running 0% (one 15 s sample each, WSL, not the VM).
+- Opening a server page still has a short drawing burst (about 10 s, about 240%) that none of the tested CSS switches removed. Not fixed.
+- NOT done: the VM before/after in the same setup. The user stopped all VM work, so the VM's earlier ~68% on Overview (before) has no after-number. Real-GPU machines are not measured.
+
+**`/list` lines** (`c5a0e4c`): the app's own player-count poll echoed `/list` into the console. The app now hides that echo only while its own poll is waiting for the answer (unit test `knows_the_echo_of_its_own_list`). WSL check after a restart of a server: 0 echo lines loaded into the console.
+
+**paper2's stack trace**: not reproduced. The original log was deleted before it could be read. A restart of a Paper server in the harness gives 47 lines, only WARN lines (running as root, "behind latest release"), no Exception. So it is not shown to be an app bug, a port clash or a world lock; it is unknown.
+
+**"Not responding"**: read the shell (`desktop/shell/src/main.rs`): heavy commands are `(async)`; no blocking file or process work found on the main thread at start or on card clicks. Not reproduced. A plausible but unproven factor is the drawing burst above on software drawing.
+
+**Layout and settings** (`tests/linux/ui-layout.mjs`, build `e3a557f`, WSL): PASS pop-out button no longer covers "Open" (moved to the card's bottom corner), Discord title clears the moon at 1280x800 and 1000x700, no scrollbars on Home, Discord, Settings, Settings tabs all open, tab change animations, Start page opens on the chosen page after a restart, no script errors. (The Start page check first failed only because the first-run tour takes over on a fresh install and the harness had not marked it done.)
+
+**Part windows** (`ui-parts.mjs`, `e3a557f`): PASS. Play, ARK and Minecraft each open one window, a second open does not duplicate, all three alongside the main window, no page errors.
+
+**ARK-only build** (`ui-ark.mjs`, built from `e3a557f` with `--no-default-features --features ark`): PASS in WSL. Rail has Home, New, ARK, Tunnels, Discord, Settings (no Minecraft servers, no Play). Settings tabs are General, Developer, About (Server defaults, Console, Java hidden). The tour says it runs ARK servers. No script errors. The picture of Settings was looked at. Tunnels is still in the rail (not changed).
+
+**Not tested**: the VM for these builds, a second screen, a real GPU, Mac, WebKit memory over hours, Play launcher animation cost, the logo on a real desktop.
+
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
 Screen and update checks of the released commit `04e47dc`: `ui-update.mjs` passes all 6 steps (the AppImage updates
