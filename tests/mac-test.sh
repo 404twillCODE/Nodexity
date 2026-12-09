@@ -20,12 +20,12 @@ run_check() { # name, command...
 }
 
 echo "Mac $(sw_vers -productVersion) $(uname -m)"
-run_check "backend tests" bash -c 'cd rust && cargo test --locked -p nodexity-core' || exit 1
-run_check "screen tests" bash -c 'cd rust && cargo test --locked -p nodexity-ui' || exit 1
-run_check "build the screens" bash -c 'cd rust/ui && NO_COLOR=true trunk build --release' || exit 1
-rm -rf rust/target/release/bundle
-run_check "package the app" bash -c 'cd rust/app && npx --yes @tauri-apps/cli@2.13.0 build --bundles app -- --locked' || exit 1
-APP="$REPO/rust/target/release/bundle/macos/Nodexity.app/Contents/MacOS/nodexity"
+run_check "backend tests" bash -c 'cd desktop && cargo test --locked -p nodexity-core' || exit 1
+run_check "screen tests" bash -c 'cd desktop && cargo test --locked -p nodexity-ui' || exit 1
+run_check "build the screens" bash -c 'cd desktop/shared/interface && NO_COLOR=true trunk build --release' || exit 1
+rm -rf desktop/target/release/bundle
+run_check "package the app" bash -c 'cd desktop/shell && npx --yes @tauri-apps/cli@2.13.0 build --bundles app -- --locked' || exit 1
+APP="$REPO/desktop/target/release/bundle/macos/Nodexity.app/Contents/MacOS/nodexity"
 run_check "self-test (see SELFTEST.md)" node tests/selftest/run.mjs "$APP" "$WORK/run"
 cat "$WORK/step.log"
 

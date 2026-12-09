@@ -5,9 +5,9 @@ edition = "2021"
 license = "AGPL-3.0-only"
 
 [dependencies]
-nodexity-core = { path = "../crates/core" }
-nodexity-launcher = { path = "../crates/launcher", optional = true }
-nodexity-ark = { path = "../crates/ark", optional = true }
+nodexity-core = { path = "../minecraft-server/backend" }
+nodexity-launcher = { path = "../minecraft-launcher/backend", optional = true }
+nodexity-ark = { path = "../ark-server/backend", optional = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"

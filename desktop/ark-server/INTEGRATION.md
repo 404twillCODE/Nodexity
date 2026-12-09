@@ -2,22 +2,22 @@
 
 The ARK server manager is two new folders and nothing else:
 
-- `rust/crates/ark` (crate `nodexity-ark`): the backend. No UI toolkit, no Tauri. One entry point, `nodexity_ark::api::call(&ark, name, &args)`.
-- `rust/ui/src/ark/` plus `rust/ui/styles/Ark.css` plus `rust/ui/art/ark-*.svg`: the screens. Nothing in the folder uses another file of the UI crate, so it can be shown, hidden or removed whole.
+- `desktop/ark-server/backend` (crate `nodexity-ark`): the backend. No UI toolkit, no Tauri. One entry point, `nodexity_ark::api::call(&ark, name, &args)`.
+- `desktop/ark-server/screens/` plus `desktop/ark-server/screens/Ark.css` plus `desktop/shared/interface/art/ark-*.svg`: the screens. Nothing in the folder uses another file of the UI crate, so it can be shown, hidden or removed whole.
 
 No shared file was edited. Everything below is for you to add.
 
 ## 1. Workspace and app crate
 
-`rust/Cargo.toml`: `crates/ark` must be in `members` (the launcher session's edit already lists it; it was uncommitted when this was written).
+`desktop/Cargo.toml`: `crates/ark` must be in `members` (the launcher session's edit already lists it; it was uncommitted when this was written).
 
-`rust/app/Cargo.toml`:
+`desktop/shell/Cargo.toml`:
 
 ```toml
 nodexity-ark = { path = "../crates/ark" }
 ```
 
-## 2. Tauri: one command, one state (`rust/app/src/main.rs`, `commands.rs`)
+## 2. Tauri: one command, one state (`desktop/shell/src/main.rs`, `commands.rs`)
 
 ```rust
 // commands.rs (or main.rs)
@@ -37,7 +37,7 @@ pub async fn ark_call(ark: tauri::State<'_, nodexity_ark::Ark>, name: String, ar
 - On quit: call `ark.stop_all()` from the place that confirms the close (it saves the worlds and stops the servers, and waits up to about two minutes). Run it on a thread, not in the close handler itself. If you skip this the servers keep running after Nodexity closes; on the next start `Ark::new` finds them again by their program path and shows them as running.
 - Calls the UI makes (all JSON in, JSON out, errors are plain-words strings): `overview, server, preflight, create, update, delete, install, install_state, cancel_install, start, stop, restart, kill, stats, logs, command, players, settings, settings_set, ini_get, ini_put, mods_parse, backups, backup_create, backup_restore, backup_delete, net, public_address`. The UI polls (1.5 s to 6 s); there are no Tauri events to register.
 
-## 3. UI crate (`rust/ui`)
+## 3. UI crate (`desktop/shared/interface`)
 
 `src/main.rs`: add `mod ark;`.
 
@@ -88,7 +88,7 @@ SteamCMD and the server come from Valve at install time and are never bundled. T
 
 ## 6. Uncommitted shared files
 
-`rust/Cargo.toml` (workspace members already list `crates/ark`) and `rust/Cargo.lock` are shared with the launcher work and were left uncommitted by this part. A clean checkout of HEAD has no `nodexity-ark` member until those are committed.
+`desktop/Cargo.toml` (workspace members already list `crates/ark`) and `desktop/Cargo.lock` are shared with the launcher work and were left uncommitted by this part. A clean checkout of HEAD has no `nodexity-ark` member until those are committed.
 
 ## 7. Shared items used from other crates
 
@@ -105,6 +105,6 @@ None. `crates/ark` has no dependency on `nodexity_core`, and `ui/src/ark` import
 - UTF-16 ini files (byte-order mark) are now read and written back in the same encoding (unit test).
 - Stop: remote console retried 4 times, then a polite shutdown request (SIGTERM / taskkill without force), then a kill. A kill is reported in the server's error line. Survival Ascended now gets its player limit as `-WinLiveMaxPlayers`, not in the map argument.
 - Servers that share a cluster id share its folder (`-clusterid` plus `-ClusterDirOverride`), tested.
-- The screens compiled inside a scratch copy of the real `rust/ui` crate with the real tailwind build (`trunk build`) and were click-tested in a browser against mock data.
+- The screens compiled inside a scratch copy of the real `desktop/shared/interface` crate with the real tailwind build (`trunk build`) and were click-tested in a browser against mock data.
 - Checked against public pages (third-party hosting docs and ark.wiki.gg): launch switches, RCON commands and the setting defaults. The "advertising for join" line is confirmed only by a hosting guide, not by the official wiki. Survival Ascended's default remote console port differs between sources (27020 or 37015); Nodexity writes the port it chose onto the launch line, so it does not depend on the default. `ListPlayers` output format and ASE `-MaxPlayers`/`ActiveMods` are still unverified.
 - The ports table's firewall command is `netsh` on Windows and `sudo ufw allow ...` elsewhere.

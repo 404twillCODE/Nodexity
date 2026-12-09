@@ -1,5 +1,5 @@
 module.exports = {
-  content: ["./index.html", "./src/**/*.rs"],
+  content: ["./index.html", "./src/**/*.rs", "../../minecraft-launcher/screens/**/*.rs", "../../ark-server/screens/**/*.rs"],
   theme: {
     extend: {
       colors: {

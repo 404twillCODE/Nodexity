@@ -4,13 +4,13 @@ The launcher is built as new files only. Nothing shared was edited. This lists e
 
 ## Files added
 
-- `rust/crates/launcher/` : the backend crate `nodexity-launcher`. No Tauri inside. `Launcher::new(data_dir, emit)` and `Launcher::call(command, args) -> Value`.
-- `rust/ui/src/launcher/` : `mod.rs` (`LauncherView`), `library.rs`, `instance.rs`, `browse.rs`, `create.rs`, `accounts.rs`.
-- `rust/ui/styles/Launcher.css` : all styles, prefixed `lc-`.
+- `desktop/minecraft-launcher/backend/` : the backend crate `nodexity-launcher`. No Tauri inside. `Launcher::new(data_dir, emit)` and `Launcher::call(command, args) -> Value`.
+- `desktop/minecraft-launcher/screens/` : `mod.rs` (`LauncherView`), `library.rs`, `instance.rs`, `browse.rs`, `create.rs`, `accounts.rs`.
+- `desktop/minecraft-launcher/screens/Launcher.css` : all styles, prefixed `lc-`.
 
 ## 1. Workspace
 
-`rust/Cargo.toml` members must include the crate:
+`desktop/Cargo.toml` members must include the crate:
 
 ```toml
 members = ["crates/core", "crates/ark", "crates/launcher", "app", "ui"]
@@ -18,9 +18,9 @@ members = ["crates/core", "crates/ark", "crates/launcher", "app", "ui"]
 
 This line was edited by the ARK session too, so it is left uncommitted by this session. `Cargo.lock` changes with it.
 
-## 2. App crate (`rust/app`)
+## 2. App crate (`desktop/shell`)
 
-`rust/app/Cargo.toml`:
+`desktop/shell/Cargo.toml`:
 
 ```toml
 nodexity-launcher = { path = "../crates/launcher" }
@@ -72,7 +72,7 @@ Events: one event, `launcher-event`, with a `kind` of `state`, `progress`, `log`
 
 Running games are not stopped when the app exits. Decide if you want that.
 
-## 3. UI crate (`rust/ui`)
+## 3. UI crate (`desktop/shared/interface`)
 
 - `main.rs`: `mod launcher;`
 - `app.rs`: add a `Launcher` variant to `Page` and the arm

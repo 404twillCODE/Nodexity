@@ -1,6 +1,6 @@
 # Nodexity on Linux
 
-Build, run and test the desktop app (`rust/`) on Linux, including inside WSL. Only Ubuntu 26.04 x64 has been
+Build, run and test the desktop app (`desktop/`) on Linux, including inside WSL. Only Ubuntu 26.04 x64 has been
 tested by hand; CI builds on Ubuntu 22.04.
 
 ## Build
@@ -10,7 +10,7 @@ sudo bash tests/linux/setup-ubuntu.sh
 sudo bash tests/linux/build.sh "$PWD"
 ```
 
-By hand: `(cd rust/ui && NO_COLOR=true trunk build --release)`, then in `rust/app`:
+By hand: `(cd desktop/shared/interface && NO_COLOR=true trunk build --release)`, then in `desktop/shell`:
 `APPIMAGE_EXTRACT_AND_RUN=1 npx --yes @tauri-apps/cli@2.13.0 build --bundles appimage -- --locked`.
 CI renames the result to `Nodexity-linux-x86_64.AppImage` (installed apps look for that name).
 
@@ -142,10 +142,10 @@ Not confirmed:
 Problems seen (later: badge and wording changed in `9df47cf`, CPU measured further; see "Java badge fix" below):
 
 - Right after downloading Java in first-run setup, the dashboard badge said "JAVA NOT FOUND" for over a minute, until a
-  restart. From reading the code: `app.check_java()` runs only in `App::start` (`rust/ui/src/state.rs`), and the
+  restart. From reading the code: `app.check_java()` runs only in `App::start` (`desktop/shared/interface/src/state.rs`), and the
   download on the setup screen rechecks only that screen. Probably the same on Windows and Mac (not tested). Whether a
   download from Settings refreshes the badge was not checked.
-- Setup, "App preferences" says "Launch with Windows" on Linux (`rust/ui/src/setup/options.rs`).
+- Setup, "App preferences" says "Launch with Windows" on Linux (`desktop/shared/interface/src/setup/options.rs`).
 - High CPU while idle on the first setup screen: `WebKitWebProcess` at 109% of one core (only
   `WEBKIT_DISABLE_DMABUF_RENDERER=1`, Java still missing) and 127% (both variables, scan complete). Typed characters in
   another window were dropped while the app was running, also with it minimized normally (first run); the process had
@@ -165,11 +165,11 @@ driven by a one-off WebDriver script (not in the repo).
 - Badge: first run, Java download (all four), setup finished without restarting: the dashboard said "JAVA 25.0.5.1" at
   once and 10 s later. Downloading or rechecking from Settings was not tested.
 - "Launch at sign-in" wording was not looked at. From the code, the switch's own label (for screen readers) is still
-  "Start with Windows" (`rust/ui/src/setup/options.rs`).
+  "Start with Windows" (`desktop/shared/interface/src/setup/options.rs`).
 - Not repeated in the VM, where the stale badge was seen.
 
 Idle CPU of `WebKitWebProcess`, percent of one core over 20 s. The only animation running on each screen was
-`grid-drift` on `body::before` (`rust/ui/styles/index.css`: the background grid, moving 50 px every 120 s, forever).
+`grid-drift` on `body::before` (`desktop/shared/interface/styles/index.css`: the background grid, moving 50 px every 120 s, forever).
 
 | Screen | As shipped | `grid-drift` paused | Resumed |
 |---|---|---|---|
@@ -225,7 +225,7 @@ percent of one core over 20 s.
 
 The app's own process read 0 on the three launch-1 screens. First setup is quiet once the scan has finished. The 55 was
 most likely the tail of the scan: in that launch it still showed "Detecting storage" about 65 s in and was complete by
-about 90 s, and the scan screen has its own animations (`scan-breathe`, `rust/ui/styles/SetupView.css`). That was not
+about 90 s, and the scan screen has its own animations (`scan-breathe`, `desktop/shared/interface/styles/SetupView.css`). That was not
 measured directly. The 6 in the last sample is unexplained. First setup with Java missing was not measured in the VM.
 
 ## Retest before the next release (`1e5d6ed`): WSL with Xvfb, and the VM
@@ -267,7 +267,7 @@ Ten clicks (tabs, one switch, Servers, Create server), picture taken with the po
 
 **`WEBKIT_DISABLE_DMABUF_RENDERER=1` alone does not fix it** (checked that the web process had the variable). In its
 second run a switch click also brought up the boot screen. That is not counted: turning "Show boot sequence" on replays
-the boot animation at once (`rust/ui/src/app.rs`), so it says nothing certain about repainting.
+the boot animation at once (`desktop/shared/interface/src/app.rs`), so it says nothing certain about repainting.
 Some switch and sidebar clicks in these runs showed no change at all; whether the click or the repaint was lost is not
 known. Four switch clicks in a row (variable set) each repainted within 20 s.
 
@@ -334,7 +334,7 @@ during part of the control runs. A real PC has not been tried.
 
 VM screen 1280x800, usable 1214x768 (dock 66 px, top bar 32 px). All in throwaway builds, no app code committed.
 
-Why `fit()` in `rust/app/src/window.rs` does nothing here: when it runs (window still hidden), `current_monitor()` and
+Why `fit()` in `desktop/shell/src/window.rs` does nothing here: when it runs (window still hidden), `current_monitor()` and
 `primary_monitor()` both return none. `available_monitors()`, called on the same built window, does return the screen
 (1280x800). Later,
 `current_monitor()` works but gives the work area as the whole 1280x800. GNOME maximizes the window by itself.

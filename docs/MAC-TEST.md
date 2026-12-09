@@ -13,7 +13,7 @@ It runs the unit tests, builds the app fresh, runs the self-test on a temporary 
 ## 2. Check by hand (only these)
 
 Always use a throwaway data folder. Launch the binary (not `open`, which drops environment variables):
-`NODEXITY_DATA_DIR=/tmp/nx-data rust/target/release/bundle/macos/Nodexity.app/Contents/MacOS/nodexity`
+`NODEXITY_DATA_DIR=/tmp/nx-data desktop/target/release/bundle/macos/Nodexity.app/Contents/MacOS/nodexity`
 Delete `/tmp/nx-data` afterwards.
 
 | Item | What to look for |

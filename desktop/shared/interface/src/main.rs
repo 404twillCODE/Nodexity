@@ -1,6 +1,7 @@
 //! The Nodexity screens, in Rust.
 mod api;
 #[cfg(feature = "ark")]
+#[path = "../../../ark-server/screens/mod.rs"]
 mod ark;
 mod app;
 mod detail;
@@ -10,6 +11,7 @@ mod graph;
 mod javafit;
 mod javaget;
 #[cfg(feature = "launcher")]
+#[path = "../../../minecraft-launcher/screens/mod.rs"]
 mod launcher;
 mod layout;
 mod look;

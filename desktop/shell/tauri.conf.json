@@ -3,7 +3,7 @@
   "version": "0.6.0",
   "identifier": "com.nodexity.desktop",
   "build": {
-    "frontendDist": "../ui/dist"
+    "frontendDist": "../shared/interface/dist"
   },
   "app": {
     "withGlobalTauri": true,

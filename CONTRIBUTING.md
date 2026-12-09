@@ -8,8 +8,8 @@ Thanks for wanting to help.
 - Read [docs/NODEXITY-NOTES.md](docs/NODEXITY-NOTES.md) first: the stack, the commands and the known problems.
 
 ## Folders
-- `rust/`: the app, all Rust (AGPL-3.0)
-- `Website/`: the website (MIT)
+- `desktop/`: the app, all Rust (AGPL-3.0)
+- `website/`: the website (MIT)
 - `docs/`: notes for contributors
 - `tests/`: the self-test and platform scripts
 - `archive/`: old material kept for reference; please do not change it
@@ -18,7 +18,7 @@ Thanks for wanting to help.
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.21.14
-cd rust/ui && trunk build --release && cd ..
+cd desktop/shared/interface && trunk build --release && cd ..
 cargo test -p nodexity-ui -p nodexity-core
 cargo run --release --features custom-protocol -p nodexity
 ```
@@ -26,7 +26,7 @@ Java is needed to start Minecraft servers. Set `NODEXITY_DATA_DIR` so your devel
 
 ## Working on the website
 ```bash
-cd Website
+cd website
 npm install
 npm run dev
 ```

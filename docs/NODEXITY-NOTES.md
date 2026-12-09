@@ -1,10 +1,10 @@
 # Nodexity notes (for later chats)
 
-Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.json`.
+Local-first Minecraft server manager. The version is in `desktop/shell/tauri.conf.json`.
 
 ## Stack
-- Desktop app: **Rust + Tauri 2**. Backend in `rust/crates/core` (no UI code) and `rust/app` (window, tray, commands, updates, Discord bot).
-- Screens: **Rust (Leptos, WebAssembly)** + Tailwind in `rust/ui`. They call the backend with `invoke`.
+- Desktop app: **Rust + Tauri 2**. Backend in `desktop/minecraft-server/backend` (no UI code) and `desktop/shell` (window, tray, commands, updates, Discord bot).
+- Screens: **Rust (Leptos, WebAssembly)** + Tailwind in `desktop/shared/interface`. They call the backend with `invoke`.
 - The old Electron app was removed after 0.3.1. It is in git history.
 - Other folders: `App/ARK` (separate ARK app), `Website` (Next.js site), `archive/`, `docs/`.
 - Data: Windows `%APPDATA%\.nodexity`, macOS `~/Library/Application Support/.nodexity`, Linux `~/.nodexity`. `NODEXITY_DATA_DIR` overrides it. Config is one `servers.json` (keys starting `_` are app settings). Servers in `servers/`.
@@ -12,7 +12,7 @@ Local-first Minecraft server manager. The version is in `rust/app/tauri.conf.jso
 ## Commands
 | Do | Where | Command |
 |---|---|---|
-| Build the screens | `rust/ui` | `trunk build --release` |
+| Build the screens | `desktop/shared/interface` | `trunk build --release` |
 | Screen tests | `rust` | `cargo test -p nodexity-ui` |
 | Backend tests | `rust` | `cargo test --locked -p nodexity-core` |
 | Build the app | `rust` | `cargo build --release --locked --features custom-protocol -p nodexity` |

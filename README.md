@@ -44,7 +44,7 @@ You need Rust and Java (Minecraft servers run on Java). Linux and Mac also need 
 git clone https://github.com/404twillCODE/Nodexity.git
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.21.14
-cd Nodexity/rust/ui
+cd Nodexity/desktop/shared/interface
 trunk build --release
 cd ..
 cargo run --release --features custom-protocol -p nodexity
@@ -56,8 +56,8 @@ Use `NODEXITY_DATA_DIR` to keep a development copy away from your real servers a
 
 | Folder | What is in it |
 | --- | --- |
-| [`rust/`](rust) | The app: `crates/core` (servers, files, Java), `app` (the desktop shell), `ui` (the screens). |
-| [`Website/`](Website) | The website, nodexity.com (Next.js). |
+| [`desktop/`](desktop) | The app, one folder per part: `shell` (window, tray, updates), `shared/interface` (the common screens and the Minecraft server screens), `minecraft-server`, `minecraft-launcher` and `ark-server`, each with a `backend` and (for the launcher and ARK) its own `screens`. |
+| [`website/`](website) | The website, nodexity.com (Next.js). |
 | [`docs/`](docs) | Notes for people working on Nodexity: stack and commands, the self-test, Linux and Mac, roadmap. |
 | [`tests/`](tests) | The automated click-through test and platform scripts. |
 | [`assets/`](assets) | The current logo. |
@@ -70,6 +70,6 @@ Use `NODEXITY_DATA_DIR` to keep a development copy away from your real servers a
 
 ## License
 
-This repository is licensed by folder: the app in `rust/` is **AGPL-3.0** ([license](rust/LICENSE)), and the website in `Website/` is **MIT** ([license](Website/LICENSE)). The Nodexity name and logo are covered by [docs/TRADEMARKS.md](docs/TRADEMARKS.md).
+This repository is licensed by folder: the app in `desktop/` is **AGPL-3.0** ([license](desktop/LICENSE)), and the website in `website/` is **MIT** ([license](website/LICENSE)). The Nodexity name and logo are covered by [docs/TRADEMARKS.md](docs/TRADEMARKS.md).
 
 Nodexity is not affiliated with Mojang AB, Microsoft or Studio Wildcard. "Minecraft" is a trademark of Mojang AB. "ARK" belongs to Studio Wildcard.

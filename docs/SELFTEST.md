@@ -10,7 +10,7 @@ node tests/selftest/run.mjs <built app> [empty work folder]
 - It prepares a temporary data folder with one made-up server and a made-up plugin, starts the app, prints PASS or
   FAIL per step, and exits 1 on any failure. It never reads or writes real Nodexity data.
 - The app only runs it when `NODEXITY_SELFTEST` and `NODEXITY_DATA_DIR` are set and the data folder holds
-  `selftest.marker`. The script itself is `rust/app/selftest/walkthrough.js`.
+  `selftest.marker`. The script itself is `desktop/shell/selftest/walkthrough.js`.
 
 ## What it covers
 
