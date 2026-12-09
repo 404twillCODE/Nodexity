@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager as _};
 
 #[cfg(any(feature = "launcher", feature = "ark"))]
+#[cfg(feature = "launcher")]
 use tauri::Emitter as _;
 
 /// Creates the parts' state, in the app's data folder.
