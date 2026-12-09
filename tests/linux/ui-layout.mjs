@@ -44,8 +44,13 @@ await step('Tab change plays a short animation that ends',async()=>{await clickT
 await step('Start page: choose Minecraft servers, it opens there after a restart',async()=>{await clickText('Settings');await sleep(600);await clickText('General');await sleep(500);
   const opts=await js(`const s=document.querySelector('select[aria-label="Start page"]');return s?[...s.options].map(o=>o.value):null`);if(!opts)throw new Error('no Start page select');
   await js(`const s=document.querySelector('select[aria-label="Start page"]');s.value='servers';s.dispatchEvent(new Event('change',{bubbles:true}))`);await sleep(1000);
-  const saved=await inv('get_app_settings');const sp=(saved.settings||saved).startPage;if(sp!=='servers')throw new Error('saved startPage='+JSON.stringify(sp)+' '+JSON.stringify(saved).slice(0,200));
-  await wd('DELETE',S());await sleep(4000);await launch();await sleep(3000);for(let i=0;i<6;i++){if(await clickText('Skip tour'))await sleep(800);else await sleep(600)}shot('after-restart');const t=(await text()).replace(/\s+/g,' ').slice(0,200);if(/Everything you play and host/.test(await text()))throw new Error('opened on Home: '+t);
+  await inv('save_app_settings',{settings:{tourDone:true}});await sleep(500);
+  const saved=await inv('get_app_settings');res.push('INFO saved settings before restart: '+JSON.stringify(saved).slice(0,160));const sp=(saved.settings||saved).startPage;if(sp!=='servers')throw new Error('saved startPage='+JSON.stringify(sp)+' '+JSON.stringify(saved).slice(0,200));
+  await wd('DELETE',S());await sleep(4000);const sid2=await wd('POST','/session',{capabilities:{alwaysMatch:{'webkitgtk:browserOptions':{binary:APP,args:[]}}}});sid=sid2.sessionId;await wd('POST',S()+'/timeouts',{script:120000});
+  res.push('INFO saved settings seen by the page at once after restart: '+JSON.stringify(await inv('get_app_settings')).slice(0,160));
+  const seen=[];for(let i=0;i<14;i++){try{const x=(await text()).replace(/\s+/g,' ');seen.push(((i*0.7).toFixed(1))+'s:'+(/Welcome to Nodexity/.test(x)?'TOUR':/Everything you play and host/.test(x)?'HOME':/New server|Your servers|No servers yet/.test(x)?'SERVERS-ish':x.slice(0,30)))}catch(e){seen.push('-')}await sleep(700)}
+  res.push('INFO page seen after restart without touching anything: '+seen.join(' | '));
+  await js("window.__errs=[]");for(let i=0;i<6;i++){if(await clickText('Skip tour'))await sleep(800);else await sleep(600)}shot('after-restart');const t=(await text()).replace(/\s+/g,' ').slice(0,200);if(/Everything you play and host/.test(await text()))throw new Error('opened on Home: '+t+' | saved after restart: '+JSON.stringify(await inv('get_app_settings')).slice(0,400));
   const onServers=await js(`return !!document.querySelector('[aria-current=page]')&&document.querySelector('[aria-current=page]').textContent`);return `options ${opts.join('/')}; after restart the page starts with: "${t}"`});
 await step('No script errors seen',async()=>{const e=await js('return window.__errs');if(e.length)throw new Error(e.join(' | ').slice(0,300));return 'none'});
 fs.writeFileSync(path.join(OUT,'result.txt'),res.join('\n')+'\n');

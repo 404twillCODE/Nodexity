@@ -56,17 +56,29 @@ for(let i=0;i<2;i++){const r=await inv('create_server',{serverName:NAMES[i],serv
 for(const n of NAMES){const r=await inv('start_server',{serverName:n,ramGb:1});log('start '+n+': '+JSON.stringify(r).slice(0,100))}
 await wait(async()=>{const a=await inv('list_servers');return NAMES.every(n=>{const s=(Array.isArray(a)?a:[]).find(x=>x.name===n||x.id===n);return s&&s.status==='RUNNING'})},240000,'both RUNNING',3000);
 log('both servers running; settling 60 s');await sleep(60000);
-const css=async text=>js("let s=document.getElementById('xp');if(!s){s=document.createElement('style');s.id='xp';document.head.appendChild(s)}s.textContent=arguments[0]",text);
-await clickText("Home");await sleep(3000);await clickText(NAMES[0]);await clickText("Advanced");await sleep(25000);
-const V=[["baseline",""],["pulse off",".pulse{animation:none!important}"],["will-change: opacity on the dot",".pulse{will-change:opacity}"],
-["dot on its own layer (translateZ)",".pulse{will-change:opacity;transform:translateZ(0)}"],["dot animates in 6 steps",".pulse{animation-timing-function:steps(6)!important}"],
-["backdrop-filter off, pulse on","*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}"],
-["scene hidden, pulse on",".scene{display:none!important}"],["baseline again",""]];
-for(const [n,c] of V){await css(c);await sleep(5000);await phase("Advanced tab, "+n)}
-fs.writeFileSync(path.join(OUT,'result.txt'),out.join('\n')+'\n');
-await wd('DELETE',S());
-for(const n of NAMES){await inv('stop_server',{serverName:n}).catch(()=>{})}
-await sleep(15000);fs.writeFileSync(path.join(OUT,'result.txt'),out.join('\n')+'\n');
+await clickText("Home");await sleep(3000);await clickText(NAMES[0]);
+for(const tab of ["Overview","Console","Files","Plugins","Worlds","Game settings","Advanced"]){
+  await clickText(tab);await sleep(25000);
+  await phase("settled 25 s on tab "+tab);
+}
+await clickText("Home");await sleep(25000);
+await phase("settled 25 s on Home, servers running");
+await inv("stop_server",{serverName:NAMES[1]});
+await wait(async()=>{const a=await inv("list_servers");const s=a.find(x=>x.name===NAMES[1]);return s&&s.status!=="RUNNING"&&s.status!=="STOPPING"},120000,"stopped",2000);
+const r2=await inv("start_server",{serverName:NAMES[1],ramGb:1});log("restart "+NAMES[1]+": "+JSON.stringify(r2).slice(0,80));
+await wait(async()=>{const a=await inv("list_servers");const s=a.find(x=>x.name===NAMES[1]);return s&&s.status==="RUNNING"},180000,"running again",3000);
+await sleep(30000);
+const NL=String.fromCharCode(10), TAB=String.fromCharCode(9), ECHO=new RegExp('issued server command: [/]list','i');
+const L=fs.readFileSync(path.join(DATA,"servers",NAMES[1],"logs","latest.log"),"utf8").split(NL);
+const bad=L.filter(l=>/Exception|Error/.test(l)||l.startsWith(TAB+'at '));
+log("log of "+NAMES[1]+" after restart: "+L.length+" lines, "+bad.length+" lines with Exception/Error/at");
+for(const l of bad.slice(0,25))log("   | "+l.slice(0,200));
+const echo=L.filter(l=>ECHO.test(l)).length;
+log("the plugin's /list echo lines in the server's own log: "+echo+" (the app hides them from its console)");
+const shown=await jsa("const r=await window.__TAURI__.core.invoke('get_server_logs',{serverName:arguments[0],maxLines:1000});return (r.lines||[]).filter(l=>/issued server command: [/]list/i.test(l)).length",NAMES[1]);
+log("echo lines the console would load for it: "+shown);
+fs.writeFileSync(path.join(OUT,"result.txt"),out.join(NL)+NL);
+await sleep(1000);
 await wd('DELETE',S());
 for(const n of NAMES){await inv('stop_server',{serverName:n}).catch(()=>{})}
 await sleep(15000);
