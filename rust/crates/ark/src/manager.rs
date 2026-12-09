@@ -49,7 +49,23 @@ struct Install {
     cancel: AtomicBool,
 }
 
+/// How long a stop waits at each step. Real values by default; tests shrink them.
+#[derive(Clone, Copy)]
+struct Timing {
+    rcon_tries: u32,
+    rcon_gap: Duration,
+    exit_wait: Duration,
+    polite_wait: Duration,
+}
+
+impl Default for Timing {
+    fn default() -> Timing {
+        Timing { rcon_tries: 4, rcon_gap: Duration::from_secs(4), exit_wait: Duration::from_secs(120), polite_wait: Duration::from_secs(45) }
+    }
+}
+
 struct Inner {
+    timing: Mutex<Timing>,
     root: PathBuf,
     servers: Mutex<Vec<Server>>,
     runtime: Mutex<HashMap<String, Rt>>,
@@ -73,20 +89,58 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn text<E: std::fmt::Display>(e: E) -> String { e.to_string() }
 
-/// A missing file is an empty one. Anything else (not UTF-8, locked) is an error, so a file
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Enc { Utf8, Utf16Le, Utf16Be }
+
+fn sniff(bytes: &[u8]) -> Enc {
+    match bytes {
+        [0xFF, 0xFE, ..] => Enc::Utf16Le,
+        [0xFE, 0xFF, ..] => Enc::Utf16Be,
+        _ => Enc::Utf8,
+    }
+}
+
+/// Unreal can save its ini files as UTF-16 with a byte-order mark. Both forms are read as text.
+fn decode(bytes: &[u8]) -> Result<String, String> {
+    match sniff(bytes) {
+        Enc::Utf8 => String::from_utf8(bytes.to_vec()).map_err(|e| e.to_string()),
+        enc => {
+            let units: Vec<u16> = bytes[2..].chunks_exact(2)
+                .map(|c| if enc == Enc::Utf16Le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+            String::from_utf16(&units).map_err(|e| e.to_string())
+        }
+    }
+}
+
+/// Writes text in the form the file already had, so a UTF-16 file stays UTF-16.
+fn encode(text: &str, enc: Enc) -> Vec<u8> {
+    match enc {
+        Enc::Utf8 => text.as_bytes().to_vec(),
+        _ => {
+            let le = enc == Enc::Utf16Le;
+            let mut out = if le { vec![0xFF, 0xFE] } else { vec![0xFE, 0xFF] };
+            for u in text.trim_start_matches('\u{feff}').encode_utf16() { out.extend(if le { u.to_le_bytes() } else { u.to_be_bytes() }); }
+            out
+        }
+    }
+}
+
+/// A missing file is an empty one. Anything else that cannot be read is an error, so a file
 /// that cannot be read is never rewritten from nothing.
 fn read_text(path: &Path) -> Result<String, String> {
-    match std::fs::read_to_string(path) {
-        Ok(t) => Ok(t),
+    match std::fs::read(path) {
+        Ok(b) => decode(&b).map_err(|_| format!("{} is not text Nodexity can read (it is neither UTF-8 nor UTF-16). Nodexity did not change it.", path.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
         Err(e) => Err(format!("Could not read {}: {e}. Nodexity did not change it.", path.display())),
     }
 }
 
+/// Atomic text write that keeps the file's existing encoding.
 fn write_atomic(path: &Path, data: &str) -> Result<(), String> {
     if let Some(p) = path.parent() { std::fs::create_dir_all(p).map_err(text)?; }
+    let enc = std::fs::read(path).map(|b| sniff(&b)).unwrap_or(Enc::Utf8);
     let tmp = path.with_extension("tmp-nodexity");
-    std::fs::write(&tmp, data).map_err(text)?;
+    std::fs::write(&tmp, encode(data, enc)).map_err(text)?;
     std::fs::rename(&tmp, path).map_err(text)
 }
 
@@ -97,7 +151,7 @@ impl Ark {
     pub fn new(root: PathBuf) -> Ark {
         let servers = store::load(&root.join("servers.json"));
         let ark = Ark { inner: Arc::new(Inner {
-            root, servers: Mutex::new(servers), runtime: Mutex::new(HashMap::new()), installs: Mutex::new(HashMap::new()),
+            timing: Mutex::new(Timing::default()), root, servers: Mutex::new(servers), runtime: Mutex::new(HashMap::new()), installs: Mutex::new(HashMap::new()),
             errors: Mutex::new(HashMap::new()), restarting: Mutex::new(HashSet::new()), restoring: Mutex::new(HashSet::new()), sys: Mutex::new(System::new()),
         }) };
         ark.adopt_running();
@@ -505,24 +559,47 @@ impl Ark {
         lock(&self.inner.runtime).get(id).is_some_and(|r| r.pid == pid) && self.is_alive(id)
     }
 
-    /// Saves, asks the game to exit, waits, and kills it only if it will not leave. Tied to the
-    /// process that was running when it began, so a server started meanwhile is never touched.
+    /// Saves and asks the game to exit through the remote console (retrying while it is busy),
+    /// otherwise asks the process politely; it is killed only if it will not leave, and then the
+    /// server's error line says so. Tied to the process that was running when it began, so a
+    /// server started meanwhile is never touched.
     fn stop_blocking(&self, id: &str, server: &Server, pid: u32) {
+        let t = *lock(&self.inner.timing);
         let mut connected = false;
-        for attempt in 0..3 {
-            if attempt > 0 { std::thread::sleep(Duration::from_secs(2)); }
-            if !self.alive_pid(id, pid) { break; }
-            let Ok(mut r) = self.rcon(server) else { continue };
-            connected = true;
-            let _ = r.exec("SaveWorld");
-            let _ = r.exec("DoExit"); // the game may close the connection before it answers
-            break;
+        if server.launch.rcon_enabled {
+            for attempt in 0..t.rcon_tries {
+                if attempt > 0 { std::thread::sleep(t.rcon_gap); }
+                if !self.alive_pid(id, pid) { break; }
+                let Ok(mut r) = self.rcon(server) else { continue };
+                connected = true;
+                let _ = r.exec("SaveWorld");
+                let _ = r.exec("DoExit"); // the game may close the connection before it answers
+                break;
+            }
         }
-        let deadline = Instant::now() + Duration::from_secs(if connected { 120 } else { 3 });
-        while Instant::now() < deadline && self.alive_pid(id, pid) { std::thread::sleep(Duration::from_millis(500)); }
-        if self.alive_pid(id, pid) { self.kill_now(id, Some(pid)); }
+        let mut forced = None;
+        if connected {
+            self.wait_gone(id, pid, t.exit_wait);
+            if self.alive_pid(id, pid) { forced = Some("did not leave after it was told to save and exit"); }
+        } else if self.alive_pid(id, pid) {
+            polite_terminate(pid);
+            self.wait_gone(id, pid, t.polite_wait);
+            if self.alive_pid(id, pid) {
+                forced = Some(if server.launch.rcon_enabled { "never answered the remote console and ignored a polite shutdown request" } else { "has the remote console turned off and ignored a polite shutdown request" });
+            }
+        }
+        if let Some(why) = forced {
+            self.kill_now(id, Some(pid));
+            lock(&self.inner.errors).insert(id.to_string(),
+                format!("The server {why}, so it was force-stopped. Anything since its last autosave is lost. Keep the remote console on so it can save before it stops."));
+        }
         let mut rt = lock(&self.inner.runtime);
         if rt.get(id).is_some_and(|r| r.pid == pid) { rt.remove(id); }
+    }
+
+    fn wait_gone(&self, id: &str, pid: u32, limit: Duration) {
+        let deadline = Instant::now() + limit;
+        while Instant::now() < deadline && self.alive_pid(id, pid) { std::thread::sleep(Duration::from_millis(100)); }
     }
 
     pub fn stop(&self, id: &str) -> Result<(), String> {
@@ -585,7 +662,7 @@ impl Ark {
         lock(&self.inner.restarting).clear();
         let ids: Vec<String> = self.servers().into_iter().map(|s| s.id).filter(|id| self.is_alive(id)).collect();
         for id in &ids { let _ = self.stop(id); }
-        let deadline = Instant::now() + Duration::from_secs(130);
+        let deadline = Instant::now() + Duration::from_secs(240);
         while Instant::now() < deadline && ids.iter().any(|id| self.is_alive(id)) { std::thread::sleep(Duration::from_millis(500)); }
     }
 
@@ -748,7 +825,12 @@ impl Ark {
             ports.push(json!({ "port": l.rcon_port, "proto": "TCP", "what": "Remote console (keep private)", "forward": false }));
         }
         let forward: Vec<String> = ports.iter().filter(|p| p["forward"] == true).map(|p| p["port"].to_string()).collect();
-        let firewall = format!("netsh advfirewall firewall add rule name=\"ARK {}\" dir=in action=allow protocol=UDP localport={}", s.name.replace('"', ""), forward.join(","));
+        let safe_name: String = s.name.chars().filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-').collect();
+        let (firewall_title, firewall) = if cfg!(windows) {
+            ("Windows firewall", format!("netsh advfirewall firewall add rule name=\"ARK {safe_name}\" dir=in action=allow protocol=UDP localport={}", forward.join(",")))
+        } else {
+            ("Firewall (Linux, ufw)", format!("sudo ufw allow {}/udp", forward.join(",")))
+        };
         let join = match s.game() {
             Game::Ase => ip.as_ref().map(|ip| format!("{ip}:{}", l.query_port)),
             Game::Asa => ip.as_ref().map(|ip| format!("{ip}:{}", l.port)),
@@ -757,7 +839,7 @@ impl Ark {
             Game::Ase => "In ARK press Tab and type  open ADDRESS:QUERYPORT , or add the address to Favorites in Steam's server browser.",
             Game::Asa => "In ARK: Survival Ascended pick Join Game, Unofficial, and search for the server name. Or use the address with the game port.",
         };
-        Ok(json!({ "localAddress": ip, "join": join, "ports": ports, "firewall": firewall, "how": how, "game": s.game().id() }))
+        Ok(json!({ "localAddress": ip, "join": join, "ports": ports, "firewall": firewall, "firewallTitle": firewall_title, "how": how, "game": s.game().id() }))
     }
 
     pub fn public_address(&self) -> Result<String, String> { machine::public_address() }
@@ -772,6 +854,18 @@ impl Ark {
         json!(map.iter().map(|(id, v)| json!({ "id": id, "dir": self.root().join("clusters").join(id), "game": v[0].game().id(),
             "servers": v.iter().map(|s| json!({ "id": s.id, "name": s.name })).collect::<Vec<_>>() })).collect::<Vec<_>>())
     }
+}
+
+/// Asks a process to shut down the normal way. On Windows that is a close request without force;
+/// elsewhere SIGTERM. A console program without a window may ignore it, which is why the caller waits.
+fn polite_terminate(pid: u32) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill").args(["/PID", &pid.to_string()]).creation_flags(0x0800_0000).output();
+    }
+    #[cfg(not(windows))]
+    let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).output();
 }
 
 /// Backs up before something that replaces files. Nothing to back up is fine; a failure is not.
@@ -816,6 +910,96 @@ mod tests {
         assert_eq!(p.len(), 2);
         assert_eq!(p[1]["name"], "Bob the Great");
         assert!(parse_players("No Players Connected ").is_empty());
+    }
+
+    #[test]
+    fn utf16_files_round_trip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("GameUserSettings.ini");
+        let mut bytes = vec![0xFF, 0xFE];
+        for u in "[ServerSettings]\r\nSessionName=Caf\u{e9} \u{1F995}\r\n".encode_utf16() { bytes.extend(u.to_le_bytes()); }
+        std::fs::write(&p, &bytes).unwrap();
+        let text = read_text(&p).unwrap();
+        assert!(text.contains("Caf\u{e9} \u{1F995}"));
+        let mut ini = Ini::parse(&text);
+        ini.set("ServerSettings", "XPMultiplier", "2.0");
+        write_atomic(&p, &ini.render()).unwrap();
+        let after = std::fs::read(&p).unwrap();
+        assert_eq!(&after[..2], &[0xFF, 0xFE]);
+        let back = read_text(&p).unwrap();
+        assert!(back.contains("XPMultiplier=2.0") && back.contains("\u{1F995}"));
+        std::fs::write(&p, [0xC3, 0x28]).unwrap();
+        assert!(read_text(&p).unwrap_err().contains("did not change"));
+        assert_eq!(decode(&encode("a\u{e9}", Enc::Utf16Be)).unwrap(), "a\u{e9}");
+    }
+
+    fn fast() -> Timing {
+        Timing { rcon_tries: 1, rcon_gap: Duration::from_millis(10), exit_wait: Duration::from_millis(300), polite_wait: Duration::from_millis(300) }
+    }
+
+    /// A long-lived stand-in for a game process, registered as if the manager had started it.
+    fn fake_running(ark: &Ark, id: &str) -> u32 {
+        #[cfg(windows)]
+        let child = Command::new("ping").args(["-n", "120", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        #[cfg(not(windows))]
+        let child = Command::new("sleep").arg("120").spawn().unwrap();
+        let pid = child.id();
+        lock(&ark.inner.runtime).insert(id.to_string(), Rt { pid, child: Some(child), ready: true, stopping: false, log_from: 0, last_probe: Instant::now() });
+        pid
+    }
+
+    #[test]
+    fn stop_without_the_remote_console_says_it_had_to_force() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (ark, s) = make(tmp.path());
+        ark.update(&s.id, &json!({ "rconEnabled": false })).unwrap();
+        *lock(&ark.inner.timing) = fast();
+        let pid = fake_running(&ark, &s.id);
+        assert!(ark.is_alive(&s.id));
+        let server = ark.server(&s.id).unwrap();
+        assert_eq!(ark.begin_stop(&s.id), Some(pid));
+        ark.stop_blocking(&s.id, &server, pid);
+        assert!(!ark.is_alive(&s.id));
+        let note = lock(&ark.inner.errors).get(&s.id).cloned().unwrap_or_default();
+        assert!(note.contains("force-stopped"), "{note}");
+    }
+
+    #[test]
+    fn a_stop_or_kill_during_a_restart_keeps_the_server_down() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (ark, s) = make(tmp.path());
+        ark.update(&s.id, &json!({ "rconEnabled": false })).unwrap();
+        *lock(&ark.inner.timing) = fast();
+        fake_running(&ark, &s.id);
+        ark.restart(&s.id).unwrap();
+        assert!(lock(&ark.inner.restarting).contains(&s.id));
+        ark.kill(&s.id).unwrap(); // the user changed their mind
+        for _ in 0..50 {
+            std::thread::sleep(Duration::from_millis(100));
+            if !lock(&ark.inner.restarting).contains(&s.id) && !ark.is_alive(&s.id) { break; }
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(!ark.is_alive(&s.id));
+        // start() on this uninstalled server would have left an error behind.
+        let late = lock(&ark.inner.errors).get(&s.id).cloned().unwrap_or_default();
+        assert!(!late.contains("not installed"), "restart still ran start(): {late}");
+    }
+
+    #[test]
+    fn servers_in_one_cluster_share_its_folder_and_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (ark, a) = make(tmp.path());
+        let b = ark.create(&json!({ "name": "Second", "game": a.launch.game.id() })).unwrap();
+        for id in [&a.id, &b.id] { ark.update(id, &json!({ "clusterId": "home" })).unwrap(); }
+        let (la, lb) = (ark.server(&a.id).unwrap().launch, ark.server(&b.id).unwrap().launch);
+        let pick = |l: &crate::launch::Launch| l.args().into_iter().filter(|x| x.starts_with("-cluster") || x.starts_with("-ClusterDir")).collect::<Vec<_>>();
+        assert_eq!(pick(&la).len(), 2);
+        assert_eq!(pick(&la), pick(&lb));
+        assert!(pick(&la)[1].ends_with("home"));
+        assert_ne!(la.port, lb.port, "each server still gets its own ports");
+        assert_eq!(ark.clusters()[0]["servers"].as_array().map(|v| v.len()), Some(2));
+        ark.update(&b.id, &json!({ "clusterId": "" })).unwrap();
+        assert!(pick(&ark.server(&b.id).unwrap().launch).is_empty());
     }
 
     #[test]

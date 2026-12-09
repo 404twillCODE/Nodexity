@@ -99,3 +99,12 @@ None. `crates/ark` has no dependency on `nodexity_core`, and `ui/src/ark` import
 - Ini files saved as UTF-16 (a byte-order mark) are refused rather than overwritten: the settings screen, the raw editor and starting an ASE server say the file could not be read. Not tested with a real file; decoding UTF-16 is the follow-up.
 - A single failed remote-console connection during stop means a kill after a few seconds, without a save.
 - Restart cancel (stop/kill/quit during a restart), the restore swap rollback and the `.part` cleanup are written but never exercised by a test. The restore leftover/cleanup path is.
+
+## 9. Update (after the second round)
+
+- UTF-16 ini files (byte-order mark) are now read and written back in the same encoding (unit test).
+- Stop: remote console retried 4 times, then a polite shutdown request (SIGTERM / taskkill without force), then a kill. A kill is reported in the server's error line. Survival Ascended now gets its player limit as `-WinLiveMaxPlayers`, not in the map argument.
+- Servers that share a cluster id share its folder (`-clusterid` plus `-ClusterDirOverride`), tested.
+- The screens compiled inside a scratch copy of the real `rust/ui` crate with the real tailwind build (`trunk build`) and were click-tested in a browser against mock data.
+- Checked against public pages (third-party hosting docs and ark.wiki.gg): launch switches, RCON commands and the setting defaults. The "advertising for join" line is confirmed only by a hosting guide, not by the official wiki. Survival Ascended's default remote console port differs between sources (27020 or 37015); Nodexity writes the port it chose onto the launch line, so it does not depend on the default. `ListPlayers` output format and ASE `-MaxPlayers`/`ActiveMods` are still unverified.
+- The ports table's firewall command is `netsh` on Windows and `sudo ufw allow ...` elsewhere.

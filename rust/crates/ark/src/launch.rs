@@ -72,7 +72,8 @@ impl Launch {
         if self.rcon_enabled { s.push_str(&format!("?RCONEnabled=True?RCONPort={}", self.rcon_port)); }
         if !self.admin_password.is_empty() { s.push_str(&format!("?ServerAdminPassword={}", self.admin_password)); }
         if !self.server_password.is_empty() { s.push_str(&format!("?ServerPassword={}", self.server_password)); }
-        s.push_str(&format!("?MaxPlayers={}", self.max_players));
+        // Survival Ascended takes the player limit as a switch (-WinLiveMaxPlayers), not in the map argument.
+        if self.game == Game::Ase { s.push_str(&format!("?MaxPlayers={}", self.max_players)); }
         s
     }
 
@@ -80,6 +81,7 @@ impl Launch {
         let mut f = vec!["-server".to_string(), "-log".into()];
         if self.game == Game::Ase { f.push("-automanagedmods".into()); }
         if !self.battleye { f.push("-NoBattlEye".into()); }
+        if self.game == Game::Asa { f.push(format!("-WinLiveMaxPlayers={}", self.max_players)); }
         if !self.mods.is_empty() && self.game == Game::Asa { f.push(format!("-mods={}", self.mods.join(","))); }
         if let Some(id) = &self.cluster_id {
             f.push(format!("-clusterid={id}"));
@@ -159,6 +161,7 @@ mod tests {
         assert_eq!(l.validate(), Ok(()));
         let line = l.command_line();
         assert!(line.contains(" -mods=931874,928548 "));
+        assert!(line.contains(" -WinLiveMaxPlayers=20") && !line.contains("?MaxPlayers"));
         assert!(line.contains(" -clusterid=home -ClusterDirOverride=\"C:\\a b\\clusters\\home\" -NoTransferFromFiltering"));
         assert!(!line.contains("automanagedmods") && !line.contains("NoBattlEye"));
         // Separate arguments carry the path without quotes.

@@ -142,7 +142,7 @@ fn Form() -> impl IntoView {
                     <Show when=move || more.get()>
                         <div class="create-custom">
                             <label>"Install folder (empty to let Nodexity choose)"</label>
-                            <input type="text" placeholder="D:\\ARK\\my-server" prop:value=move || folder.get() on:input=move |e| folder.set(event_target_value(&e)) />
+                            <input type="text" placeholder="A folder with plenty of space" prop:value=move || folder.get() on:input=move |e| folder.set(event_target_value(&e)) />
                             <label>"Password to join (optional)"</label>
                             <input type="text" maxlength="40" prop:value=move || password.get() on:input=move |e| password.set(event_target_value(&e)) />
                         </div>

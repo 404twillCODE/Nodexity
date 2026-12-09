@@ -73,8 +73,8 @@ pub fn Network(id: String) -> impl IntoView {
                 <p class="hint">"Asking for the public address contacts a lookup website, only when you press the button. No router access? Use Tunnels instead."</p>
             </section>
             <section class="ark-card">
-                <h2>"Windows firewall"</h2>
-                <p class="hint">"If friends on your network cannot join, run this once in an administrator terminal."</p>
+                <h2>{move || info.with(|i| i["firewallTitle"].as_str().unwrap_or("Firewall").to_string())}</h2>
+                <p class="hint">"If friends on your network cannot join, run this once (Windows: administrator terminal)."</p>
                 <p class="ark-line"><code>{move || info.with(|i| i["firewall"].as_str().unwrap_or("").to_string())}</code></p>
                 <div class="ark-actions"><button class="pill" on:click=move |_| copy_text(&info.with_untracked(|i| i["firewall"].as_str().unwrap_or("").to_string()))>"Copy command"</button></div>
             </section>

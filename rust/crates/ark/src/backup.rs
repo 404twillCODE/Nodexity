@@ -234,4 +234,35 @@ mod tests {
         assert_eq!(fs::read(saves.join("w.ark")).unwrap(), b"good");
         for n in ["saves.old", "saves.restoring", "cfg.old", "cfg.restoring"] { assert!(!tmp.path().join(n).exists(), "{n}"); }
     }
+
+    /// Windows refuses to rename a folder while a program holds a file inside it open, which is
+    /// exactly how a real swap fails (an editor, an antivirus scan).
+    #[cfg(windows)]
+    #[test]
+    fn a_failed_swap_puts_everything_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (saves, config, dest) = (tmp.path().join("saves"), tmp.path().join("cfg"), tmp.path().join("backups"));
+        fs::create_dir_all(&saves).unwrap();
+        fs::create_dir_all(&config).unwrap();
+        fs::write(saves.join("w.ark"), b"backed up").unwrap();
+        fs::write(config.join("Game.ini"), b"[x]\n").unwrap();
+        let z = create("s", &saves, &config, &dest, None, at(1, 0, 0)).unwrap();
+        fs::write(saves.join("w.ark"), b"live world").unwrap();
+        // Held open, the config folder cannot be moved aside, after the saves already were.
+        use std::os::windows::fs::OpenOptionsExt;
+        let _held = fs::OpenOptions::new().read(true).share_mode(1).open(config.join("Game.ini")).unwrap();
+        let err = restore(&dest.join(&z), &saves, &config).unwrap_err();
+        assert!(err.contains("Nothing was changed"), "{err}");
+        assert_eq!(fs::read(saves.join("w.ark")).unwrap(), b"live world");
+        assert!(config.join("Game.ini").exists());
+        for n in ["saves.old", "saves.restoring", "cfg.restoring"] { assert!(!tmp.path().join(n).exists(), "{n}"); }
+    }
+
+    #[test]
+    fn an_empty_backup_leaves_no_partial_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join("backups");
+        assert!(create("s", &tmp.path().join("a"), &tmp.path().join("b"), &dest, None, at(1, 0, 0)).is_err());
+        assert_eq!(fs::read_dir(&dest).unwrap().count(), 0);
+    }
 }
