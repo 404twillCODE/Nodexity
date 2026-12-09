@@ -23,7 +23,6 @@ pub fn TunnelsView() -> impl IntoView {
         <div class="app-page app-tunnels h-full overflow-y-auto p-6">
             <div class="app-page-header">
                 <h1>"Play with friends"</h1>
-                <p>"A tunnel gives your server a public address, with no router settings to change."</p>
             </div>
             <div class="tunnel-pick">
                 <span>"Setting up for"</span>

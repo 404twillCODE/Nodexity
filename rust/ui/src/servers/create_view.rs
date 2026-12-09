@@ -1,5 +1,5 @@
 //! Markup of the create / import dialog: one screen, everything visible.
-use crate::{javafit, look, setup::SetupProgress};
+use crate::{javafit, look};
 use super::create::{random, Dialog, Extra};
 use leptos::{portal::Portal, prelude::*};
 
@@ -42,7 +42,7 @@ fn Modal(d: Dialog) -> impl IntoView {
                     <button type="button" class="create-close" aria-label="Close" disabled=move || creating.get() on:click=move |_| d.cancel()>"✕"</button>
                 </header>
                 {move || if creating.get() {
-                    view! { <div class="app-create-progress"><SetupProgress status=d.status title="Preparing your next world" /></div> }.into_any()
+                    making(d).into_any()
                 } else if import.get() {
                     import_form(d).into_any()
                 } else if picked.get() {
@@ -64,37 +64,43 @@ fn messages(d: Dialog) -> impl IntoView {
 
 fn picture(d: Dialog) -> impl IntoView {
     let customizing = RwSignal::new(false);
+    let looks = Signal::derive(move || { let (symbol, color) = d.looks.get(); (symbol, color, d.image.get()) });
+    let name = Signal::derive(move || d.name.with(|n| if n.is_empty() { d.suggested_name() } else { n.clone() }));
+    let change = Callback::new(move |(symbol, color, image): look::Looks| {
+        d.looks.set((symbol, color));
+        d.image.set(image);
+    });
     view! {
         <div class="create-picture">
             // Rebuilt on each change, which replays its flip.
             {move || {
-                let (symbol, color) = d.looks.get();
-                view! { <span class="create-tile">{look::tile(symbol, color)}</span> }
+                let (symbol, color, image) = looks.get();
+                view! { <span class="create-tile">{look::tile(symbol, color, image)}</span> }
             }}
             <div>
-                <button type="button" class="chip" on:click=move |_| d.looks.set((random(look::SYMBOLS.len()), random(look::COLORS.len())))>"⟳ Randomize"</button>
-                <button type="button" class="chip" aria-pressed=move || customizing.get().to_string() on:click=move |_| customizing.update(|c| *c = !*c)>"✎ Customize"</button>
+                <button type="button" class="chip" on:click=move |_| { d.image.set(None); d.looks.set((random(look::SYMBOLS.len()), random(look::COLORS.len()))); }>"⟳ Randomize"</button>
+                <button type="button" class="chip" on:click=move |_| customizing.set(true)>"✎ Customize"</button>
             </div>
         </div>
-        <Show when=move || customizing.get()>
-            <div class="create-custom">
-                <div class="icon-colors">
-                    {look::COLORS.iter().enumerate().map(|(index, &(id, ..))| view! {
-                        <button type="button" aria-label=id title=id style=look::background(index)
-                            aria-pressed=move || (d.looks.get().1 == index).to_string()
-                            on:click=move |_| d.looks.update(|l| l.1 = index)></button>
-                    }).collect_view()}
-                </div>
-                <div class="icon-symbols">
-                    {look::SYMBOLS.iter().enumerate().map(|(index, &(_, name, ..))| view! {
-                        <button type="button" aria-label=name title=name aria-pressed=move || (d.looks.get().0 == index).to_string()
-                            on:click=move |_| d.looks.update(|l| l.0 = index)>
-                            <span class="server-icon">{look::symbol_art(index)}</span>
-                        </button>
-                    }).collect_view()}
-                </div>
+        {move || customizing.get().then(|| view! { <Portal>{look::chooser(customizing, looks, name, change)}</Portal> })}
+    }
+}
+
+/// While the server is being downloaded and set up.
+fn making(d: Dialog) -> impl IntoView {
+    let (symbol, color) = d.looks.get_untracked();
+    let name = d.name.with_untracked(|n| if n.is_empty() { d.suggested_name() } else { n.clone() });
+    view! {
+        <div class="making">
+            <div class="making-stage">
+                <span class="making-tile">{look::tile(symbol, color, d.image.get_untracked())}</span>
+                <div class="making-blocks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
             </div>
-        </Show>
+            <h3>{format!("Building {name}")}</h3>
+            <p role="status" aria-live="polite">{move || d.status.get()}</p>
+            <div class="making-bar" aria-hidden="true"><i></i></div>
+            <small>"Downloads can take a few minutes. Keep Nodexity open."</small>
+        </div>
     }
 }
 
@@ -149,7 +155,7 @@ fn versions(d: Dialog) -> impl IntoView {
                 } else {
                     d.version.get().unwrap_or_else(|| "No versions found".to_string())
                 }}</span>
-                <i aria-hidden="true">"⌄"</i>
+                <i aria-hidden="true"></i>
             </button>
             <Show when=move || open.get()>
                 <div class="picker-list custom-scrollbar" role="listbox">
@@ -234,7 +240,7 @@ fn form(d: Dialog) -> impl IntoView {
             {move || d.port_message.get().map(|message| view! { <p class="create-hint">{message}</p> })}
         </div>
         <footer>
-            <button type="button" class="create-link" on:click=move |_| { d.error.set(None); d.warning.set(None); d.picked.set(false); }>"← Back"</button>
+            <button type="button" class="create-back" on:click=move |_| { d.error.set(None); d.warning.set(None); d.picked.set(false); }>"Back"</button>
             <button type="button" class="create-go" disabled=move || !ready() on:click=move |_| d.create()>"＋ Create server"</button>
         </footer>
     }
@@ -254,7 +260,7 @@ fn import_form(d: Dialog) -> impl IntoView {
                 on:input=move |e| d.import_name.set(event_target_value(&e)) />
         </div>
         <footer>
-            <button type="button" class="create-link" on:click=move |_| { d.error.set(None); d.import_flow.set(false); }>"← Back"</button>
+            <button type="button" class="create-back" on:click=move |_| { d.error.set(None); d.import_flow.set(false); }>"Back"</button>
             <button type="button" class="create-go" disabled=move || d.import_path.with(Option::is_none) || d.import_name.with(|n| n.trim().is_empty())
                 on:click=move |_| d.import()>"Import server"</button>
         </footer>

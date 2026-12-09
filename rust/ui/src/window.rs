@@ -20,7 +20,7 @@ pub fn install_handlers() {
         let closest = |selector: &str| target.closest(selector).ok().flatten().is_some();
         // The top edge of every screen drags the window, without an invisible bar over the page.
         let top_edge = e.client_y() < 40;
-        if e.button() == 0 && !closest(".-webkit-app-region-no-drag, button, a, input, select, textarea, label, [role=dialog], .app-modal-layer, .app-boot-screen")
+        if e.button() == 0 && !closest(".-webkit-app-region-no-drag, button, a, input, select, textarea, label, [role=dialog], .server-tabs nav, .app-modal-layer, .app-boot-screen")
             && (top_edge || closest(".-webkit-app-region-drag")) {
             drag();
         }

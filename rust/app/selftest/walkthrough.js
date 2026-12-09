@@ -70,6 +70,7 @@
     await new Promise((done) => setTimeout(done, 1200));
     for (const tab of document.querySelectorAll(".server-tabs button")) {
       const r = tab.getBoundingClientRect();
+      if (!r.width) continue;
       if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== tab) throw new Error(`something covers the ${tab.innerText} tab`);
     }
     await sees("Console");

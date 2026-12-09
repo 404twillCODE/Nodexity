@@ -20,7 +20,7 @@ pub fn SetupProgress(#[prop(optional)] startup: bool, #[prop(into)] status: Sign
     });
     view! {
         <section class="setup-progress-card" aria-label=if startup { "Opening Nodexity" } else { "Finishing setup" }>
-            <div class="progress-brand"><span>"N"</span>" NODEXITY"</div>
+            <div class="progress-brand"><img src="/art/logo.png" alt="" />" NODEXITY"</div>
             <div class=format!("progress-emblem {animated}")><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="m16 3 12 7v13l-12 7-12-7V10Zm0 14v13M4 10l12 7 12-7M10 6l12 7" /></svg></div>
             <span class="progress-eyebrow">{if startup { "YOUR WORKSPACE" } else { "THE LAST STEP" }}</span>
             <h1>{title}</h1>

@@ -419,7 +419,7 @@ pub fn CodeEditor(
     view! {
         <div class="code-editor">
             <div class="code-find">
-                <input type="search" aria-label="Find in file" placeholder="Find…"
+                <input type="search" aria-label="Find in file" placeholder="Find…" title="Enter: next match. Shift+Enter: previous."
                     prop:value=move || query.get()
                     on:input=move |e| {
                         query.set(event_target_value(&e));
@@ -434,8 +434,6 @@ pub fn CodeEditor(
                         (false, n) => format!("{} of {n}", at() + 1),
                     }}
                 </span>
-                <button class="btn-secondary text-xs px-2 py-1" aria-label="Previous match" on:click=move |_| step(false)>"↑"</button>
-                <button class="btn-secondary text-xs px-2 py-1" aria-label="Next match" on:click=move |_| step(true)>"↓"</button>
                 {move || editing.get().then(|| view! {
                     <input type="text" aria-label="Replace with" placeholder="Replace with…"
                         prop:value=move || replacement.get() on:input=move |e| replacement.set(event_target_value(&e)) />

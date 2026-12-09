@@ -52,6 +52,7 @@ pub fn list(store: &Store, manager: Option<&Manager>) -> io::Result<Vec<Value>> 
             "lastStartError": cfg["lastStartError"],
             "icon": cfg["icon"],
             "color": cfg["color"],
+            "iconImage": cfg["iconImage"],
             "publicAddress": cfg["publicAddress"],
         }));
     }
@@ -172,6 +173,16 @@ pub fn update_details(store: &Store, name: &str, changes: &Value) -> Value {
         }
         patch.insert(key.into(), if text.is_empty() { Value::Null } else { json!(text) });
     }
+    // The page shrinks the user's picture before sending it; only a small PNG is kept.
+    if let Some(image) = changes["iconImage"].as_str() {
+        let data = image.strip_prefix("data:image/png;base64,");
+        let ok = image.is_empty() || image.len() <= 120_000 && data.is_some_and(|d| !d.is_empty()
+            && d.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b)));
+        if !ok {
+            return failure("That picture cannot be used. Try a different one.");
+        }
+        patch.insert("iconImage".into(), if image.is_empty() { Value::Null } else { json!(image) });
+    }
     match store.patch_server(name, Value::Object(patch)) {
         Ok(()) => json!({ "success": true }),
         Err(e) => failure(e.to_string()),
@@ -255,6 +266,8 @@ mod tests {
         let one = list(&store, None).unwrap().remove(0);
         assert_eq!((&one["icon"], &one["color"], &one["publicAddress"]), (&json!("tnt"), &json!("red"), &json!("a.playit.gg:1")));
         assert_eq!(update_details(&store, "alpha", &json!({ "publicAddress": "two words" }))["success"], false);
+        assert_eq!(update_details(&store, "alpha", &json!({ "iconImage": "C:/secret.png" }))["success"], false);
+        assert_eq!(update_details(&store, "alpha", &json!({ "iconImage": "data:image/png;base64,iVBORw0=" }))["success"], true);
         update_details(&store, "alpha", &json!({ "publicAddress": "" }));
         let one = list(&store, None).unwrap().remove(0);
         assert!(one["publicAddress"].is_null());

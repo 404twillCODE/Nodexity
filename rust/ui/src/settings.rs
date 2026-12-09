@@ -79,9 +79,6 @@ pub fn SettingsView() -> impl IntoView {
                         <h1 class="text-3xl font-semibold text-text-primary font-mono mb-2">
                             "Settings"
                         </h1>
-                        <p class="text-text-secondary font-mono text-sm">
-                            "Make Nodexity work the way you do."
-                        </p>
                     </div>
 
                     <div class="app-tabs flex gap-2 mb-6 border-b border-border" aria-label="Settings categories">

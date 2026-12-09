@@ -66,9 +66,6 @@ fn DiscordForm() -> impl IntoView {
                 <h1 class="text-3xl font-semibold text-text-primary font-mono mb-2">
                     "Discord integration"
                 </h1>
-                <p class="text-text-secondary font-mono text-sm">
-                    "Configure your Discord bot to show Nodexity and Minecraft server information."
-                </p>
             </div>
 
             <div class="space-y-6">

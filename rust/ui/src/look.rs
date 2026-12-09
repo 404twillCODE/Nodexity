@@ -5,6 +5,7 @@
 use crate::{api, detail::copy_text, state::{use_app, App, Server, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::json;
+use wasm_bindgen::prelude::*;
 
 /// (id, name, top, left, right)
 pub const SYMBOLS: [(&str, &str, &str, &str, &str); 24] = [
@@ -83,17 +84,58 @@ pub fn symbol_art(index: usize) -> impl IntoView {
     }
 }
 
-pub fn tile(symbol: usize, color: usize) -> impl IntoView {
-    view! { <span class="server-icon" style=background(color)>{symbol_art(symbol)}</span> }
+#[wasm_bindgen(inline_js = r#"
+export function choose_picture() {
+  return new Promise((done) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.oncancel = () => done('');
+    input.onchange = async () => {
+      try {
+        const picture = await createImageBitmap(input.files[0]);
+        const side = Math.min(picture.width, picture.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 128;
+        canvas.getContext('2d').drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 128, 128);
+        let url = canvas.toDataURL('image/png');
+        // Photographs can be large as PNG; a smaller one still looks right on a tile.
+        if (url.length > 120000) {
+          const small = document.createElement('canvas');
+          small.width = small.height = 80;
+          small.getContext('2d').drawImage(canvas, 0, 0, 80, 80);
+          url = small.toDataURL('image/png');
+        }
+        done(url);
+      } catch (e) {
+        done('error');
+      }
+    };
+    input.click();
+  });
+}
+"#)]
+extern "C" {
+    fn choose_picture() -> js_sys::Promise;
+}
+
+pub fn tile(symbol: usize, color: usize, image: Option<String>) -> impl IntoView {
+    let own = image.is_some();
+    view! {
+        <span class="server-icon" class:has-image=own style=background(color)>
+            {match image {
+                Some(url) => view! { <img alt="" draggable="false" src=url /> }.into_any(),
+                None => symbol_art(symbol).into_any(),
+            }}
+        </span>
+    }
 }
 
 /// The tile for a server, following any change to it.
 #[component]
 pub fn ServerIcon(#[prop(into)] server: Signal<Option<Server>>) -> impl IntoView {
-    let looks = Memo::new(move |_| server.with(|s| s.as_ref().map(|s| (symbol_of(s), color_of(s)))));
-    move || looks.get().map(|(symbol, color)| view! {
-        <span class="server-icon" style=background(color)>{symbol_art(symbol)}</span>
-    })
+    let looks = Memo::new(move |_| server.with(|s| s.as_ref().map(|s| (symbol_of(s), color_of(s), s.icon_image.clone()))));
+    move || looks.get().map(|(symbol, color, image)| tile(symbol, color, image))
 }
 
 fn save(app: App, id: String, changes: serde_json::Value, done: impl FnOnce(bool) + 'static) {
@@ -109,50 +151,77 @@ fn save(app: App, id: String, changes: serde_json::Value, done: impl FnOnce(bool
     });
 }
 
-/// Choosing a server's colour and symbol. Every click is saved at once.
+/// (symbol, colour, own picture)
+pub type Looks = (usize, usize, Option<String>);
+
+/// The window for choosing a picture: a colour, then a symbol or the user's own image.
+pub fn chooser(open: RwSignal<bool>, looks: Signal<Looks>, name: Signal<String>, change: Callback<Looks>) -> impl IntoView {
+    let app = use_app();
+    let upload = move |_| spawn_local(async move {
+        let Ok(url) = wasm_bindgen_futures::JsFuture::from(choose_picture()).await else { return };
+        let url = url.as_string().unwrap_or_default();
+        if url == "error" {
+            app.notify(Tone::Error, "Could not use that picture", "Try a PNG or JPG file.".to_string());
+        } else if !url.is_empty() {
+            if let Some((symbol, color, _)) = looks.try_get_untracked() {
+                change.run((symbol, color, Some(url)));
+            }
+        }
+    });
+    let own = move || looks.with(|l| l.2.is_some());
+    view! {
+        <div class="nodexity-app app-modal-layer icon-layer" on:click=move |_| open.set(false)>
+            <div class="icon-picker" role="dialog" aria-label="Server icon" on:click=|e| e.stop_propagation()>
+                <header>
+                    <span class="icon-preview">{move || { let (s, c, i) = looks.get(); tile(s, c, i) }}</span>
+                    <div>
+                        <h2>"Server icon"</h2>
+                        <p>{move || name.get()}</p>
+                    </div>
+                    <button type="button" class="btn-primary" on:click=move |_| open.set(false)>"Done"</button>
+                </header>
+                <div class="icon-own">
+                    <button type="button" class="chip" on:click=upload>"Use my own picture…"</button>
+                    {move || own().then(|| view! {
+                        <button type="button" class="chip" on:click=move |_| { let (s, c, _) = looks.get_untracked(); change.run((s, c, None)); }>"Remove picture"</button>
+                    })}
+                </div>
+                <h3>"Background"</h3>
+                <div class="icon-colors">
+                    {COLORS.iter().enumerate().map(|(index, &(id, _, _))| view! {
+                        <button type="button" aria-label=id title=id style=background(index)
+                            aria-pressed=move || (looks.with(|l| l.1) == index).to_string()
+                            on:click=move |_| { let (s, _, i) = looks.get_untracked(); change.run((s, index, i)); }></button>
+                    }).collect_view()}
+                </div>
+                <h3>"Symbol"</h3>
+                <div class="icon-symbols custom-scrollbar">
+                    {SYMBOLS.iter().enumerate().map(|(index, &(_, name, ..))| view! {
+                        <button type="button" aria-label=name title=name
+                            aria-pressed=move || (!own() && looks.with(|l| l.0) == index).to_string()
+                            on:click=move |_| { let c = looks.with_untracked(|l| l.1); change.run((index, c, None)); }>
+                            <span class="server-icon">{symbol_art(index)}</span>
+                        </button>
+                    }).collect_view()}
+                </div>
+            </div>
+        </div>
+    }
+}
+
+/// Choosing a server's picture. Every click is saved at once.
 #[component]
 pub fn IconPicker(#[prop(into)] server: Signal<Option<Server>>, open: RwSignal<bool>) -> impl IntoView {
     let app = use_app();
-    let change = move |key: &'static str, value: &'static str| {
+    let looks = Signal::derive(move || server.with(|s| s.as_ref()
+        .map_or((0, 0, None), |s| (symbol_of(s), color_of(s), s.icon_image.clone()))));
+    let name = Signal::derive(move || server.with(|s| s.as_ref().map(|s| s.name.clone()).unwrap_or_default()));
+    let change = Callback::new(move |(symbol, color, image): Looks| {
         let Some(id) = server.with_untracked(|s| s.as_ref().map(|s| s.id.clone())) else { return };
-        save(app, id, json!({ key: value }), |_| {});
-    };
-    let chosen_color = move || server.with(|s| s.as_ref().map(color_of));
-    let chosen_symbol = move || server.with(|s| s.as_ref().map(symbol_of));
-    view! {
-        <Show when=move || open.get()>
-            <div class="nodexity-app app-modal-layer icon-layer" on:click=move |_| open.set(false)>
-                <div class="icon-picker" role="dialog" aria-label="Server icon" on:click=|e| e.stop_propagation()>
-                    <header>
-                        <span class="icon-preview"><ServerIcon server=server /></span>
-                        <div>
-                            <h2>"Server icon"</h2>
-                            <p>{move || server.with(|s| s.as_ref().map(|s| s.name.clone()))}</p>
-                        </div>
-                        <button class="btn-primary" on:click=move |_| open.set(false)>"Done"</button>
-                    </header>
-                    <h3>"Background"</h3>
-                    <div class="icon-colors">
-                        {COLORS.iter().enumerate().map(|(index, &(id, _, _))| view! {
-                            <button type="button" aria-label=id title=id style=background(index)
-                                aria-pressed=move || (chosen_color() == Some(index)).to_string()
-                                on:click=move |_| change("color", id)></button>
-                        }).collect_view()}
-                    </div>
-                    <h3>"Symbol"</h3>
-                    <div class="icon-symbols">
-                        {SYMBOLS.iter().enumerate().map(|(index, &(id, name, ..))| view! {
-                            <button type="button" aria-label=name title=name
-                                aria-pressed=move || (chosen_symbol() == Some(index)).to_string()
-                                on:click=move |_| change("icon", id)>
-                                <span class="server-icon">{symbol_art(index)}</span>
-                            </button>
-                        }).collect_view()}
-                    </div>
-                </div>
-            </div>
-        </Show>
-    }
+        let changes = json!({ "icon": SYMBOLS[symbol].0, "color": COLORS[color].0, "iconImage": image.unwrap_or_default() });
+        save(app, id, changes, |_| {});
+    });
+    view! { {move || open.get().then(|| chooser(open, looks, name, change))} }
 }
 
 /// The address on this network, always. Pointing at it shows the one for friends elsewhere,

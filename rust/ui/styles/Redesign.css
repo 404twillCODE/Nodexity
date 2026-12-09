@@ -548,3 +548,81 @@
 .create-top .create-picture .chip { height: 30px; padding: 0 10px; font-size: 11px; }
 .create-top .create-tile { width: 84px; height: 84px; }
 .create-top > .create-custom { position: absolute; z-index: 5; left: 24px; right: 24px; margin-top: 130px; box-shadow: 0 20px 40px #000c; }
+
+/* Round three. */
+.server-tabs nav { display: flex; gap: 2px; align-items: center; }
+.server-tabs nav button { height: 34px; }
+.server-tabs nav button.hidden { display: none; }
+.tab-drag { flex: 1; align-self: stretch; min-width: 20px; }
+
+/* A window opened from inside a tab covers the whole page, header and tabs included. */
+.app-server-detail > .tab-host > .tab-view:has(.fixed.inset-0) { position: relative; z-index: 60; overflow: visible; animation: none; }
+
+.app-server-detail .banner { padding-top: 14px; }
+.nodexity-app .banner h1 .title-button { display: flex; align-items: center; gap: .22em; max-width: 100%; font: inherit; letter-spacing: inherit; color: inherit; text-shadow: inherit; text-align: left; }
+.title-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title-icon { flex-shrink: 0; width: .6em; height: .6em; transition: transform .3s cubic-bezier(.2, 1.5, .4, 1); }
+.title-icon .server-icon { width: 100%; height: 100%; }
+.title-button:hover .title-icon { transform: rotate(-8deg) scale(1.1); }
+
+.server-icon.has-image img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.server-icon.has-image { overflow: hidden; }
+
+.icon-layer { z-index: 120 !important; }
+.icon-picker { display: flex; flex-direction: column; max-height: calc(100vh - 80px); overflow: hidden; }
+.icon-picker > * { flex-shrink: 0; }
+.icon-picker > .icon-symbols { flex: 1 1 auto; min-height: 110px; overflow-y: auto; padding: 4px; align-content: start; }
+.icon-own { display: flex; gap: 8px; margin-top: 14px; }
+
+.panel.is-moving { pointer-events: none; z-index: 30; opacity: .94; transition: none; animation: none; box-shadow: 0 30px 60px #000b, 0 0 0 1px #5ee08a; cursor: grabbing; }
+
+.create-layer > .create { background: #161a21; }
+.create-back { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px 0 14px; border-radius: 99px; border: 1px solid #ffffff1f; background: #ffffff0a; color: #e6eaf0; font-size: 13px; font-weight: 700; transition: background .18s, border-color .18s; }
+.create-back::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); transition: transform .2s; }
+.create-back:hover { background: #ffffff17; border-color: #ffffff40; }
+.create-back:hover::before { transform: translateX(-3px) rotate(45deg); }
+.picker-button i { width: 8px; height: 8px; margin-right: 2px; border: solid #c8cfd8; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.picker.is-open .picker-button i { transform: translateY(2px) rotate(225deg); }
+
+.making { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 38px 32px 30px; text-align: center; }
+.making-stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.making-tile { width: 96px; height: 96px; animation: making-hop 1.5s cubic-bezier(.35, 1.4, .5, 1) infinite; }
+.making-tile .server-icon { width: 100%; height: 100%; }
+.making-blocks { display: flex; gap: 5px; }
+.making-blocks i { width: 18px; height: 18px; border-radius: 4px; background: linear-gradient(#7ed957 0 35%, #8a5a34 35%); animation: making-lay 1.5s ease-out infinite; }
+.making-blocks i:nth-child(2) { animation-delay: .12s; }
+.making-blocks i:nth-child(3) { animation-delay: .24s; }
+.making-blocks i:nth-child(4) { animation-delay: .36s; }
+.making-blocks i:nth-child(5) { animation-delay: .48s; }
+.making h3 { margin: 8px 0 0; font-size: 22px; font-weight: 800; }
+.making p { color: #7ff0a8; font-size: 14px; font-weight: 600; min-height: 20px; }
+.making-bar { width: min(320px, 100%); height: 6px; overflow: hidden; border-radius: 99px; background: #ffffff12; }
+.making-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: #5ee08a; animation: making-run 1.4s ease-in-out infinite; }
+.making small { color: var(--faint); font-size: 12px; }
+@keyframes making-hop { 40% { transform: translateY(-14px) rotate(-6deg); } 70% { transform: translateY(0) scale(1.06, .94); } }
+@keyframes making-lay { 0% { transform: translateY(-14px); opacity: 0; } 35%, 80% { transform: none; opacity: 1; } 100% { opacity: .15; } }
+@keyframes making-run { from { transform: translateX(-110%); } to { transform: translateX(270%); } }
+.reduce-motion .making * { animation: none; }
+
+.home-count { display: inline-flex; align-items: center; gap: 9px; margin-top: 10px; padding: 7px 16px 7px 13px; border-radius: 99px; background: #0b0d1199; border: 1px solid #ffffff1a; color: #c8cfd8; font-size: 13px; font-weight: 700; text-shadow: none; backdrop-filter: blur(10px); }
+.home-count i { width: 9px; height: 9px; border-radius: 50%; background: #8d96a2; }
+.home-count.is-live { border-color: #5ee08a59; color: #b9f7cf; }
+.home-count.is-live i { background: #5ee08a; box-shadow: 0 0 10px #5ee08a; animation: beat 1.6s ease-in-out infinite; }
+
+/* The app's own pages: one glass dock of icons, each naming itself on hover. */
+.app-workspace .rail { z-index: 45; }
+.rail-pages { width: auto; gap: 4px; padding: 6px; border: 1px solid #ffffff17; border-radius: 20px; background: linear-gradient(#ffffff12, #ffffff05); box-shadow: inset 0 1px 0 #ffffff14, 0 12px 28px #0006; }
+.rail-pages .rail-item { position: relative; width: 46px; height: 44px; padding: 0; justify-content: center; border-radius: 14px; }
+.rail-pages .rail-item > span:last-child { position: absolute; left: calc(100% + 16px); top: 50%; max-width: none; padding: 6px 11px; border-radius: 9px; border: 1px solid #ffffff26; background: #161a21; color: #fff; font-weight: 600; white-space: nowrap; opacity: 0; transform: translate(-6px, -50%); pointer-events: none; transition: opacity .16s, transform .2s cubic-bezier(.2, 1.4, .4, 1); }
+.rail-pages .rail-item:hover > span:last-child, .rail-pages .rail-item:focus-visible > span:last-child { opacity: 1; transform: translate(0, -50%); }
+.rail-pages .rail-item svg { transition: transform .25s cubic-bezier(.2, 1.6, .4, 1); }
+.rail-pages .rail-item:hover svg { transform: translateY(-2px) scale(1.15); }
+
+.app-tunnels .tunnel-pick { margin-bottom: 18px; }
+.progress-brand img, img.wizard-brand-symbol { width: 28px; height: 28px; padding: 0; border: 0; background: none; }
+
+/* Letters that hang below the line (g, y, p) keep their tails and shadow. */
+.nodexity-app .banner h1 { overflow: visible; }
+.title-name { line-height: 1.3; padding: 0 .04em; overflow: clip; overflow-clip-margin: .15em; }
+.is-small .title-name { line-height: 1.35; }
+.app-server-detail > .tab-host:has(.fixed.inset-0) { position: relative !important; z-index: 60 !important; overflow: visible; }

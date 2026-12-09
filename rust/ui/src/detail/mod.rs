@@ -243,26 +243,15 @@ fn Header(d: Detail) -> impl IntoView {
             {move || if confirm_kill.get() { "Confirm force stop" } else { "Force stop" }}
         </button>
     };
-    let line = move || {
-        let state = match status.get().as_str() {
-            "RUNNING" => "Running",
-            "STARTING" => "Starting",
-            _ => "Stopped",
-        };
-        let version = d.with_server(|s| s.version.clone());
-        format!("{state} · Minecraft {version}")
-    };
-
     view! {
         <header class="banner">
             <div class="banner-text">
-                <p class=move || format!("banner-state is-{}", status.get().to_lowercase())>
-                    <button type="button" class="banner-icon" aria-label="Change server icon" title="Change icon" on:click=move |_| picking.set(true)>
-                        <ServerIcon server=server />
+                <h1>
+                    <button type="button" class="title-button" title="Change the server's icon" on:click=move |_| picking.set(true)>
+                        <span class="title-icon"><ServerIcon server=server /></span>
+                        <span class="title-name">{move || d.server_name()}</span>
                     </button>
-                    <i></i>{line}
-                </p>
-                <h1>{move || d.server_name()}</h1>
+                </h1>
                 <div class="banner-actions">
                     {move || match status.get().as_str() {
                         "STOPPED" => view! {
@@ -318,14 +307,18 @@ fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
 
     view! {
         <div class="app-server-detail" class:is-stopped=move || d.with_server(|s| s.status == "STOPPED") class:is-small=move || d.tab.get() != Tab::Dashboard>
-            <div class="server-tabs -webkit-app-region-drag">
-                {move || TABS.into_iter()
-                    .filter(|(tab, _)| !(*tab == Tab::Plugins && supports_plugins.get() == Some(false)
-                        || *tab == Tab::Mods && supports_mods.get() == Some(false)))
-                    .map(|(tab, label)| view! {
-                        <button aria-pressed=move || (d.tab.get() == tab).to_string() on:click=move |_| d.tab.set(tab)>{label}</button>
-                    })
-                    .collect_view()}
+            <div class="server-tabs">
+                // Built once and hidden by class: a tab replaced mid-click would lose the click.
+                <nav aria-label="Server sections">
+                    {TABS.into_iter().map(|(tab, label)| {
+                        let hidden = move || tab == Tab::Plugins && supports_plugins.get() == Some(false)
+                            || tab == Tab::Mods && supports_mods.get() == Some(false);
+                        view! {
+                            <button type="button" class:hidden=hidden aria-pressed=move || (d.tab.get() == tab).to_string() on:click=move |_| d.tab.set(tab)>{label}</button>
+                        }
+                    }).collect_view()}
+                </nav>
+                <span class="tab-drag -webkit-app-region-drag"></span>
             </div>
             <Header d=d />
             <div class="tab-host flex-1 min-h-0 overflow-hidden min-w-0 flex flex-col">

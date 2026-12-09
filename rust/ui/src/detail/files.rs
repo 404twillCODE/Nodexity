@@ -80,6 +80,8 @@ struct Editor {
     loaded: RwSignal<bool>,
     /// What looked wrong when Save was pressed, and the text it was said about.
     warning: RwSignal<Option<(String, String)>>,
+    /// Why the chosen file is not shown.
+    refused: RwSignal<Option<String>>,
 }
 
 impl Editor {
@@ -92,6 +94,7 @@ impl Editor {
         self.loaded.set(false);
         self.editing.set(false);
         self.warning.set(None);
+        self.refused.set(None);
         self.content.set(String::new());
         self.base64.set(None);
         self.hex.set(String::new());
@@ -146,6 +149,8 @@ impl Editor {
                     self.crlf.try_set_value(crlf);
                     self.content.try_set(text);
                     self.loaded.try_set(true);
+                } else if self.current(ticket) {
+                    self.refused.try_set(Some(result["error"].as_str().unwrap_or("Unable to open the file.").to_string()));
                 }
             }
         });
@@ -246,6 +251,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
         ticket: StoredValue::new(0),
         loaded: RwSignal::new(false),
         warning: RwSignal::new(None),
+        refused: RwSignal::new(None),
     };
     let current = RwSignal::new(initial_path);
     let files = RwSignal::new(Vec::<Value>::new());
@@ -375,6 +381,10 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
                 </pre>
             }.into_any()
         }
+    } else if let Some(reason) = ed.refused.get() {
+        view! {
+            <div class="flex-1 flex items-center justify-center p-6 text-center text-text-muted text-sm" role="status">{reason}</div>
+        }.into_any()
     } else {
         view! {
             <CodeEditor path=ed.selected.get().unwrap_or_default() content=ed.content editing=ed.editing />

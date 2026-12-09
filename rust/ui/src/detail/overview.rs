@@ -17,6 +17,9 @@ struct Board {
     grid: NodeRef<html::Div>,
     /// The panel being moved, and the one it would trade places with.
     moving: RwSignal<Option<&'static str>>,
+    /// Where the moved panel was picked up, and how far it has gone.
+    grab: StoredValue<(i32, i32)>,
+    shift: RwSignal<(i32, i32)>,
     over: RwSignal<Option<&'static str>>,
     /// The panel being resized, with its top left corner.
     sizing: StoredValue<Option<(&'static str, f64, f64)>>,
@@ -239,7 +242,14 @@ fn frame(d: Detail, board: Board, id: &'static str) -> impl IntoView {
         <section class="panel" data-panel=id data-tilt=if matches!(id, "cpu" | "memory" | "players") { Some("3") } else { None } aria-label=title
             class:is-moving=move || board.moving.get() == Some(id)
             class:is-target=move || board.over.get() == Some(id)
-            style=move || format!("grid-column: span {}; grid-row: span {}", size.get().0, size.get().1)>
+            style=move || format!("grid-column: span {}; grid-row: span {}", size.get().0, size.get().1)
+            style:translate=move || {
+                if board.moving.get() != Some(id) {
+                    return "none".to_string();
+                }
+                let (x, y) = board.shift.get();
+                format!("{x}px {y}px")
+            }>
             <header
                 on:pointerdown=move |e| {
                     let on_button = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())
@@ -247,11 +257,15 @@ fn frame(d: Detail, board: Board, id: &'static str) -> impl IntoView {
                     if e.button() == 0 && !on_button {
                         e.prevent_default();
                         capture(&e);
+                        board.grab.set_value((e.client_x(), e.client_y()));
+                        board.shift.set((0, 0));
                         board.moving.set(Some(id));
                     }
                 }
                 on:pointermove=move |e| {
                     if board.moving.get_untracked() == Some(id) {
+                        let (x, y) = board.grab.get_value();
+                        board.shift.set((e.client_x() - x, e.client_y() - y));
                         let target = panel_at(e.client_x().into(), e.client_y().into()).filter(|t| *t != id);
                         if board.over.get_untracked() != target {
                             board.over.set(target);
@@ -312,6 +326,8 @@ pub(crate) fn Overview(d: Detail) -> impl IntoView {
         panels: RwSignal::new(app.settings.with_untracked(|s| layout::load(&s[SAVED]))),
         grid: NodeRef::new(),
         moving: RwSignal::new(None),
+        grab: StoredValue::new((0, 0)),
+        shift: RwSignal::new((0, 0)),
         over: RwSignal::new(None),
         sizing: StoredValue::new(None),
     };

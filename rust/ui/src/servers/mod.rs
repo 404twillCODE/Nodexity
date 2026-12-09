@@ -46,9 +46,9 @@ pub fn ServerList(on_open: Callback<String>) -> impl IntoView {
         }
     });
 
+    let live = Memo::new(move |_| app.servers.with(|all| all.iter().filter(|s| s.status == "RUNNING").count()));
     let summary = move || {
-        let running = app.servers.with(|all| all.iter().filter(|s| s.status == "RUNNING").count());
-        match running {
+        match live.get() {
             0 => "Nothing is running".to_string(),
             n => format!("{n} running"),
         }
@@ -59,7 +59,7 @@ pub fn ServerList(on_open: Callback<String>) -> impl IntoView {
             <div class="home-head">
                 <div>
                     <h1>"Your servers"</h1>
-                    <p>{summary}</p>
+                    <p class="home-count" class:is-live=move || { live.get() > 0 }><i></i>{summary}</p>
                 </div>
                 <div class="home-tools">
                     {move || (many.get() || !search.with(String::is_empty)).then(|| view! {

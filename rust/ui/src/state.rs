@@ -27,6 +27,9 @@ pub struct Server {
     pub icon: Option<String>,
     #[serde(default)]
     pub color: Option<String>,
+    /// The user's own picture, as a small `data:` PNG; shown instead of the symbol.
+    #[serde(default)]
+    pub icon_image: Option<String>,
     /// What friends outside the network type, e.g. a playit.gg address.
     #[serde(default)]
     pub public_address: Option<String>,

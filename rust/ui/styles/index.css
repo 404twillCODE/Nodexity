@@ -329,8 +329,6 @@
 
   /* Global dark scrollbars (all overflow areas) */
   * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(94, 224, 138, 0.4) #12151a;
   }
 
   *::-webkit-scrollbar {
@@ -364,8 +362,6 @@
   }
 
   .custom-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(94, 224, 138, 0.4) #12151a;
   }
 
   .custom-scrollbar::-webkit-scrollbar {

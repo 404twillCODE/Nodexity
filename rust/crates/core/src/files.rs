@@ -85,9 +85,20 @@ pub fn list(store: &Store, server: &str, path: &str) -> Value {
     })())
 }
 
+/// The most the editor can show without stalling the window.
+const MAX_TEXT: u64 = 2 * 1024 * 1024;
+
 pub fn read_text(store: &Store, server: &str, path: &str) -> Value {
     reply((|| {
-        let bytes = fs::read(target(store, server, path)?).map_err(text)?;
+        let file = target(store, server, path)?;
+        if fs::metadata(&file).map_err(text)?.len() > MAX_TEXT {
+            return Err("This file is too big to open here (over 2 MB).".into());
+        }
+        let bytes = fs::read(file).map_err(text)?;
+        // Jars, images and the like are full of zero bytes; text never is.
+        if bytes.contains(&0) {
+            return Err("This is not a text file, so it cannot be opened here.".into());
+        }
         Ok(json!({ "content": String::from_utf8_lossy(&bytes) }))
     })())
 }
@@ -219,6 +230,17 @@ mod tests {
         let server = t.path().join("servers/alpha");
         fs::create_dir_all(server.join("world")).unwrap();
         (t, store, server)
+    }
+
+    #[test]
+    fn jars_and_huge_files_are_not_opened_as_text() {
+        let (_t, store, server) = setup();
+        fs::write(server.join("server.jar"), [b'P', b'K', 3, 4, 0, 0]).unwrap();
+        fs::write(server.join("huge.log"), vec![b'a'; MAX_TEXT as usize + 1]).unwrap();
+        fs::write(server.join("ok.txt"), "hello").unwrap();
+        assert_eq!(read_text(&store, "alpha", "server.jar")["success"], false);
+        assert_eq!(read_text(&store, "alpha", "huge.log")["success"], false);
+        assert_eq!(read_text(&store, "alpha", "ok.txt")["content"], "hello");
     }
 
     #[test]

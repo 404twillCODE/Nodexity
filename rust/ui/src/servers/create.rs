@@ -49,6 +49,8 @@ pub struct Dialog {
     pub needs: RwSignal<javafit::Needs>,
     /// The new server's picture: (symbol, colour).
     pub looks: RwSignal<(usize, usize)>,
+    /// The user's own picture, kept until the server exists.
+    pub image: RwSignal<Option<String>>,
 }
 
 async fn fetch_versions(kind: &str) -> Result<Vec<String>, String> {
@@ -100,6 +102,7 @@ impl Dialog {
             picked: RwSignal::new(false),
             preset: RwSignal::new(false),
             needs: RwSignal::new(Default::default()),
+            image: RwSignal::new(None),
             looks: RwSignal::new((0, 0)),
         }
     }
@@ -275,6 +278,7 @@ impl Dialog {
         self.auto_start.try_set(true);
         self.extra.try_set(Extra::None);
         self.picked.try_set(false);
+        self.image.try_set(None);
         self.preset.try_set(false);
     }
 
@@ -370,13 +374,14 @@ impl Dialog {
         let auto_start = self.auto_start.get_untracked();
         let extra = if kind == "paper" { self.extra.get_untracked() } else { Extra::None };
         let (symbol, color) = self.looks.get_untracked();
+        let image = self.image.get_untracked();
         self.error.set(None);
         self.status.set(if kind == "manual" { "Copying server files..." } else { "Downloading the server..." }.into());
         self.creating.set(true);
         spawn_local(async move {
             let result = self.create_server(&name, kind, version.clone(), ram, port, jar).await;
             if result["success"] == true {
-                let changes = json!({ "icon": look::SYMBOLS[symbol].0, "color": look::COLORS[color].0 });
+                let changes = json!({ "icon": look::SYMBOLS[symbol].0, "color": look::COLORS[color].0, "iconImage": image.unwrap_or_default() });
                 let _ = api::reply("update_server_details", json!({ "serverName": name, "changes": changes })).await;
                 let mut done = self.install(&name, extra, version.unwrap_or_default(), port).await;
                 if done.is_ok() && auto_start {

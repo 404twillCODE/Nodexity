@@ -687,7 +687,7 @@ pub fn Options(on_complete: Callback<()>) -> impl IntoView {
         <main class="setup-wizard fade-in">
             <section class="wizard-shell" aria-label="Configure Nodexity" aria-busy=move || completing.get().to_string()>
                 <aside class="wizard-sidebar">
-                    <div class="wizard-brand"><span class="wizard-brand-symbol">"N"</span>" NODEXITY"</div>
+                    <div class="wizard-brand"><img class="wizard-brand-symbol" src="/art/logo.png" alt="" />" NODEXITY"</div>
                     <div class="wizard-sidebar-intro"><span class="wizard-eyebrow">"MAKE YOURSELF AT HOME"</span><h2>"Your setup."<br />"Your way."</h2><p>"A few choices now."<br />"More time playing later."</p></div>
                     <nav aria-label="Setup steps">
                         <ol>
