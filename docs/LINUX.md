@@ -1,7 +1,7 @@
 # Nodexity on Linux
 
 Build, run and test the desktop app (`desktop/`) on Linux, including inside WSL. Only Ubuntu 26.04 x64 has been
-tested by hand; CI builds on Ubuntu 22.04.
+tested (by an agent through VBoxManage in a VM, and in WSL); CI builds on Ubuntu 22.04.
 
 ## Build
 
@@ -387,7 +387,7 @@ By an agent through VBoxManage. `5f176ea` (origin/main plus two CSS fixes made i
 Java download test, AppImage, smoke and self-test (9 steps) all passed. Run in the VM on empty data folders. Pictures were looked at after
 nudging the pointer (the VM does not repaint until it moves).
 
-Seen on `5f176ea` (full app): first run, tour 9 of 9 with Enter (ends on Home), main window closed with default settings leaves no nodexity
+Seen on `5f176ea` (full app): first run, tour stepped through with Enter, 9 steps, ends on Home (pictures of steps 1, 4, 6 and 9 and of Home were looked at, the others only advanced), main window closed with default settings leaves no nodexity
 process, also with an ARK part window open (the part window goes with it), closing a part window with its own button leaves the main window,
 idle CPU (below).
 
@@ -401,19 +401,22 @@ Found and fixed: on the ARK page the compositor thread used 25-55% of a core in 
 keeps a fixed glow and the glider is hidden (`[data-linux]` rules in Ark.css). Checked on an ARK-only build with the first variant of the fix
 (compositor idle except one 19% blip) and on the full app at `5f176ea` (ARK page, web process 5.2%, shell 0.3%).
 
-Idle CPU is not settled. Home, same VM: web process 0.1% at `144d360`, 9.8% (shell 0.4%) at `5f176ea` about 90 s after launch, and 30.8%
-(shell 18.2%) at `5f176ea` with the tour card still open and a first server being prepared. The two builds differ only in the ARK CSS, so this
-is probably the state of the page and not the change, but it was not shown. Needs a repeat on Home after the tour is done, 3 minutes untouched.
+Idle CPU is not settled. Home, same VM: web process 0.1% at `144d360` (earlier script, not kept), 9.8% (shell 0.4%) at `5f176ea` about 90 s after launch,
+and 30.8% (shell 18.2%) at `5f176ea` with the tour card still open and a first server being prepared. The recorded baseline above (`0ddccd4`) is
+0 on the dashboard after 100 s, so 9.8% does not match it; the same page showed a 55 launch-1 tail in that run, so a startup tail is possible, but
+it was not shown. The two builds differ only in the ARK CSS. Needs a repeat on Home, tour finished, 3 minutes untouched. Treat idle CPU as open.
 
-Out of memory, seen once: a first run that kept "Create my first server" on (setup default 4 GB, the VM has 5.9 GB and no swap) started Java
-at 2.5 GB, the desktop froze for about 4 minutes, then the kernel killed Java and the app (GNOME: "Application Stopped"). That is the VM size
-plus the 4 GB default, not shown to be an app bug, but a machine this small freezes instead of getting a warning. GNOME's "nodexity is not
+Out of memory, seen once: a first run that kept "Create my first server" on (the detection screen said 3 GB available, setup still defaulted
+to 4 GB, the VM has 5.9 GB and no swap; the live session also keeps files in RAM, "shared" was 1.7 GB afterwards) started Java
+at 2.5 GB, the desktop froze for about 4 minutes, then the kernel killed Java and the app (GNOME: "Application Stopped"). The VM is small, but setup offered more memory
+than the machine reported free, and the machine froze instead of warning. Whether to change that default is open (all platforms). GNOME's "nodexity is not
 responding" appeared twice earlier after first runs (once after the Minecraft card click, once on the first tour step of the ARK-only
-build); Wait made it recover. Memory pressure is the likely cause but was only shown for the out-of-memory case. I read the shell's commands
+build); Wait made it recover. Cause not found: the ARK-only hit had no Java running, so memory pressure does not explain it; it was not seen again on `5f176ea` (the "Skip tour" then card path was not validly tried there: a log window covered the clicks). I read the shell's commands
 that run on the main thread and found nothing slow in them. WebKit memory grew 693 to 798 MB in two minutes in an earlier run, unexplained.
 Cosmetic: the pop-out button on a Home card overlaps the word "Open"; the Discord page title overlaps the moon.
 
-Not tested: tab animations (not attempted under Xvfb either), real graphics hardware, Mac.
+Not tested: tab animations (not attempted, not even under Xvfb), part windows on a second screen, real graphics hardware, Mac.
+Seen in ARK-only pictures, not followed up: Settings still lists "Server defaults", "Console" and "Java" tabs, and the rail Home button shows the Minecraft grass block.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
