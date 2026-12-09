@@ -121,3 +121,21 @@ Not tested:
 - Wiring into the real Tauri app, the screens inside Tauri, `launcher_pick_pack`, the separate window.
 - Linux and macOS: not compiled. The keyring features for those are set in the crate `Cargo.toml` but unchecked.
 - Modrinth install and update flows end to end.
+
+## 8. Shared items the launcher uses (for the folder move)
+
+Backend crate, from `nodexity_core` only (this is its single dependency on other code):
+- `nodexity_core::config::Store` (`Store::new(data_dir)`, used as the base for the Java download folder)
+- `nodexity_core::java::installed(store)` and `nodexity_core::java::choose(&runtimes, major, None)`
+- `nodexity_core::javaget::{MAJORS, offer, install}`
+
+No other paths to other crates. Everything else is inside `crates/launcher`.
+
+UI, from the shared UI crate (these must stay available to the launcher screens):
+- `crate::state::{use_app, App, Tone}` (toasts and app context)
+- `crate::api` (`listen`, `reply`, and the Tauri call helper)
+- `crate::look` (shared look helpers, used in `launcher/mod.rs`)
+- `crate::parts::ToggleSwitch`
+- Global CSS classes from the shared styles: `home`, `home-head`, `pill`, `chip`, `system-card`, `.burst`, and keyframes `rise`, `pop`, `beat`, `title-in`, `open-up`. `Launcher.css` relies on them.
+
+Launcher-owned (moves as one): `crates/launcher/`, `ui/src/launcher/`, `ui/styles/Launcher.css`.
