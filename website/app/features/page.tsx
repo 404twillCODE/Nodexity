@@ -19,7 +19,7 @@ const features: { src: string; headline: string; line: string }[] = [
   { src: "/shots/plugins.png", headline: "Add plugins from Modrinth", line: "Install, switch off without deleting, and update." },
   { src: "/shots/worlds.png", headline: "Keep worlds and backups", line: "New worlds, switching, and restore with one click." },
   { src: "/shots/game-settings.png", headline: "Game settings with defaults", line: "Minecraft's own defaults, and no unusable numbers." },
-  { src: "/shots/tunnels.png", headline: "Let friends join from anywhere", line: "Guides for playit.gg, Cloudflare Tunnel and ngrok." },
+  { src: "/shots/tunnels.png", headline: "Let friends join from anywhere", line: "Bring your own playit.gg, or follow guides for Cloudflare Tunnel and ngrok." },
   { src: "/shots/discord.png", headline: "Run a Discord bot", line: "Optional. Your own bot token. Not yet checked with a real token." },
   { src: "/shots/settings.png", headline: "Quiet, updated, out of the way", line: "Start with your computer, notifications, calm mode and updates." },
 ];
