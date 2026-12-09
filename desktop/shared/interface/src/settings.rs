@@ -83,9 +83,9 @@ pub fn SettingsView() -> impl IntoView {
 
                     <div class="app-tabs flex gap-2 mb-6 border-b border-border" aria-label="Settings categories">
                         {tab_button(Tab::General, "General")}
-                        {tab_button(Tab::Server, "Server defaults")}
-                        {tab_button(Tab::Console, "Console")}
-                        {tab_button(Tab::Java, "Java")}
+                        {app.part_on("minecraft").then(|| tab_button(Tab::Server, "Server defaults"))}
+                        {app.part_on("minecraft").then(|| tab_button(Tab::Console, "Console"))}
+                        {app.part_on("minecraft").then(|| tab_button(Tab::Java, "Java"))}
                         {tab_button(Tab::Dev, "Developer")}
                         {tab_button(Tab::About, "About")}
                     </div>

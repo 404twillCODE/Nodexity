@@ -146,6 +146,8 @@ struct Wizard {
     preset_error: RwSignal<Option<String>>,
     preset_ram: RwSignal<u32>,
     preset_ram_touched: RwSignal<bool>,
+    /// Most memory the first server should start with: half of what the computer has.
+    safe_ram: RwSignal<u32>,
     preset_start: RwSignal<bool>,
     status_changes: RwSignal<bool>,
     crashes: RwSignal<bool>,
@@ -183,6 +185,7 @@ impl Wizard {
             preset_error: RwSignal::new(None),
             preset_ram: RwSignal::new(4),
             preset_ram_touched: RwSignal::new(false),
+            safe_ram: RwSignal::new(4),
             preset_start: RwSignal::new(true),
             status_changes: RwSignal::new(true),
             crashes: RwSignal::new(true),
@@ -198,6 +201,12 @@ impl Wizard {
                     // 80% of the total is a safe maximum, but never less than 4 GB.
                     let total = info["memory"]["totalGB"].as_f64().unwrap_or(0.0);
                     self.max_ram.try_set(((total * 0.8).floor() as u32).max(4));
+                    // A 6 GB computer given 4 GB for Java froze and lost the server: start at half.
+                    if total > 0.0 {
+                        let safe = ((total / 2.0).floor() as u32).clamp(2, 4);
+                        self.safe_ram.try_set(safe);
+                        if !self.preset_ram_touched.get_untracked() { self.preset_ram.update(|r| *r = (*r).min(safe)); }
+                    }
                 }
                 Err(e) => logging::error!("Failed to load system RAM: {e}"),
             }
@@ -224,7 +233,7 @@ impl Wizard {
             self.max_backups.try_set(number("maxBackups", 10));
             self.default_ram.try_set(number("defaultRAM", 4) as u32);
             self.default_port.try_set(number("defaultPort", 25565));
-            self.preset_ram.try_set(number("defaultRAM", 4) as u32);
+            self.preset_ram.try_set((number("defaultRAM", 4) as u32).min(self.safe_ram.get_untracked()));
             self.status_changes.try_set(flag(&settings["notifications"]["statusChanges"], true));
             self.crashes.try_set(flag(&settings["notifications"]["crashes"], true));
             self.updates.try_set(flag(&settings["notifications"]["updates"], true));
