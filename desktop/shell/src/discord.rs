@@ -10,8 +10,250 @@ use serenity::all::{
     Guild, Message, Permissions, Ready, ShardManager,
 };
 use serenity::async_trait;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex, RwLock};
 use tauri::{AppHandle, Manager as _};
+
+/// ARK servers through the same bot: `ark-servers`, `ark-status`, `ark-players` and, for
+/// administrators, `ark-start`, `ark-stop`, `ark-restart`. The parsing and the wording need no
+/// Discord and no ARK, so they are tested below; `execute` reaches ARK through `call`.
+mod ark {
+    use serde_json::{json, Value};
+
+    #[derive(Debug, PartialEq)]
+    pub enum Cmd {
+        List,
+        Status(String),
+        Players(String),
+        Start(String),
+        Stop(String),
+        Restart(String),
+    }
+
+    impl Cmd {
+        pub fn needs_admin(&self) -> bool {
+            matches!(self, Cmd::Start(_) | Cmd::Stop(_) | Cmd::Restart(_))
+        }
+    }
+
+    /// The ARK command in a message, if it is one.
+    pub fn parse(prefix: &str, content: &str) -> Option<Cmd> {
+        let mut words = content.strip_prefix(prefix)?.split_whitespace();
+        let word = words.next()?.to_lowercase();
+        let rest = words.collect::<Vec<_>>().join(" ");
+        Some(match word.as_str() {
+            "ark-servers" => Cmd::List,
+            "ark-status" => Cmd::Status(rest),
+            "ark-players" => Cmd::Players(rest),
+            "ark-start" => Cmd::Start(rest),
+            "ark-stop" => Cmd::Stop(rest),
+            "ark-restart" => Cmd::Restart(rest),
+            _ => return None,
+        })
+    }
+
+    pub fn help(prefix: &str) -> String {
+        format!(
+            "**ARK servers**\n`{prefix}ark-servers` - List your ARK servers.\n`{prefix}ark-status <name>` - Show one server.\n`{prefix}ark-players <name>` - Who is online.\n`{prefix}ark-start <name>`, `{prefix}ark-stop <name>`, `{prefix}ark-restart <name>` - Control a server. (Admin only)"
+        )
+    }
+
+    fn name(s: &Value) -> &str {
+        s["name"].as_str().unwrap_or("?")
+    }
+
+    /// A server by name or id: exact first, then the only one that contains the words.
+    pub fn find<'a>(servers: &'a [Value], query: &str) -> Result<&'a Value, String> {
+        let q = query.trim().to_lowercase();
+        if servers.is_empty() {
+            return Err("No ARK servers are set up in Nodexity yet.".into());
+        }
+        if q.is_empty() {
+            return match servers {
+                [only] => Ok(only),
+                _ => Err(format!("Which server? Choose one of: {}.", servers.iter().map(|s| format!("`{}`", name(s))).collect::<Vec<_>>().join(", "))),
+            };
+        }
+        let exact = |s: &&Value| name(s).to_lowercase() == q || s["id"].as_str().is_some_and(|id| id == q);
+        if let Some(s) = servers.iter().find(exact) {
+            return Ok(s);
+        }
+        let near: Vec<&Value> = servers.iter().filter(|s| name(s).to_lowercase().contains(&q)).collect();
+        match near.as_slice() {
+            [one] => Ok(one),
+            [] => Err(format!("No ARK server called `{query}`.")),
+            many => Err(format!("More than one matches: {}.", many.iter().map(|s| format!("`{}`", name(s))).collect::<Vec<_>>().join(", "))),
+        }
+    }
+
+    pub fn state_word(status: &str) -> &'static str {
+        match status {
+            "running" => "🟢 running",
+            "starting" => "🟡 starting",
+            "stopping" => "🟠 stopping",
+            "installing" => "🟡 installing",
+            "not-installed" => "⚪ not installed",
+            _ => "⚫ stopped",
+        }
+    }
+
+    pub fn format_list(servers: &[Value]) -> String {
+        if servers.is_empty() {
+            return "No ARK servers are set up in Nodexity yet.".into();
+        }
+        let lines: Vec<String> = servers.iter().map(|s| format!(
+            "• **{}** – {} ({}, {})", name(s), state_word(s["status"].as_str().unwrap_or("")),
+            s["gameName"].as_str().unwrap_or("ARK"), s["mapName"].as_str().unwrap_or("?"))).collect();
+        format!("**ARK servers**\n{}", lines.join("\n"))
+    }
+
+    pub fn format_players(server: &str, players: &[Value]) -> String {
+        if players.is_empty() {
+            return format!("Nobody is on **{server}** right now.");
+        }
+        let names: Vec<String> = players.iter().map(|p| format!("• {}", p["name"].as_str().unwrap_or("?").replace(['`', '@', '*', '_'], ""))).collect();
+        format!("**{server}** – {} online\n{}", players.len(), names.join("\n"))
+    }
+
+    fn uptime(seconds: u64) -> String {
+        match seconds {
+            0..=59 => format!("{seconds}s"),
+            60..=3599 => format!("{}m", seconds / 60),
+            _ => format!("{}h {}m", seconds / 3600, seconds % 3600 / 60),
+        }
+    }
+
+    /// Carries out one command. `call` is ARK's one entry point (`nodexity_ark::api::call`).
+    pub fn execute(cmd: &Cmd, admin: bool, call: &dyn Fn(&str, &Value) -> Result<Value, String>) -> String {
+        if cmd.needs_admin() && !admin {
+            return "You need the **Administrator** permission to use this command.".into();
+        }
+        let servers = match call("overview", &json!({})) {
+            Ok(v) => v["servers"].as_array().cloned().unwrap_or_default(),
+            Err(e) => return format!("Could not read the ARK servers: {e}"),
+        };
+        let query = match cmd {
+            Cmd::List => return format_list(&servers),
+            Cmd::Status(q) | Cmd::Players(q) | Cmd::Start(q) | Cmd::Stop(q) | Cmd::Restart(q) => q,
+        };
+        let server = match find(&servers, query) {
+            Ok(s) => s,
+            Err(e) => return e,
+        };
+        let (id, shown) = (server["id"].as_str().unwrap_or(""), name(server).to_string());
+        let status = server["status"].as_str().unwrap_or("");
+        let args = json!({ "id": id });
+        let done = |what: &str, result: Result<Value, String>, message: String| match result {
+            Ok(_) => message,
+            Err(e) => format!("Could not {what} **{shown}**: {e}"),
+        };
+        match cmd {
+            Cmd::Status(_) => {
+                let mut text = format!("**{shown}** – {}\n{}, {}", state_word(status), server["gameName"].as_str().unwrap_or("ARK"), server["mapName"].as_str().unwrap_or("?"));
+                if status == "running" {
+                    if let Ok(stats) = call("stats", &args) {
+                        let s = &stats["stats"];
+                        text.push_str(&format!("\nUp {}, memory {} MB", uptime(s["uptime"].as_u64().unwrap_or(0)), s["ramMb"].as_u64().unwrap_or(0)));
+                    }
+                    if let Ok(p) = call("players", &args) {
+                        let n = p["players"].as_array().map_or(0, Vec::len);
+                        text.push_str(&format!("\nPlayers: {n}/{}", server["launch"]["max_players"].as_u64().unwrap_or(0)));
+                    }
+                }
+                if let Some(e) = server["error"].as_str() {
+                    text.push_str(&format!("\n⚠️ {e}"));
+                }
+                text
+            }
+            Cmd::Players(_) if status != "running" => format!("**{shown}** is not running."),
+            Cmd::Players(_) => match call("players", &args) {
+                Ok(p) => format_players(&shown, p["players"].as_array().map_or(&[][..], Vec::as_slice)),
+                Err(e) => format!("Could not ask **{shown}** who is online: {e}"),
+            },
+            Cmd::Start(_) if matches!(status, "running" | "starting") => format!("**{shown}** is already {status}."),
+            Cmd::Start(_) => done("start", call("start", &args), format!("Starting **{shown}**…")),
+            Cmd::Stop(_) if matches!(status, "stopped" | "not-installed") => format!("**{shown}** is already stopped."),
+            Cmd::Stop(_) => done("stop", call("stop", &args), format!("Saving and stopping **{shown}**…")),
+            Cmd::Restart(_) if status != "running" => format!("**{shown}** is not running. Use `ark-start` instead."),
+            Cmd::Restart(_) => done("restart", call("restart", &args), format!("Restarting **{shown}**…")),
+            Cmd::List => unreachable!(),
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn list() -> Vec<Value> {
+            vec![
+                json!({ "id": "island-home", "name": "Island Home", "status": "running", "gameName": "ARK: Survival Ascended", "mapName": "The Island", "launch": { "max_players": 30 } }),
+                json!({ "id": "scorch", "name": "Scorched Camp", "status": "stopped", "gameName": "ARK: Survival Evolved", "mapName": "Scorched Earth" }),
+            ]
+        }
+
+        #[test]
+        fn parses_commands() {
+            assert_eq!(parse("!", "!ark-servers"), Some(Cmd::List));
+            assert_eq!(parse("!", "!ARK-Status  Island   Home"), Some(Cmd::Status("Island Home".into())));
+            assert_eq!(parse("?", "!ark-stop x"), None);
+            assert_eq!(parse("!", "!ping"), None);
+            assert!(parse("!", "!ark-restart a").unwrap().needs_admin());
+            assert!(!parse("!", "!ark-players a").unwrap().needs_admin());
+        }
+
+        #[test]
+        fn finds_servers_by_name_id_or_part() {
+            let l = list();
+            assert_eq!(name(find(&l, "island home").unwrap()), "Island Home");
+            assert_eq!(name(find(&l, "scorch").unwrap()), "Scorched Camp");
+            assert_eq!(name(find(&l, "camp").unwrap()), "Scorched Camp");
+            assert!(find(&l, "").unwrap_err().contains("Which server"));
+            assert!(find(&l, "o").unwrap_err().contains("More than one"));
+            assert!(find(&l, "zzz").unwrap_err().contains("No ARK server called"));
+            assert_eq!(name(find(&l[..1], "").unwrap()), "Island Home");
+            assert!(find(&[], "x").unwrap_err().contains("No ARK servers"));
+        }
+
+        #[test]
+        fn words_and_formatting() {
+            let text = format_list(&list());
+            assert!(text.contains("**Island Home** – 🟢 running (ARK: Survival Ascended, The Island)") && text.contains("⚫ stopped"), "{text}");
+            assert!(format_players("X", &[]).contains("Nobody"));
+            let p = format_players("X", &[json!({ "name": "@everyone `hi`" })]);
+            assert!(p.contains("1 online") && !p.contains('@') && !p.contains('`'), "{p}");
+            assert_eq!(uptime(59), "59s");
+            assert_eq!(uptime(3700), "1h 1m");
+        }
+
+        #[test]
+        fn controls_need_admin_and_the_right_state() {
+            use std::cell::RefCell;
+            let calls = RefCell::new(Vec::<String>::new());
+            let fake = |name: &str, args: &Value| -> Result<Value, String> {
+                calls.borrow_mut().push(format!("{name}:{}", args["id"].as_str().unwrap_or("")));
+                match name {
+                    "overview" => Ok(json!({ "servers": list() })),
+                    "stats" => Ok(json!({ "stats": { "uptime": 125, "ramMb": 900 } })),
+                    "players" => Ok(json!({ "players": [{ "name": "Ann", "id": "1" }, { "name": "Bob", "id": "2" }] })),
+                    "start" => Err("not installed".into()),
+                    _ => Ok(json!({ "ok": true })),
+                }
+            };
+            let run = |c: Cmd, admin: bool| execute(&c, admin, &fake);
+            assert!(run(Cmd::Stop("scorch".into()), false).contains("Administrator"));
+            assert!(!calls.borrow().iter().any(|c| c.starts_with("stop")));
+            assert!(run(Cmd::Stop("island".into()), true).starts_with("Saving and stopping"));
+            assert!(run(Cmd::Stop("scorch".into()), true).contains("already stopped"));
+            assert!(run(Cmd::Start("island".into()), true).contains("already running"));
+            assert!(run(Cmd::Start("scorch".into()), true).contains("Could not start **Scorched Camp**: not installed"));
+            assert!(run(Cmd::Restart("scorch".into()), true).contains("not running"));
+            assert!(run(Cmd::Restart("island".into()), true).starts_with("Restarting"));
+            let status = run(Cmd::Status("island".into()), false);
+            assert!(status.contains("Up 2m, memory 900 MB") && status.contains("Players: 2/30"), "{status}");
+            assert!(run(Cmd::Players("island".into()), false).contains("2 online"));
+            assert!(run(Cmd::Players("scorch".into()), false).contains("not running"));
+        }
+    }
+}
 
 #[derive(Default)]
 struct Running {
@@ -25,11 +267,14 @@ struct Running {
 pub struct Bot {
     running: Mutex<Running>,
     settings: Arc<RwLock<Option<Settings>>>,
+    /// "Include ARK servers" on the Discord page; on unless switched off.
+    ark_on: Arc<AtomicBool>,
 }
 
 struct Handler {
     app: AppHandle,
     settings: Arc<RwLock<Option<Settings>>>,
+    ark_on: Arc<AtomicBool>,
     /// Serialises changes to the guild file.
     guild_file: Mutex<()>,
 }
@@ -88,6 +333,16 @@ impl EventHandler for Handler {
         let Some(bot) = self.current() else { return };
         let guild = guild_id.to_string();
         let stored = discord::load_guilds(&self.guild_path());
+        let prefix = stored.get(&guild).and_then(|g| g["prefix"].as_str()).filter(|p| !p.is_empty()).unwrap_or(&bot.prefix).to_string();
+        if self.ark_on.load(Ordering::Relaxed) {
+            if let Some(cmd) = ark::parse(&prefix, &message.content) {
+                let admin = !cmd.needs_admin() || is_admin(&ctx, &message).await;
+                let app = self.app.clone();
+                let text = tauri::async_runtime::spawn_blocking(move || run_ark(&app, &cmd, admin)).await.unwrap_or_default();
+                reply(&ctx, &message, text).await;
+                return;
+            }
+        }
         let Some((name, args)) = discord::command(&stored, &guild, &message.content, &bot) else { return };
         let admin = discord::needs_admin(name) && is_admin(&ctx, &message).await;
         let list = if name == "nx-servers" {
@@ -111,6 +366,7 @@ impl EventHandler for Handler {
         match action {
             Action::Ignore => {}
             Action::Reply(text) => {
+                let text = if name == "help" && self.ark_on.load(Ordering::Relaxed) { format!("{text}\n\n{}", ark::help(&prefix)) } else { text };
                 reply(&ctx, &message, text).await;
             }
             Action::Ping => {
@@ -140,10 +396,21 @@ impl EventHandler for Handler {
     }
 }
 
+/// Runs an ARK command against this copy's ARK part.
+fn run_ark(app: &AppHandle, cmd: &ark::Cmd, admin: bool) -> String {
+    #[cfg(feature = "ark")]
+    if let Some(state) = app.try_state::<nodexity_ark::Ark>() {
+        return ark::execute(cmd, admin, &|name, args| nodexity_ark::api::call(&state, name, args));
+    }
+    let _ = (app, cmd, admin);
+    "ARK is not part of this copy of Nodexity.".into()
+}
+
 /// Starts, restarts or stops the bot to match the saved settings.
 pub fn apply(app: &AppHandle, app_settings: &serde_json::Value) {
     let bot = app.state::<Bot>();
     let wanted = discord::settings(app_settings);
+    bot.ark_on.store(cfg!(feature = "ark") && app_settings["discordBot"]["features"]["includeArk"] != false, Ordering::Relaxed);
     *bot.settings.write().unwrap_or_else(|e| e.into_inner()) = wanted.clone();
     let token = wanted.map(|s| s.token).unwrap_or_default();
 
@@ -161,7 +428,7 @@ pub fn apply(app: &AppHandle, app_settings: &serde_json::Value) {
     }
     let generation = running.generation;
     let app = app.clone();
-    let handler = Handler { app: app.clone(), settings: bot.settings.clone(), guild_file: Mutex::new(()) };
+    let handler = Handler { app: app.clone(), settings: bot.settings.clone(), ark_on: bot.ark_on.clone(), guild_file: Mutex::new(()) };
     tauri::async_runtime::spawn(async move {
         let intents = GatewayIntents::GUILDS | GatewayIntents::GUILD_MESSAGES | GatewayIntents::MESSAGE_CONTENT;
         let mut client = match Client::builder(&token, intents).event_handler(handler).await {

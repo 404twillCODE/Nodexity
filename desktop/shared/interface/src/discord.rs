@@ -199,6 +199,7 @@ fn DiscordForm() -> impl IntoView {
                             {feature("enableSetPrefix", "Per-server prefixes", "Allow admins to run ", "set-prefix", " to change the command prefix.", "Enable set-prefix command")}
                             {feature("enableSetName", "Per-server nickname", "Allow admins to run ", "set-name", " to change the bot nickname.", "Enable set-name command")}
                             {feature("enableNxServers", "Nodexity servers list", "Enable ", "nx-servers", " to list Nodexity-managed servers.", "Enable nx-servers command")}
+                            {cfg!(feature = "ark").then(|| feature("includeArk", "Include ARK servers", "Let ", "ark-servers", ", ark-status, ark-players and (for admins) ark-start, ark-stop and ark-restart manage your ARK servers.", "Include ARK servers"))}
                         </div>
                     </div>
                 </div>
