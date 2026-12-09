@@ -7,6 +7,8 @@
 .fade-in { animation: fade-in 0.3s ease both; }
 .pop-in { animation: pop-in 0.25s ease-out backwards; }
 .pulse { animation: pulse-dot 2s ease-in-out infinite; }
+/* Linux without a graphics driver (a VM) draws on the CPU: this 6 px dot alone kept the Advanced tab at about 800% of a core (6% without it). */
+[data-linux] .pulse { animation: none; }
 .press { transition: transform 0.12s ease; }
 .press:hover { transform: scale(1.02); }
 .press:active { transform: scale(0.97); }
