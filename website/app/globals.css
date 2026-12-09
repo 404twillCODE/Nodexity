@@ -294,6 +294,19 @@
     transform: scale(0.97);
   }
 
+  /* Every other button and link gives a press and a hover, unless it tilts (it sets its own transform). */
+  a,
+  button {
+    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.15s ease;
+  }
+  a:not([data-tilt]):active,
+  button:not([data-tilt]):not(.btn-primary):not(.btn-secondary):not(.btn-discord):active {
+    transform: scale(0.97);
+  }
+  button:not([data-tilt]):hover {
+    opacity: 0.9;
+  }
+
   /* Glass panel, no bevels. */
   .system-card {
     @apply relative rounded-[18px] border;

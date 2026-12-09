@@ -3,6 +3,7 @@ import Link from "next/link";
 import Reveal from "@/components/Reveal";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/donate" },
   title: "Support the project",
   description: "How to support Nodexity: star it, report bugs, share feedback. Donations are not open yet.",
 };

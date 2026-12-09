@@ -4,6 +4,7 @@ import Link from "next/link";
 import Reveal from "@/components/Reveal";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/features" },
   title: "Features",
   description: "What the Nodexity Server Manager does: servers, console, files, plugins, worlds, tunnels and more.",
 };

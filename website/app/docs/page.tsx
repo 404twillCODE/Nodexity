@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/docs" },
   title: "Docs",
   description: "How to get Nodexity, build it from source and find your way around the repository.",
 };

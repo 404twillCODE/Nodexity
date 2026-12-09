@@ -4,6 +4,7 @@ import Reveal from "@/components/Reveal";
 import Link from "next/link";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/download" },
   title: "Download",
   description: "Download the Nodexity Server Manager for Windows, macOS and Linux.",
 };

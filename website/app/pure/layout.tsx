@@ -5,6 +5,7 @@ const PAGE_DESCRIPTION =
   "Build a clean, optimized Minecraft FPS modpack for Modrinth in minutes with Nodexity Pure FPS.";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/pure" },
   title: "Pure FPS",
   description: PAGE_DESCRIPTION,
   openGraph: {

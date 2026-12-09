@@ -19,6 +19,7 @@ const SITE_DESCRIPTION =
   "A local-first Minecraft toolkit: the Server Manager, a launcher and an ARK server manager. Your worlds and data stay on your machine.";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/" },
   title: {
     default: "Nodexity",
     template: "%s | Nodexity",

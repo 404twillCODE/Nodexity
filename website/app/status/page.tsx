@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/status" },
   title: "Status",
   description:
     "Nodexity service status — current state of the website, desktop app, and planned services.",

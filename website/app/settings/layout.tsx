@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/settings" },
   title: "Settings",
   description: "Configure Nodexity website preferences — boot sequence and display settings.",
 };
