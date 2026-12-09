@@ -381,26 +381,31 @@ WSL, Xvfb, throwaway data, one real Paper 1.21.11 server with 1 GB on 127.0.0.1 
 - Not tested: a server too slow to save within the time limit (the forced kill after it), a world with players or
   many loaded chunks.
 
-## Full run on `144d360` plus one CSS fix, VM (headless) and WSL
+## Full run on `5f176ea`, VM (headless) and WSL
 
-Built from a clean clone in WSL (unit tests, Java download test, AppImage, smoke and self-test all passed), then run in the VM on an
-empty data folder. Screenshots were looked at after nudging the pointer (the VM does not repaint until it moves).
+By an agent through VBoxManage. Build `5f176ea` (origin/main, after two CSS fixes made in this run) from a clean clone in WSL: unit tests,
+Java download test, AppImage, smoke and self-test (9 steps) all passed. Run in the VM on empty data folders. Pictures were looked at after
+nudging the pointer (the VM does not repaint until it moves).
 
-Passed: first run, boot, Home, Minecraft server create, start and stop, Settings, Discord, Tunnels, ARK page and dock, three part windows
-(Minecraft, Play, ARK: one each, no duplicates, restore on screen, minimize and reopen), no scrollbars, logo looks transparent, tray with
-default settings (closing quits) and with "Minimize to system tray" on (process stays, tray icon menu Show Nodexity and Quit both work),
-Start page set to ARK applied after relaunch. ARK-only build (`--no-default-features --features ark`): no Minecraft first-run, tour says
-it runs ARK servers, Home shows only the ARK card, rail has no Minecraft or Play.
+Passed (seen): first run, boot, Home, Minecraft server create, start and stop, Settings, Discord, Tunnels, ARK page and dock, part windows
+(Minecraft, Play, ARK: one each, no duplicates, open restored on screen, minimize and reopen; closing a part window leaves the main window),
+the whole tour (9 of 9, ends on Home), no scrollbars, logo looks transparent. Closing: with default settings the main window closes and no
+nodexity process is left, also with an ARK part window open (the part window goes with it). Tray with "Minimize to system tray" on: closing
+keeps the process, the tray icon menu has Show Nodexity and Quit and both work. Start page set to ARK opened on ARK after relaunch.
+ARK-only build (`--no-default-features --features ark`): no Minecraft first-run, tour (7 steps) names ARK only, Home has only the ARK card,
+rail has no Minecraft or Play.
 
-Found and fixed: on the ARK page the compositor thread used 25-55% of a core in the VM (pulsing lava and the gliding bird). Both now hold
-still on Linux (`[data-linux]` rule in Ark.css). After the fix the compositor is idle apart from one blip. Idle Home was about 1%.
+Found and fixed: on the ARK page the compositor thread used 25-55% of a core in the VM (pulsing lava, gliding bird). On Linux the lava now
+keeps a fixed glow and the glider is hidden (`[data-linux]` rules in Ark.css). With the fix the compositor was idle. Idle readings with the
+fixed build, 25 s, no input: Home web process 9.8%, shell 0.4%; ARK page web process 5.2%, shell 0.3%.
 
-Not fixed or not found: GNOME showed "nodexity is not responding" twice (after the Minecraft card click, and on the ARK-only first tour
-step); Wait made it recover, cause not found (the VM has no 3D, slow first paint is likely). WebKit memory grew 693 to 798 MB in two
-minutes, unexplained.
+Seen, not solved: GNOME showed "nodexity is not responding" twice in the first minutes after a first run on empty data (after the Minecraft
+card click, and on the first tour step of the ARK-only build); Wait made it recover. It did not appear in this last run (full first run, tour,
+parts, relaunch). Cause not found; the shell's commands that run on the main thread are short, so I found nothing to fix. WebKit memory grew
+693 to 798 MB in two minutes in an earlier run, unexplained. The pop-out button on a Home card overlaps the word "Open"; the Discord title
+overlaps the moon.
 
-Not tested: the rest of the tour past step 2, tab animations (stale pictures make them impossible to judge), closing the main window
-with part windows open (the window went and nothing was left on screen, process not checked), real graphics hardware, Mac.
+Not tested: tab animations (a picture does not show motion), real graphics hardware, Mac.
 
 ## Last result: 0.6.0, Ubuntu 26.04 in WSL, Xvfb, `en_US.UTF-8`
 
