@@ -52,7 +52,7 @@ const whyPureCards = [
   {
     title: "Future-ready",
     description:
-      "The data model and export flow are structured so real backend generation, updates, and saved accounts can plug in later.",
+      "The data model and export flow are structured so real backend generation and updates can plug in later.",
   },
 ] as const;
 

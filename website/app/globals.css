@@ -391,12 +391,11 @@
     align-items: center;
     justify-content: center;
     gap: 34px;
-    background: #070b1ccc;
-    transition: opacity 0.45s, transform 0.45s cubic-bezier(0.5, 0, 0.8, 0.4);
+    background: transparent;
+    transition: opacity 0.4s ease;
   }
   .boot.is-done {
     opacity: 0;
-    transform: scale(1.35);
     pointer-events: none;
   }
   .boot-stage {
@@ -409,7 +408,7 @@
     position: absolute;
     inset: 0 0 30px;
     transform-style: preserve-3d;
-    animation: boot-turn 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: boot-turn 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
   .boot-cube i {
     position: absolute;

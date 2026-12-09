@@ -29,7 +29,7 @@ export default function DocsPage() {
 cd Nodexity
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.21.14
-cd rust/ui && trunk build --release && cd ..
+cd desktop/shared/interface && trunk build --release && cd ../../..
 cargo run --release --features custom-protocol -p nodexity`}</pre>
         </section>
       </Reveal>
@@ -38,9 +38,8 @@ cargo run --release --features custom-protocol -p nodexity`}</pre>
         <section className="mt-14">
           <h2 className="text-2xl font-extrabold text-white">Where things are</h2>
           <ul className="mt-4 space-y-2 text-text-secondary">
-            <li><span className="text-text-primary">rust/</span> the Server Manager: core, screens and the app shell</li>
-            <li><span className="text-text-primary">App/</span> the launcher and ARK work, in development</li>
-            <li><span className="text-text-primary">Website/</span> this site (Next.js)</li>
+            <li><span className="text-text-primary">desktop/</span> the app: Server Manager, plus the launcher and ARK parts in development</li>
+            <li><span className="text-text-primary">website/</span> this site (Next.js)</li>
             <li><span className="text-text-primary">PATCH-NOTES.md</span> every release, in plain words</li>
           </ul>
         </section>

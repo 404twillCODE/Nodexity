@@ -18,8 +18,8 @@ export default function BlockIntro() {
     sessionStorage.setItem("nx-intro", "1");
     setShow(true);
     // Timers are not cleared on cleanup: React's development double-mount must not leave it stuck.
-    setTimeout(() => setLeaving(true), 2600);
-    setTimeout(() => setShow(false), 3100);
+    setTimeout(() => setLeaving(true), 1400);
+    setTimeout(() => setShow(false), 1900);
   }, []);
 
   if (!show) return null;
