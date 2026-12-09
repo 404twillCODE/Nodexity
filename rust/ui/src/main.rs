@@ -1,5 +1,7 @@
 //! The Nodexity screens, in Rust.
 mod api;
+#[cfg(feature = "ark")]
+mod ark;
 mod app;
 mod detail;
 mod discord;
@@ -7,6 +9,8 @@ mod fx;
 mod graph;
 mod javafit;
 mod javaget;
+#[cfg(feature = "launcher")]
+mod launcher;
 mod layout;
 mod look;
 mod parts;

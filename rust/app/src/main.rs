@@ -5,6 +5,7 @@ mod desktop;
 mod selftest;
 mod discord;
 mod javacmd;
+mod parts;
 mod updates;
 mod window;
 
@@ -289,12 +290,14 @@ fn main() {
             commands::install_geyser_floodgate,
             commands::get_modrinth_plugins,
             commands::get_modrinth_mods, smoke_enabled, smoke_report,
-            selftest::selftest_log, selftest::selftest_done
+            selftest::selftest_log, selftest::selftest_done,
+            parts::app_parts, parts::launcher_call, parts::launcher_pick_pack, parts::ark_call
         ])
         .setup(|app| {
             let store = Arc::new(Store::from_env());
             let handle = app.handle().clone();
             app.manage(store.clone());
+            parts::setup(app.handle(), &store.dir);
             updates::start(app.handle());
             let manager = Manager::new(store.clone(), Arc::new(move |name, kind, data| {
                 let _ = handle.emit("server-log", json!({ "serverName": name, "type": kind, "data": data }));
@@ -342,6 +345,7 @@ fn main() {
             // Covers the close button, the tray's Quit and Cmd+Q.
             if let tauri::RunEvent::Exit = event {
                 desktop::stop_all(app);
+                parts::stop_all(app);
                 // Give up the one-copy lock first, or an updated copy could find us and quit.
                 tauri_plugin_single_instance::destroy(app);
                 updates::restart(app);

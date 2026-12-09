@@ -10,6 +10,10 @@ pub enum Page {
     Settings,
     Discord,
     Tunnels,
+    #[cfg(feature = "launcher")]
+    Launcher,
+    #[cfg(feature = "ark")]
+    Ark,
     Server(String),
 }
 
@@ -45,6 +49,27 @@ fn ClosePrompt() -> impl IntoView {
     }
 }
 
+fn is_ark(page: RwSignal<Page>) -> bool {
+    #[cfg(feature = "ark")]
+    return page.with(|p| *p == Page::Ark);
+    #[cfg(not(feature = "ark"))]
+    return { let _ = page; false };
+}
+
+/// ARK draws its own landscape and rail, so while it shows the Minecraft ones are hidden.
+fn ark_screen(page: RwSignal<Page>) -> Option<AnyView> {
+    #[cfg(feature = "ark")]
+    if is_ark(page) {
+        return Some(view! {
+            <div class="app-workspace flex flex-1 min-h-0 overflow-hidden">
+                <crate::ark::ArkRoot back=Callback::new(move |_| page.set(Page::Servers)) back_label="Minecraft" />
+            </div>
+        }.into_any());
+    }
+    let _ = page;
+    None
+}
+
 #[component]
 fn Workspace() -> impl IntoView {
     let app = expect_context::<App>();
@@ -68,7 +93,8 @@ fn Workspace() -> impl IntoView {
             <Show when=move || !boot || booted.get()>
                 <div class="flex flex-col h-full min-h-0 fade-in">
                     <TitleBar />
-                    <div class="app-workspace flex flex-1 min-h-0 overflow-hidden">
+                    {move || ark_screen(page)}
+                    <div class="app-workspace flex flex-1 min-h-0 overflow-hidden" class:hidden=move || is_ark(page)>
                         <Sidebar page=page />
                         <crate::scene::Scene page=page />
                         {move || {
@@ -80,6 +106,10 @@ fn Workspace() -> impl IntoView {
                                         Page::Settings => view! { <SettingsView /> }.into_any(),
                                         Page::Discord => view! { <DiscordView /> }.into_any(),
                                         Page::Tunnels => view! { <TunnelsView /> }.into_any(),
+                                        #[cfg(feature = "launcher")]
+                                        Page::Launcher => view! { <crate::launcher::LauncherView /> }.into_any(),
+                                        #[cfg(feature = "ark")]
+                                        Page::Ark => ().into_any(),
                                         Page::Server(name) => view! { <ServerDetail server_name=name on_back=Callback::new(move |()| page.set(Page::Servers)) /> }.into_any(),
                                     }}
                                 </main>

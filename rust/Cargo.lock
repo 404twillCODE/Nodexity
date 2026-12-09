@@ -3018,7 +3018,9 @@ name = "nodexity"
 version = "0.6.0"
 dependencies = [
  "ctrlc",
+ "nodexity-ark",
  "nodexity-core",
+ "nodexity-launcher",
  "open",
  "serde_json",
  "serenity",

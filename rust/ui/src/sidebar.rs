@@ -9,6 +9,10 @@ fn icon(page: &Page) -> AnyView {
     let path = match page {
         Page::Settings => "M4 7h10m4 0h2M4 17h4m4 0h8M14 7a2 2 0 104 0 2 2 0 00-4 0zM8 17a2 2 0 104 0 2 2 0 00-4 0z",
         Page::Discord => "M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 3v-3H5a2 2 0 01-2-2V8a2 2 0 012-2zM8.5 12h.01M12 12h.01M15.5 12h.01",
+        #[cfg(feature = "launcher")]
+        Page::Launcher => "M8 5v14l11-7z",
+        #[cfg(feature = "ark")]
+        Page::Ark => "M4 18c2-6 6-9 11-9 2 0 4 1 5 3-2 0-3 1-4 2l-2 4M9 13l-1-3M6 18v2M15 17v3",
         _ => "M13 3L5 14h6l-1 7 8-11h-6l1-7z",
     };
     view! { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d=path /></svg> }.into_any()
@@ -33,6 +37,12 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
             </button>
         }
     };
+    #[allow(unused_mut)]
+    let mut parts: Vec<AnyView> = Vec::new();
+    #[cfg(feature = "launcher")]
+    parts.push(item(Page::Launcher, "Play").into_any());
+    #[cfg(feature = "ark")]
+    parts.push(item(Page::Ark, "ARK").into_any());
     view! {
         <div role="complementary" aria-label="Main navigation" class="rail">
             <button type="button" class="rail-item rail-home" aria-current=move || page.with(|p| *p == Page::Servers).then_some("page")
@@ -58,6 +68,7 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
                 <CreateServerButton rail=true />
             </nav>
             <div class="rail-pages">
+                {parts}
                 {item(Page::Tunnels, "Tunnels")}
                 {item(Page::Discord, "Discord")}
                 {item(Page::Settings, "Settings")}

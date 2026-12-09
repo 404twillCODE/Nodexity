@@ -10,6 +10,10 @@ fn camera(page: &Page) -> i32 {
         Page::Settings => -260,
         Page::Discord => 230,
         Page::Tunnels => -130,
+        #[cfg(feature = "launcher")]
+        Page::Launcher => 150,
+        #[cfg(feature = "ark")]
+        Page::Ark => 0,
         Page::Server(name) => {
             let mixed = name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b.into()));
             (mixed % 600) as i32 - 300
