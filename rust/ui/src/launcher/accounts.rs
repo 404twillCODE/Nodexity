@@ -38,7 +38,7 @@ fn Setup() -> impl IntoView {
     view! {
         <div class="system-card lc-setup">
             <h2>"One setup step"</h2>
-            <p>"Signing in needs an Azure application id that belongs to you (free, 5 minutes). It is the id of a \"public client\" app that allows personal Microsoft accounts. Mojang must also approve it once before Minecraft accepts it. Steps are in the launcher notes."</p>
+            <p>"Signing in needs an Azure application id that belongs to you (free, 5 minutes). It is the id of a \"public client\" app that allows personal Microsoft accounts. Mojang must also approve it once before Minecraft accepts it. Steps: rust/LAUNCHER-INTEGRATION.md."</p>
             <label class="lc-field">
                 <span>"Application (client) id"</span>
                 <input type="text" placeholder="00000000-0000-0000-0000-000000000000" prop:value=move || id.get() on:input=move |e| id.set(event_target_value(&e)) />

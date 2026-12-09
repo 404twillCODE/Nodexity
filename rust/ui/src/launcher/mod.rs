@@ -8,7 +8,7 @@ mod create;
 mod instance;
 mod library;
 
-use crate::{api, look, state::{use_app, Tone}};
+use crate::{api, look, state::{use_app, App, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -97,6 +97,8 @@ pub struct Lc {
     pub logs: RwSignal<HashMap<String, Vec<String>>>,
     pub accounts: RwSignal<Value>,
     pub login: RwSignal<Login>,
+    /// Kept here because event handlers run outside the component, where context cannot be looked up.
+    pub app: App,
 }
 
 pub fn use_lc() -> Lc {
@@ -190,7 +192,7 @@ impl Lc {
 
     /// The Play button: sign-in check first, then start. `at` is where the blocks burst from.
     pub fn play(self, id: String, at: Option<(f64, f64)>) {
-        let app = use_app();
+        let app = self.app;
         if !self.has_account() {
             app.notify(Tone::Info, "Sign in first", "Minecraft needs your Microsoft account.");
             self.go(Nav::Accounts);
@@ -218,7 +220,7 @@ impl Lc {
     }
 
     fn on_event(self, p: Value) {
-        let app = use_app();
+        let app = self.app;
         let id = p["id"].as_str().unwrap_or("").to_string();
         match p["kind"].as_str().unwrap_or("") {
             "state" => {
@@ -381,6 +383,7 @@ pub fn LauncherView() -> impl IntoView {
         logs: RwSignal::new(HashMap::new()),
         accounts: RwSignal::new(Value::Null),
         login: RwSignal::new(Login::Idle),
+        app: use_app(),
     };
     provide_context(lc);
     api::listen("launcher-event", move |p| lc.on_event(p));

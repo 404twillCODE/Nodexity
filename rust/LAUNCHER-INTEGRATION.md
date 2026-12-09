@@ -139,3 +139,9 @@ UI, from the shared UI crate (these must stay available to the launcher screens)
 - Global CSS classes from the shared styles: `home`, `home-head`, `pill`, `chip`, `system-card`, `.burst`, and keyframes `rise`, `pop`, `beat`, `title-in`, `open-up`. `Launcher.css` relies on them.
 
 Launcher-owned (moves as one): `crates/launcher/`, `ui/src/launcher/`, `ui/styles/Launcher.css`.
+
+## 9. End-to-end check against the real backend (no account)
+
+`cargo test -p nodexity-launcher --test flow -- --ignored --nocapture` (throwaway folder, real Mojang/Fabric/Modrinth): creates a Fabric 1.20.1 instance, installs all game files (hash-checked), Play without an account is refused with "Sign in with your Microsoft account to play", searches Modrinth, installs Lithium, disables and re-enables it, checks updates, removes it, builds and imports a small `.mrpack` (mod plus overrides), and lists both instances. Passed.
+
+`cargo run -p nodexity-launcher --example bridge -- <folder> 4178` is a test tool that serves `Launcher::call` over local HTTP, so the built UI can be opened in a browser against the real backend. Seen working that way: version lists, create with live progress, install done, Play without account (toast, then the Account screen with the setup step), Browse with real results and icons, filtering by instance, installing a mod, the switch, check for updates, and importing a .mrpack.

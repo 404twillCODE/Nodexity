@@ -1,6 +1,6 @@
 //! One instance: a big name over the world, Play, and three tabs: what is installed, the game's log,
 //! and its settings.
-use super::{block, call, failed, kind_of, library::PlayButton, percent, playtime, use_lc, Inst, Item, Nav, Phase};
+use super::{block, call, failed, kind_of, library::PlayButton, percent, playtime, use_lc, Inst, Item, Lc, Nav, Phase};
 use crate::{parts::ToggleSwitch, state::{use_app, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
@@ -12,9 +12,8 @@ enum Tab {
     Settings,
 }
 
-fn save(id: String, changes: Value) {
-    let lc = use_lc();
-    let app = use_app();
+fn save(lc: Lc, id: String, changes: Value) {
+    let app = lc.app;
     spawn_local(async move {
         let reply = call("update_instance", json!({ "id": id, "changes": changes })).await;
         match failed(&reply) {
@@ -183,7 +182,7 @@ fn SettingsTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
         <label class="lc-field">
             <span>{label}</span>
             <input type="text" placeholder=hint prop:value=move || value.get()
-                on:change=move |e| save(id.get_value(), json!({ key: event_target_value(&e) })) />
+                on:change=move |e| save(lc, id.get_value(), json!({ key: event_target_value(&e) })) />
         </label>
     };
     let number = move |label: &'static str, key: &'static str, value: Memo<String>| view! {
@@ -192,7 +191,7 @@ fn SettingsTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
             <input type="number" min="320" placeholder="Auto" prop:value=move || value.get()
                 on:change=move |e| {
                     let text = event_target_value(&e);
-                    save(id.get_value(), json!({ key: text.trim().parse::<u64>().ok() }));
+                    save(lc, id.get_value(), json!({ key: text.trim().parse::<u64>().ok() }));
                 } />
         </label>
     };
@@ -204,7 +203,7 @@ fn SettingsTab(id: StoredValue<String>, inst: Memo<Inst>) -> impl IntoView {
                 <span>"Memory"<em>{move || format!("{:.1} GB", ram.get() as f64 / 1024.0)}</em></span>
                 <input type="range" min="1024" max="16384" step="512" prop:value=move || ram.get().to_string()
                     on:input=move |e| ram.set(event_target_value(&e).parse().unwrap_or(4096))
-                    on:change=move |_| save(id.get_value(), json!({ "ramMb": ram.get_untracked() })) />
+                    on:change=move |_| save(lc, id.get_value(), json!({ "ramMb": ram.get_untracked() })) />
             </label>
             {field("Java", "javaPath", Memo::new(move |_| inst.with(|i| i.java_path.clone().unwrap_or_default())), "Automatic: the right Java is chosen for you")}
             {field("Java options", "jvmArgs", Memo::new(move |_| inst.with(|i| i.jvm_args.clone())), "e.g. -XX:+UseZGC")}
