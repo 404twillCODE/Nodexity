@@ -26,7 +26,7 @@ export default function DocsPage() {
         <section className="mt-14">
           <h2 className="text-2xl font-extrabold text-white">Build it from source</h2>
           <p className="mt-3 text-text-secondary">You need Rust, Java for the servers, and the trunk tool. Linux and macOS also need the tools listed in the repository.</p>
-          <pre className="mt-5 overflow-x-auto rounded-2xl border border-white/10 bg-[#0a0c10] p-5 text-sm leading-relaxed text-text-primary">{`git clone https://github.com/404twillCODE/Nodexity.git
+          <pre className="mt-5 whitespace-pre-wrap break-all rounded-2xl border border-white/10 bg-[#0a0c10] p-5 text-sm leading-relaxed text-text-primary">{`git clone https://github.com/404twillCODE/Nodexity.git
 cd Nodexity
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked --version 0.21.14
