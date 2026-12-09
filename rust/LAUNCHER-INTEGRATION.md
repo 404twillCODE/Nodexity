@@ -104,7 +104,7 @@ Refresh tokens live in `launcher/accounts.enc`, AES-256-GCM. The 32-byte key is 
 
 ## 6. Commands (all through `launcher_call`)
 
-status, settings_get, settings_set, accounts, login_start, login_cancel, select_account, logout, game_versions, loader_versions, loader_games, instances, instance, create_instance, update_instance, duplicate_instance, delete_instance, install_instance, play, stop, get_log, open_folder, search, project, project_versions, content, add_content, remove_content, set_content_enabled, check_updates, update_content, import_modpack, install_modpack.
+status, settings_get, settings_set, accounts, login_start, login_cancel, select_account, logout, game_versions, loader_versions, loader_games, instances, instance, create_instance, update_instance, duplicate_instance, delete_instance, install_instance, play, stop, get_log, open_folder, search, project, project_versions, content, add_content, remove_content, set_content_enabled, check_updates, update_content, import_modpack, install_modpack, categories, identify_content, worlds, delete_world, export_modpack, check_pack_update. `content` now also lists files dropped into the folders by hand (`untracked`). Events gain `export`.
 
 ## 7. Tested and not tested
 
@@ -145,3 +145,12 @@ Launcher-owned (moves as one): `crates/launcher/`, `ui/src/launcher/`, `ui/style
 `cargo test -p nodexity-launcher --test flow -- --ignored --nocapture` (throwaway folder, real Mojang/Fabric/Modrinth): creates a Fabric 1.20.1 instance, installs all game files (hash-checked), Play without an account is refused with "Sign in with your Microsoft account to play", searches Modrinth, installs Lithium, disables and re-enables it, checks updates, removes it, builds and imports a small `.mrpack` (mod plus overrides), and lists both instances. Passed.
 
 `cargo run -p nodexity-launcher --example bridge -- <folder> 4178` is a test tool that serves `Launcher::call` over local HTTP, so the built UI can be opened in a browser against the real backend. Seen working that way: version lists, create with live progress, install done, Play without account (toast, then the Account screen with the setup step), Browse with real results and icons, filtering by instance, installing a mod, the switch, check for updates, and importing a .mrpack.
+
+## 10. Loaders, crash handling, export (later pass)
+
+- Install, then build the launch profile and check it fills in completely (no `${` left, every classpath file present), run for real: Quilt 1.20.1, NeoForge 1.21.1, Forge 1.20.1, 1.16.5, 1.12.2 and 1.8.9 (`tests/loaders_install.rs`, ignored by default, needs Java and about 3 GB of downloads). Forge before 1.13 cannot run its installer without a window, so the launcher unpacks it itself (`loaders::install_legacy`).
+- Play, Stop and crash: `tests/supervise.rs` runs a stand-in program the same way the game is supervised (clean exit, failing exit with a crash report, no report, Stop). The real game was never started, because that needs a signed-in account.
+- Export goes to `<instance>/exports/<name>-<version>.mrpack` (the screen has an "Open exports folder" button), so no save dialog or new Tauri command is needed. Mods Modrinth knows by hash are listed by address, everything else is bundled; saves, logs and crash reports are left out.
+- The 500-row mod list is drawn as a window of about 28 rows. Game output is batched (150 ms) and only the newest 300 lines are drawn; Copy takes up to the last 4000. Checked in the browser with 5000 lines: no long tasks.
+- `cargo run -p nodexity-launcher --example bridge -- <folder> 4178` also has `/spam?id=` and `/crash?id=` stand-ins for looking at the log and crash screens.
+- Old game versions: `look::tile` asks for `/server-icons/<id>.png`; until that art exists the browser reports a 404 for it. That is the shared look code, not the launcher.
