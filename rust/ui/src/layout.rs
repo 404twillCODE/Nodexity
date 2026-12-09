@@ -4,9 +4,8 @@ use serde_json::{json, Value};
 
 /// Columns of the panel grid.
 pub const COLUMNS: u32 = 12;
-/// Height of one grid row and the space between panels, in pixels. The stylesheet uses the same.
-pub const ROW: f64 = 20.0;
-pub const GAP: f64 = 14.0;
+/// Space between panels in pixels; the stylesheet uses the same. Rows grow with the window.
+pub const GAP: f64 = 16.0;
 const MIN_W: u32 = 3;
 const MIN_H: u32 = 4;
 const MAX_H: u32 = 30;
@@ -16,8 +15,8 @@ pub const PANELS: [(&str, &str, u32, u32); 7] = [
     ("cpu", "Processor", 4, 4),
     ("memory", "Memory", 4, 4),
     ("players", "Players", 4, 4),
-    ("console", "Console", 8, 8),
-    ("activity", "Activity", 4, 8),
+    ("console", "Console", 8, 7),
+    ("activity", "Today", 4, 7),
     ("join", "How to join", 8, 7),
     ("server", "Server", 4, 7),
 ];
@@ -88,10 +87,10 @@ pub fn add(panels: &mut Vec<Panel>, id: &str) {
 }
 
 /// How many columns and rows a panel dragged to this many pixels should cover.
-pub fn cells(width: f64, height: f64, grid_width: f64) -> (u32, u32) {
+pub fn cells(width: f64, height: f64, grid_width: f64, row: f64) -> (u32, u32) {
     let column = (grid_width - GAP * f64::from(COLUMNS - 1)) / f64::from(COLUMNS);
     let count = |pixels: f64, one: f64| ((pixels + GAP) / (one + GAP)).round().max(1.0) as u32;
-    (count(width, column.max(1.0)), count(height, ROW))
+    (count(width, column.max(1.0)), count(height, row.max(1.0)))
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -111,10 +110,22 @@ fn who<'a>(message: &'a str, ending: &str) -> Option<&'a str> {
     message.strip_suffix(ending).filter(|n| !n.is_empty() && !n.contains([' ', '<', '[']))
 }
 
+/// The server's own "[19:24:21]" stamp, without the seconds.
+pub fn stamp(line: &str) -> Option<&str> {
+    let clock = line.strip_prefix('[')?.get(..8)?;
+    let b = clock.as_bytes();
+    (b[2] == b':' && b[5] == b':' && b[0].is_ascii_digit()).then(|| &clock[..5])
+}
+
 pub fn story<'a>(lines: impl Iterator<Item = (&'a str, &'a str)>) -> Story {
     let mut story = Story::default();
     for (time, line) in lines {
         let text = message(line);
+        // The answer to the app's own `list` polls: the surest account of who is on.
+        if let Some((_, names)) = text.strip_prefix("There are ").and_then(|rest| rest.split_once("players online:")) {
+            story.online = names.split(',').map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).collect();
+            continue;
+        }
         let event = if let Some(name) = who(text, " joined the game") {
             story.online.retain(|n| n != name);
             story.online.push(name.to_string());
@@ -137,7 +148,7 @@ pub fn story<'a>(lines: impl Iterator<Item = (&'a str, &'a str)>) -> Story {
         } else {
             continue;
         };
-        story.events.push((time.to_string(), event));
+        story.events.push((stamp(line).unwrap_or(time).to_string(), event));
     }
     story.events.reverse();
     story.events.truncate(30);
@@ -171,10 +182,10 @@ mod tests {
 
     #[test]
     fn dragged_pixels_become_cells() {
-        // Twelve 80px columns with 14px between them.
-        let grid = 12.0 * 80.0 + 11.0 * 14.0;
-        assert_eq!(cells(4.0 * 80.0 + 3.0 * 14.0, 5.0 * 20.0 + 4.0 * 14.0, grid), (4, 5));
-        assert_eq!(cells(10.0, -50.0, grid), (1, 1));
+        // Twelve 80px columns and 28px rows with 16px between them.
+        let grid = 12.0 * 80.0 + 11.0 * 16.0;
+        assert_eq!(cells(4.0 * 80.0 + 3.0 * 16.0, 4.0 * 28.0 + 3.0 * 16.0, grid, 28.0), (4, 4));
+        assert_eq!(cells(10.0, -50.0, grid, 28.0), (1, 1));
     }
 
     #[test]
@@ -191,5 +202,12 @@ mod tests {
         assert_eq!(story.online, ["Sam"]);
         assert_eq!(story.events.first().map(|e| e.1.as_str()), Some("Alex left"));
         assert_eq!(story.events.len(), 5);
+        assert_eq!(story.events.first().map(|e| e.0.as_str()), Some("10:04"));
+    }
+
+    #[test]
+    fn the_player_list_wins_over_missing_join_lines() {
+        let lines = ["[10:00:00] [Server thread/INFO]: There are 2 of a max of 20 players online: Alex, Sam"];
+        assert_eq!(story(lines.iter().map(|l| ("t", *l))).online, ["Alex", "Sam"]);
     }
 }

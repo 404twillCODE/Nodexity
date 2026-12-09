@@ -76,7 +76,7 @@ pub(crate) fn Advanced(d: Detail, on_back: Callback<()>) -> impl IntoView {
                     <div class="system-card p-6">
                         <h3 class="text-sm font-semibold text-text-primary font-mono mb-2 uppercase tracking-wider">"External access"</h3>
                         <p class="text-xs text-text-muted font-mono">
-                            "To give this server a public address, use "<strong class="text-text-secondary">"Connect tunnels"</strong>" in the sidebar for instructions on using playit.gg, ngrok, Cloudflare Tunnel, or other tools. Point the tunnel at port "<strong class="text-text-primary">{port}</strong>"."
+                            "To give this server a public address, use "<strong class="text-text-secondary">"Tunnels"</strong>" on the left for instructions on using playit.gg, ngrok, Cloudflare Tunnel, or other tools. Point the tunnel at port "<strong class="text-text-primary">{port}</strong>"."
                         </p>
                     </div>
 
@@ -102,7 +102,7 @@ pub(crate) fn Advanced(d: Detail, on_back: Callback<()>) -> impl IntoView {
                             </div>
                             <button on:click=save_ram disabled=cannot_save class="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
                                 class:press=move || !cannot_save()>
-                                {move || if d.saving_ram.get() { "SAVING..." } else { "SAVE RAM SETTINGS" }}
+                                {move || if d.saving_ram.get() { "Saving..." } else { "Save RAM settings" }}
                             </button>
                         </div>
                     </div>
@@ -141,7 +141,7 @@ pub(crate) fn Advanced(d: Detail, on_back: Callback<()>) -> impl IntoView {
                                 } else {
                                     "bg-red-500/20 hover:bg-red-500/30 border-2 border-red-500/50 px-6 py-3 rounded font-mono text-sm uppercase tracking-wider transition-colors text-red-400 w-full press"
                                 }>
-                                    {move || if d.confirm_delete.get() { "CONFIRM DELETE SERVER" } else { "DELETE SERVER" }}
+                                    {move || if d.confirm_delete.get() { "Confirm delete server" } else { "Delete server" }}
                                 </button>
                                 {move || d.confirm_delete.get().then(|| view! {
                                     <p class="text-xs text-red-400 font-mono mt-2 text-center">"Click again to confirm deletion"</p>

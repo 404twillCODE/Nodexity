@@ -317,7 +317,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
             view! {
                 <div class="system-card p-8 text-center">
                     <div class="text-3xl mb-3 opacity-20">{item_icon}</div>
-                    <h4 class="text-md font-semibold text-text-primary font-mono mb-2">{a.pick("NO PLUGINS INSTALLED", "NO MODS INSTALLED")}</h4>
+                    <h4 class="text-md font-semibold text-text-primary font-mono mb-2">{a.pick("No plugins installed", "No mods installed")}</h4>
                     <p class="text-text-muted font-mono text-sm">
                         {a.pick("Plugins will appear here once you add them to the plugins folder", "Mods will appear here once you add them to the mods folder")}
                     </p>
@@ -363,14 +363,14 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                                     <div class="flex items-center gap-2">
                                         {move || (known()["state"] == "update").then(|| view! {
                                             <button disabled=locked on:click=move |_| a.change(app, own.get_value(), None)
-                                                class="btn-primary text-xs px-3 py-2 press disabled:opacity-50">"UPDATE"</button>
+                                                class="btn-primary text-xs px-3 py-2 press disabled:opacity-50">"Update"</button>
                                         })}
                                         <button disabled=locked on:click=move |_| a.change(app, own.get_value(), Some(!enabled))
-                                            class="btn-secondary text-xs px-3 py-2 press disabled:opacity-50">{if enabled { "DISABLE" } else { "ENABLE" }}</button>
-                                        <button on:click=move |_| a.open_config(own.get_value()) class="btn-secondary text-xs px-3 py-2 press">"CONFIG"</button>
+                                            class="btn-secondary text-xs px-3 py-2 press disabled:opacity-50">{if enabled { "Disable" } else { "Enable" }}</button>
+                                        <button on:click=move |_| a.open_config(own.get_value()) class="btn-secondary text-xs px-3 py-2 press">"Config"</button>
                                         <button on:click=move |_| delete_target.set(Some(own.get_value())) disabled=busy
                                             class=move || if busy() { "btn-secondary text-xs px-4 py-2 disabled:opacity-50" } else { "btn-secondary text-xs px-4 py-2 disabled:opacity-50 press" }>
-                                            {move || if busy() { "DELETING..." } else { "DELETE" }}
+                                            {move || if busy() { "Deleting..." } else { "Delete" }}
                                         </button>
                                     </div>
                                 </div>
@@ -412,7 +412,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                     <button on:click=move |_| { let (id, title) = own.get_value(); a.install(app, id, title) }
                         disabled=move || busy() || a.version.with(Option::is_none)
                         class=move || format!("btn-primary text-xs px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap{}", if busy() { "" } else { " press" })>
-                        {move || if busy() { "INSTALLING..." } else { "INSTALL" }}
+                        {move || if busy() { "Installing..." } else { "Install" }}
                     </button>
                 </div>
             </div>
@@ -428,7 +428,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
         }.into_any()
     } else if a.found.with(Vec::len) >= limit.get() {
         view! {
-            <button on:click=move |_| limit.update(|l| *l += 200) class="btn-secondary text-xs px-4 py-2 press">"LOAD MORE"</button>
+            <button on:click=move |_| limit.update(|l| *l += 200) class="btn-secondary text-xs px-4 py-2 press">"Load more"</button>
         }.into_any()
     } else {
         ().into_any()
@@ -444,7 +444,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
         1 => view! {
             <div class="system-card p-8 text-center">
                 <div class="text-3xl mb-3 opacity-20">"📦"</div>
-                <h4 class="text-md font-semibold text-text-primary font-mono mb-2">{a.pick("NO PLUGINS FOUND", "NO MODS FOUND")}</h4>
+                <h4 class="text-md font-semibold text-text-primary font-mono mb-2">{a.pick("No plugins found", "No mods found")}</h4>
                 <p class="text-text-muted font-mono text-sm">
                     {move || match a.version.get() {
                         Some(version) if a.mods => format!("No {} mods found for Minecraft {version}", a.loader.get()),
@@ -460,7 +460,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                 {move || (filtered.with(Vec::is_empty) && !blank_search.get()).then(|| view! {
                     <div class="system-card p-8 text-center">
                         <div class="text-3xl mb-3 opacity-20">"🔍"</div>
-                        <h4 class="text-md font-semibold text-text-primary font-mono mb-2">"NO RESULTS FOUND"</h4>
+                        <h4 class="text-md font-semibold text-text-primary font-mono mb-2">"No results found"</h4>
                         <p class="text-text-muted font-mono text-sm">
                             {move || format!("No {} match \"{}\"", a.pick("plugins", "mods"), search.get())}
                         </p>
@@ -478,7 +478,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                     <h3 class="text-lg font-semibold text-text-primary font-mono">
                         {move || if a.mods { format!("Install mods from Modrinth ({})", a.loader.get()) } else { "Install plugins from Modrinth".to_string() }}
                     </h3>
-                    <button on:click=move |_| show_install.set(false) class="btn-secondary text-xs px-3 py-2 press">"CLOSE"</button>
+                    <button on:click=move |_| show_install.set(false) class="btn-secondary text-xs px-3 py-2 press">"Close"</button>
                 </div>
                 <div class="p-4 flex-shrink-0">
                     <input type="text" prop:value=move || search.get() on:input=move |e| search.set(event_target_value(&e))
@@ -495,7 +495,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
             <div class="system-card w-full max-w-5xl h-[80vh] overflow-hidden relative flex flex-col">
                 <div class="flex items-center justify-between border-b border-border bg-background-secondary px-4 py-3">
                     <div class="text-sm font-mono text-text-secondary">{a.pick("Plugin Config: ", "Config: ")}{path.clone()}</div>
-                    <button on:click=move |_| a.config.set(None) class="btn-secondary text-xs px-3 py-1 press">"CLOSE"</button>
+                    <button on:click=move |_| a.config.set(None) class="btn-secondary text-xs px-3 py-1 press">"Close"</button>
                 </div>
                 <div class="flex-1 min-h-0"><FileEditor server_name=a.server.get_value() initial_path=path /></div>
             </div>
@@ -510,12 +510,12 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                     <div class="text-lg font-semibold text-text-primary font-mono mb-2">{a.pick("Delete plugin?", "Delete mod?")}</div>
                     <p class="text-text-secondary font-mono text-sm mb-6">"Are you sure you want to delete "{shown}"?"</p>
                     <div class="flex justify-end gap-3">
-                        <button on:click=move |_| delete_target.set(None) class="btn-secondary text-xs px-4 py-2 press">"CANCEL"</button>
+                        <button on:click=move |_| delete_target.set(None) class="btn-secondary text-xs px-4 py-2 press">"Cancel"</button>
                         <button on:click=move |_| {
                                 delete_target.set(None);
                                 a.delete(app, target.clone());
                             }
-                            class="btn-primary text-xs px-4 py-2 press">"DELETE"</button>
+                            class="btn-primary text-xs px-4 py-2 press">"Delete"</button>
                     </div>
                 </div>
             </div>
@@ -528,7 +528,7 @@ pub(super) fn AddonManager(server_name: String, mods: bool) -> impl IntoView {
                 <div class="max-w-4xl mx-auto">
                     <div class="system-card p-12 text-center">
                         <div class="text-4xl mb-4 opacity-20">"🚫"</div>
-                        <h3 class="text-lg font-semibold text-text-primary font-mono mb-2">{a.pick("PLUGINS NOT SUPPORTED", "MODS NOT SUPPORTED")}</h3>
+                        <h3 class="text-lg font-semibold text-text-primary font-mono mb-2">{a.pick("Plugins not supported", "Mods not supported")}</h3>
                         <p class="text-text-muted font-mono text-sm">
                             {a.pick(
                                 "This server type does not support plugins. Only Paper, Spigot, Purpur, Waterfall, and BungeeCord servers support plugins.",

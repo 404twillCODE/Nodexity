@@ -62,7 +62,7 @@ pub fn ServerList(on_open: Callback<String>) -> impl IntoView {
                     <p>{summary}</p>
                 </div>
                 <div class="home-tools">
-                    {move || many.get().then(|| view! {
+                    {move || (many.get() || !search.with(String::is_empty)).then(|| view! {
                         <label class="app-search">
                             <input type="search" aria-label="Find a server" placeholder="Find a server…" prop:value=move || search.get()
                                 on:input=move |e| search.set(event_target_value(&e)) />

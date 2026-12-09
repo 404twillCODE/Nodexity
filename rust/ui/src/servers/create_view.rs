@@ -149,7 +149,7 @@ fn messages(d: Dialog) -> Option<impl IntoView> {
                             d.warning.set(None);
                             d.step.set(0);
                             d.import_flow.set(true);
-                        }>"IMPORT SERVER INSTEAD"</button>
+                        }>"Import server instead"</button>
                     })}
                 </div>
                 {error.is_some().then(|| view! {
@@ -184,7 +184,7 @@ fn import_step(d: Dialog) -> impl IntoView {
                         <input type="text" prop:value=move || d.import_path.get().unwrap_or_default() readonly=true placeholder="No folder selected"
                             class="flex-1 bg-background-secondary border border-border px-4 py-3 text-text-primary font-mono text-sm rounded" />
                         <button type="button" class="btn-secondary disabled:opacity-50" class:press=move || !d.creating.get()
-                            disabled=move || d.creating.get() on:click=move |_| d.choose_import_folder()>"CHOOSE FOLDER"</button>
+                            disabled=move || d.creating.get() on:click=move |_| d.choose_import_folder()>"Choose folder"</button>
                     </div>
                 </div>
                 <div>
@@ -250,7 +250,7 @@ fn preset_step(d: Dialog) -> impl IntoView {
                         } else {
                             view! {
                                 <button type="button" class="btn-secondary text-xs" class:press=move || !d.creating.get()
-                                    disabled=move || d.creating.get() on:click=move |_| d.load_preset_versions()>"REFRESH"</button>
+                                    disabled=move || d.creating.get() on:click=move |_| d.load_preset_versions()>"Refresh"</button>
                             }.into_any()
                         }}
                     </div>
@@ -406,7 +406,7 @@ fn jar_step(d: Dialog) -> impl IntoView {
                     style="pointer-events: auto" />
                 <button on:click=move |_| d.select_jar() disabled=move || d.creating.get()
                     class="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed relative z-10"
-                    class:press=move || !d.creating.get() style="pointer-events: auto">"BROWSE"</button>
+                    class:press=move || !d.creating.get() style="pointer-events: auto">"Browse"</button>
             </div>
             {move || d.jar.get().map(|path| view! {
                 <p class="text-xs text-text-muted font-mono mt-2">"Selected: " {path.rsplit(['/', '\\']).next().unwrap_or_default().to_string()}</p>
@@ -526,35 +526,35 @@ fn footer(d: Dialog) -> impl IntoView {
                             d.step.update(|s| *s = s.saturating_sub(1));
                         }
                     }
-                    disabled=creating class=side class:press=move || !creating() style="pointer-events: auto">"BACK"</button>
+                    disabled=creating class=side class:press=move || !creating() style="pointer-events: auto">"Back"</button>
             })}
             {move || if import.get() {
                 action(
                     Signal::derive(move || creating() || d.import_path.with(Option::is_none) || d.import_name.with(|n| n.trim().is_empty())),
-                    Signal::derive(move || if creating() { "IMPORTING..." } else { "NEXT" }),
+                    Signal::derive(move || if creating() { "Importing..." } else { "Next" }),
                     Dialog::import,
                 ).into_any()
             } else if preset.get() {
                 action(
                     Signal::derive(move || creating() || no_name()
                         || (d.preset_versions.with(|v| !v.is_empty()) && d.preset_version.with(Option::is_none))),
-                    Signal::derive(move || if creating() { "CREATING..." } else { "Create server" }),
+                    Signal::derive(move || if creating() { "Creating..." } else { "Create server" }),
                     Dialog::create_preset,
                 ).into_any()
             } else if step.get() < 2 {
                 action(
                     Signal::derive(move || creating() || (d.step.get() == 1 && no_source())),
-                    Signal::derive(|| "NEXT"),
+                    Signal::derive(|| "Next"),
                     |d| d.step.update(|s| *s = (*s + 1).min(2)),
                 ).into_any()
             } else {
                 action(
                     Signal::derive(move || creating() || no_name() || no_source()),
-                    Signal::derive(move || if creating() { "CREATING..." } else { "CREATE SERVER" }),
+                    Signal::derive(move || if creating() { "Creating..." } else { "Create server" }),
                     Dialog::create,
                 ).into_any()
             }}
-            <button on:click=move |_| d.cancel() disabled=creating class=side class:press=move || !creating() style="pointer-events: auto">"CANCEL"</button>
+            <button on:click=move |_| d.cancel() disabled=creating class=side class:press=move || !creating() style="pointer-events: auto">"Cancel"</button>
         </div>
     }
 }

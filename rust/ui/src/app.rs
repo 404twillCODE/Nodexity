@@ -36,8 +36,8 @@ fn ClosePrompt() -> impl IntoView {
                     <div class="text-sm text-text-secondary font-mono mb-2">"Are you sure you want to close the program?"</div>
                     <div class="text-xs text-text-muted font-mono mb-6">"All servers will stop."</div>
                     <div class="flex justify-end gap-3">
-                        <button class="btn-secondary press" on:click=move |_| answer(false)>"CANCEL"</button>
-                        <button class="btn-primary press" on:click=move |_| answer(true)>"CLOSE"</button>
+                        <button class="btn-secondary press" on:click=move |_| answer(false)>"Cancel"</button>
+                        <button class="btn-primary press" on:click=move |_| answer(true)>"Close"</button>
                     </div>
                 </div>
             </div>
@@ -68,6 +68,7 @@ fn Workspace() -> impl IntoView {
                     <TitleBar />
                     <div class="app-workspace flex flex-1 min-h-0 overflow-hidden">
                         <Sidebar page=page />
+                        <crate::scene::Scene page=page />
                         {move || {
                             let shown = page.get();
                             view! {
@@ -120,6 +121,7 @@ pub fn Root() -> impl IntoView {
     provide_context(app);
     app.start();
     crate::window::install_handlers();
+    crate::fx::install_motion();
     spawn_local(smoke_report());
     let complete = RwSignal::new(None::<bool>);
     // An error skips setup rather than trapping someone in it.

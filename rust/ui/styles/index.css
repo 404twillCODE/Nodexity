@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --font-inter: "Inter", system-ui, sans-serif;
+    --font-inter: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, sans-serif;
   }
 
   * {

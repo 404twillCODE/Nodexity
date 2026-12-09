@@ -127,7 +127,7 @@ pub fn ServerCard(server: Memo<Server>, on_open: Callback<String>) -> impl IntoV
                 open();
             }
         }>
-            <button type="button" class="world-open" on:click=move |_| open()>
+            <button type="button" class="world-open" data-tilt="14" on:click=move |_| open()>
                 <ServerIcon server=Signal::derive(move || Some(server.get())) />
                 <strong>{move || server.with(|s| s.name.clone())}</strong>
             </button>

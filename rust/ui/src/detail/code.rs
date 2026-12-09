@@ -439,8 +439,8 @@ pub fn CodeEditor(
                 {move || editing.get().then(|| view! {
                     <input type="text" aria-label="Replace with" placeholder="Replace with…"
                         prop:value=move || replacement.get() on:input=move |e| replacement.set(event_target_value(&e)) />
-                    <button class="btn-secondary text-xs px-2 py-1" on:click=replace_one>"REPLACE"</button>
-                    <button class="btn-secondary text-xs px-2 py-1" on:click=replace_every>"REPLACE ALL"</button>
+                    <button class="btn-secondary text-xs px-2 py-1" on:click=replace_one>"Replace"</button>
+                    <button class="btn-secondary text-xs px-2 py-1" on:click=replace_every>"Replace all"</button>
                 })}
             </div>
             <div class="code-scroll custom-scrollbar" node_ref=scroller>

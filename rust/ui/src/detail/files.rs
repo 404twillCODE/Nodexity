@@ -282,7 +282,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
     let save_button = move || view! {
         <button on:click=move |_| ed.check_then_save(app) disabled=move || ed.saving.get()
             class=move || if ed.saving.get() { "btn-primary text-xs px-3 py-1 disabled:opacity-50" } else { "btn-primary text-xs px-3 py-1 disabled:opacity-50 press" }>
-            {move || if ed.saving.get() { "SAVING..." } else if ed.warning.with(|w| w.as_ref().is_some_and(|w| ed.content.with(|c| *c == w.1))) { "SAVE ANYWAY" } else { "SAVE" }}
+            {move || if ed.saving.get() { "Saving..." } else if ed.warning.with(|w| w.as_ref().is_some_and(|w| ed.content.with(|c| *c == w.1))) { "Save anyway" } else { "Save" }}
         </button>
     };
 
@@ -322,7 +322,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
                         spawn_local(ed.read_bytes(path, ed.ticket.get_value()));
                     }
                 }
-                class="btn-secondary text-xs px-3 py-1 press">"VIEW AS HEX"</button>
+                class="btn-secondary text-xs px-3 py-1 press">"View as hex"</button>
             {save_button()}
         }.into_any()
     } else if ed.editing.get() {
@@ -336,7 +336,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
                         ed.open_file(&name, path);
                     }
                 }
-                class="btn-secondary text-xs px-3 py-1 press">"CANCEL"</button>
+                class="btn-secondary text-xs px-3 py-1 press">"Cancel"</button>
             {save_button()}
         }.into_any()
     } else {
@@ -350,7 +350,7 @@ pub fn FileEditor(server_name: String, #[prop(optional, into)] initial_path: Str
                     ed.editing.set(true);
                 }
                 disabled=move || !ed.loaded.get()
-                class="btn-secondary text-xs px-3 py-1 press disabled:opacity-50">"EDIT"</button>
+                class="btn-secondary text-xs px-3 py-1 press disabled:opacity-50">"Edit"</button>
         }.into_any()
     };
 

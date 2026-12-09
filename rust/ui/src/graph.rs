@@ -13,7 +13,9 @@ pub fn Spark(
     let paths = move || {
         let (values, times) = (values.get(), timestamps.get());
         let end = js_sys::Date::now();
-        let duration = time_range_seconds.get() * 1000.0;
+        // Until there is a full range of history, what there is fills the width.
+        let held = times.first().map_or(0.0, |first| end - first);
+        let duration = (time_range_seconds.get() * 1000.0).min(held.max(20_000.0));
         let ceiling = Some(max.get()).filter(|m| m.is_finite() && *m > 0.0).unwrap_or(1.0);
         let points: Vec<(f64, f64)> = times.iter().zip(&values)
             .filter(|(t, v)| v.is_finite() && **t >= end - duration && **t <= end)

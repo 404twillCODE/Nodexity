@@ -14,6 +14,12 @@ fn icon(page: &Page) -> AnyView {
     view! { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d=path /></svg> }.into_any()
 }
 
+fn go_to(page: RwSignal<Page>, target: Page) {
+    if page.with_untracked(|p| *p != target) {
+        page.set(target);
+    }
+}
+
 #[component]
 pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
     let app = use_app();
@@ -21,7 +27,7 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
         let (mine, go) = (target.clone(), target.clone());
         view! {
             <button type="button" class="rail-item" aria-current=move || page.with(|p| *p == mine).then_some("page")
-                on:click=move |_| page.set(go.clone())>
+                on:click=move |_| go_to(page, go.clone())>
                 {icon(&target)}
                 <span>{label}</span>
             </button>
@@ -30,7 +36,7 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
     view! {
         <div role="complementary" aria-label="Main navigation" class="rail">
             <button type="button" class="rail-item rail-home" aria-current=move || page.with(|p| *p == Page::Servers).then_some("page")
-                on:click=move |_| page.set(Page::Servers)>
+                on:click=move |_| go_to(page, Page::Servers)>
                 <img src="/art/logo.png" alt="" draggable="false" />
                 <span>"Home"</span>
             </button>
@@ -43,7 +49,7 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
                     let name = move || server.with(|s| s.as_ref().map(|s| s.name.clone()).unwrap_or_default());
                     view! {
                         <button type="button" class="rail-item rail-server" title=name aria-current=move || current().then_some("page")
-                            on:click=move |_| page.set(Page::Server(id.get_value()))>
+                            on:click=move |_| go_to(page, Page::Server(id.get_value()))>
                             <span class="rail-tile"><ServerIcon server=server /><i class=move || format!("dot is-{}", status())></i></span>
                             <span>{name}</span>
                         </button>

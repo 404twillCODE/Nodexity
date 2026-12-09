@@ -256,6 +256,7 @@ impl Dialog {
     }
 
     pub fn show(self) {
+        self.load_settings();
         self.open.set(true);
         self.preset_flow.set(true);
         self.import_flow.set(false);

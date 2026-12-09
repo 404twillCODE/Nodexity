@@ -202,13 +202,13 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                         <div class="flex items-center gap-2 flex-wrap">
                             {(!active).then(|| view! {
                                 <button disabled=locked class=button on:click=move |_| w.run("switch_world", json!({ "worldName": own.get_value() }), "Switching...",
-                                    format!("The server will use \"{}\" from its next start.", own.get_value()))>"USE"</button>
+                                    format!("The server will use \"{}\" from its next start.", own.get_value()))>"Use"</button>
                             })}
-                            <button disabled=locked class=button on:click=move |_| w.renaming.set(Some((own.get_value(), own.get_value())))>"RENAME"</button>
+                            <button disabled=locked class=button on:click=move |_| w.renaming.set(Some((own.get_value(), own.get_value())))>"Rename"</button>
                             <button disabled=locked class=button on:click=move |_| w.run("back_up_world", json!({ "worldName": own.get_value() }), "Backing up...",
-                                format!("Backed up \"{}\".", own.get_value()))>"BACK UP"</button>
-                            <button class=button disabled=move || w.busy.with(Option::is_some) on:click=move |_| files_path.set(Some(own.get_value()))>"EDIT FILES"</button>
-                            {w.twice(format!("delete {}", own.get_value()), "DELETE", "CONFIRM DELETE", locked, move || {
+                                format!("Backed up \"{}\".", own.get_value()))>"Back up"</button>
+                            <button class=button disabled=move || w.busy.with(Option::is_some) on:click=move |_| files_path.set(Some(own.get_value()))>"Edit files"</button>
+                            {w.twice(format!("delete {}", own.get_value()), "Delete", "Confirm delete", locked, move || {
                                 w.run("delete_world", json!({ "worldName": own.get_value() }), "Deleting...",
                                     format!("\"{}\" has been permanently deleted.", own.get_value()))
                             })}
@@ -221,8 +221,8 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                             prop:value=move || w.renaming.with(|r| r.as_ref().map(|r| r.1.clone()).unwrap_or_default())
                             on:input=move |e| w.renaming.update(|r| if let Some(r) = r { r.1 = event_target_value(&e) })
                             on:keydown=move |e| if e.key() == "Enter" { rename() } />
-                        <button disabled=locked class=button on:click=move |_| rename()>"SAVE NAME"</button>
-                        <button class=button on:click=move |_| w.renaming.set(None)>"CANCEL"</button>
+                        <button disabled=locked class=button on:click=move |_| rename()>"Save name"</button>
+                        <button class=button on:click=move |_| w.renaming.set(None)>"Cancel"</button>
                     </div>
                 })}
             </div>
@@ -240,10 +240,10 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                     <div class="text-text-primary">{world.get_value()}</div>
                     <div class="text-text-muted text-xs">{String::from(created)}" · "{world_size(backup["size"].as_f64().unwrap_or(0.0))}</div>
                 </div>
-                {w.twice(format!("restore {} {}", world.get_value(), id.get_value()), "RESTORE", "REPLACE THE CURRENT WORLD?", locked, move || {
+                {w.twice(format!("restore {} {}", world.get_value(), id.get_value()), "Restore", "Replace the current world?", locked, move || {
                     w.run("restore_world_backup", args(), "Restoring...", format!("Restored \"{}\".", world.get_value()))
                 })}
-                {w.twice(format!("remove {} {}", world.get_value(), id.get_value()), "DELETE", "CONFIRM DELETE",
+                {w.twice(format!("remove {} {}", world.get_value(), id.get_value()), "Delete", "Confirm delete",
                     Signal::derive(move || w.busy.with(Option::is_some)), move || {
                     w.run("delete_world_backup", args(), "Deleting backup...", "Backup deleted.".to_string())
                 })}
@@ -282,7 +282,7 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                             prop:value=move || new_name.get() on:input=move |e| new_name.set(event_target_value(&e)) />
                         <input type="text" placeholder="Seed (optional)" class=input
                             prop:value=move || seed.get() on:input=move |e| seed.set(event_target_value(&e)) />
-                        <button on:click=create disabled=locked class="btn-primary text-xs px-4 py-2 press disabled:opacity-50">"CREATE"</button>
+                        <button on:click=create disabled=locked class="btn-primary text-xs px-4 py-2 press disabled:opacity-50">"Create"</button>
                     </div>
                     <p class="text-xs text-text-muted font-mono mt-2">"The server switches to the new world and generates it on its next start."</p>
                 </div>
@@ -308,7 +308,7 @@ pub fn WorldManager(server_name: String) -> impl IntoView {
                         style="height: 85vh; max-height: 85vh">
                         <div class="flex items-center justify-between border-b border-border bg-background-secondary px-4 py-3 flex-shrink-0">
                             <div class="text-sm font-mono text-text-secondary">"World Files: "{path.clone()}</div>
-                            <button on:click=move |_| files_path.set(None) class="btn-secondary text-xs px-3 py-1 press">"CLOSE"</button>
+                            <button on:click=move |_| files_path.set(None) class="btn-secondary text-xs px-3 py-1 press">"Close"</button>
                         </div>
                         <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
                             <FileEditor server_name=w.server.get_value() initial_path=path />

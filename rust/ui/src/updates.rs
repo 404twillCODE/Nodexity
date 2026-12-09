@@ -43,7 +43,7 @@ pub fn NotesDialog(title: &'static str, notes: Vec<PatchNote>, on_close: Callbac
                     }).collect_view()}
                 </div>
                 <div class="flex justify-end mt-3">
-                    <button class="btn-primary" on:click=move |_| on_close.run(())>"CLOSE"</button>
+                    <button class="btn-primary" on:click=move |_| on_close.run(())>"Close"</button>
                 </div>
             </div>
         </div>
@@ -82,12 +82,12 @@ fn UpdateDialog(version: String, can_install: bool, on_close: Callback<()>) -> i
                 </div>
                 {move || (!error.get().is_empty()).then(|| view! { <div class="text-xs text-red-400 font-mono mb-4">{error.get()}</div> })}
                 <div class="flex justify-end gap-3">
-                    <button class="btn-secondary" on:click=move |_| on_close.run(()) disabled=move || busy.get()>"LATER"</button>
+                    <button class="btn-secondary" on:click=move |_| on_close.run(()) disabled=move || busy.get()>"Later"</button>
                     {move || (!error.get().is_empty()).then(|| view! {
-                        <button class="btn-secondary" on:click=move |_| api::send("open_download_page", json!({}))>"DOWNLOAD PAGE"</button>
+                        <button class="btn-secondary" on:click=move |_| api::send("open_download_page", json!({}))>"Download page"</button>
                     })}
                     <button class="btn-primary" on:click=update disabled=move || busy.get()>
-                        {move || if busy.get() { "UPDATING…" } else if can_install { "UPDATE NOW" } else { "OPEN PAGE" }}
+                        {move || if busy.get() { "Updating…" } else if can_install { "Update now" } else { "Open page" }}
                     </button>
                 </div>
             </div>
@@ -175,8 +175,8 @@ pub fn AboutUpdates() -> impl IntoView {
     view! {
         <div class="mb-6">
             <div class="flex items-center gap-3">
-                <button class="btn-secondary" on:click=move |_| open.set(true)>"PATCH NOTES"</button>
-                <button class="btn-secondary" on:click=check>"CHECK FOR UPDATES"</button>
+                <button class="btn-secondary" on:click=move |_| open.set(true)>"Patch notes"</button>
+                <button class="btn-secondary" on:click=check>"Check for updates"</button>
                 <span class="text-xs text-text-muted font-mono">{move || status.get()}</span>
             </div>
             {move || open.get().then(|| view! {

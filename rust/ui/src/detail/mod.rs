@@ -59,14 +59,14 @@ pub(crate) struct Detail {
     running: Memo<bool>,
     tab: RwSignal<Tab>,
     console: console::Console,
+    story: Memo<crate::layout::Story>,
     usage: RwSignal<Option<Usage>>,
     /// (time, processor, memory in MB)
     usage_history: RwSignal<Vec<(f64, f64, f64)>>,
     /// (online, most allowed)
     players: RwSignal<Option<(f64, f64)>>,
-    /// (time, players online)
-    player_history: RwSignal<Vec<(f64, f64)>>,
     local_address: RwSignal<Option<String>>,
+    cores: RwSignal<Option<u64>>,
     range: RwSignal<usize>,
     ram: RwSignal<f64>,
     saving_ram: RwSignal<bool>,
@@ -128,7 +128,6 @@ fn watch_activity(d: Detail) {
     Effect::new(move |_| {
         d.running.track();
         d.usage_history.set(Vec::new());
-        d.player_history.set(Vec::new());
     });
 
     let usage_timer = poll_timer();
@@ -169,6 +168,10 @@ fn watch_activity(d: Detail) {
             if round.try_get_value() != Some(this) {
                 return;
             }
+            let cores = info.as_ref().ok().and_then(|i| i["cpu"]["cores"].as_u64());
+            if d.cores.try_get_untracked().is_some_and(|old| old != cores) {
+                d.cores.set(cores);
+            }
             let address = info.ok().and_then(|i| i["localAddress"].as_str().filter(|a| !a.is_empty()).map(str::to_string));
             if d.local_address.try_get_untracked().is_some_and(|old| old != address) {
                 d.local_address.set(address);
@@ -177,7 +180,6 @@ fn watch_activity(d: Detail) {
                 Some(p) if p["success"] == true && p["online"].is_number() => {
                     let online = p["online"].as_f64().unwrap_or(0.0);
                     d.players.try_set(Some((online, p["max"].as_f64().unwrap_or(0.0))));
-                    d.player_history.try_update(|h| push_capped(h, (js_sys::Date::now(), online)));
                 }
                 Some(_) => {}
                 None => {
@@ -195,7 +197,6 @@ fn Header(d: Detail) -> impl IntoView {
     let restarting = RwSignal::new(false);
     let confirm_kill = RwSignal::new(false);
     let status = Memo::new(move |_| d.with_server(|s| s.status.clone()));
-    let ram = move || d.with_server(|s| s.ram_gb).filter(|g| *g > 0.0);
     let ram_to_use = move || d.server.with_untracked(|s| s.as_ref().and_then(|s| s.ram_gb)).filter(|g| *g > 0.0).unwrap_or(4.0);
 
     let run = move |command: &'static str, ram_gb: Option<f64>, title: &'static str, fallback: &'static str, done: Option<RwSignal<bool>>| {
@@ -243,18 +244,18 @@ fn Header(d: Detail) -> impl IntoView {
             _ => "Stopped",
         };
         let version = d.with_server(|s| s.version.clone());
-        let memory = ram().map(|gb| format!(" · {gb} GB")).unwrap_or_default();
-        format!("{state} · Minecraft {version}{memory}")
+        format!("{state} · Minecraft {version}")
     };
 
     view! {
-        <header class="banner" class:is-small=move || d.tab.get() != Tab::Dashboard>
-            <button type="button" class="banner-icon" aria-label="Change server icon" title="Change icon" on:click=move |_| picking.set(true)>
-                <ServerIcon server=server />
-                <span aria-hidden="true">"✎"</span>
-            </button>
+        <header class="banner">
             <div class="banner-text">
-                <p class=move || format!("banner-state is-{}", status.get().to_lowercase())>{line}</p>
+                <p class=move || format!("banner-state is-{}", status.get().to_lowercase())>
+                    <button type="button" class="banner-icon" aria-label="Change server icon" title="Change icon" on:click=move |_| picking.set(true)>
+                        <ServerIcon server=server />
+                    </button>
+                    <i></i>{line}
+                </p>
                 <h1>{move || d.server_name()}</h1>
                 <div class="banner-actions">
                     {move || match status.get().as_str() {
@@ -310,9 +311,8 @@ fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
     });
 
     view! {
-        <div class="app-server-detail" class:is-stopped=move || d.with_server(|s| s.status == "STOPPED")>
-            <Header d=d />
-            <div class="server-tabs">
+        <div class="app-server-detail" class:is-stopped=move || d.with_server(|s| s.status == "STOPPED") class:is-small=move || d.tab.get() != Tab::Dashboard>
+            <div class="server-tabs -webkit-app-region-drag">
                 {move || TABS.into_iter()
                     .filter(|(tab, _)| !(*tab == Tab::Plugins && supports_plugins.get() == Some(false)
                         || *tab == Tab::Mods && supports_mods.get() == Some(false)))
@@ -321,11 +321,12 @@ fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
                     })
                     .collect_view()}
             </div>
-            <div class="flex-1 min-h-0 overflow-hidden min-w-0 flex flex-col">
+            <Header d=d />
+            <div class="tab-host flex-1 min-h-0 overflow-hidden min-w-0 flex flex-col">
                 {move || {
                     let tab = d.tab.get();
                     let server_name = d.name.get_value();
-                    match tab {
+                    let content = match tab {
                         Tab::Dashboard => view! { <overview::Overview d=d /> }.into_any(),
                         Tab::Console => view! { <console::ConsoleTab d=d /> }.into_any(),
                         Tab::Settings => view! { <advanced::Advanced d=d on_back=on_back /> }.into_any(),
@@ -337,7 +338,9 @@ fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
                             let version = d.server.with_untracked(|s| s.as_ref().map(|s| s.version.clone()).unwrap_or_default());
                             view! { <properties::ServerPropertiesEditor server_name=server_name version=version /> }.into_any()
                         }
-                    }
+                    };
+                    let class = if tab == Tab::Dashboard { "tab-view is-overview" } else { "tab-view is-card" };
+                    view! { <div class=class>{content}</div> }
                 }}
             </div>
         </div>
@@ -350,17 +353,19 @@ pub fn ServerDetail(server_name: String, on_back: Callback<()>) -> impl IntoView
     let name = StoredValue::new(server_name);
     let server = Memo::new(move |_| name.with_value(|n| app.servers.with(|all| all.iter().find(|s| s.id == *n).cloned())));
     let tab = RwSignal::new(Tab::Dashboard);
+    let console = console::use_console(name, tab);
     let d = Detail {
         name,
         server,
         running: Memo::new(move |_| server.with(|s| s.as_ref().is_some_and(|s| s.status == "RUNNING"))),
         tab,
-        console: console::use_console(name, tab),
+        console,
+        story: Memo::new(move |_| console.story()),
         usage: RwSignal::new(None),
         usage_history: RwSignal::new(Vec::new()),
         players: RwSignal::new(None),
-        player_history: RwSignal::new(Vec::new()),
         local_address: RwSignal::new(None),
+        cores: RwSignal::new(None),
         range: RwSignal::new(0),
         ram: RwSignal::new(4.0),
         saving_ram: RwSignal::new(false),

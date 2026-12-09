@@ -301,7 +301,7 @@ pub fn ServerPropertiesEditor(server_name: String, version: String) -> impl Into
                             <button on:click=move |_| save() disabled=move || saving.get() || invalid.get()
                                 title=move || if invalid.get() { "Fix the values marked in red first" } else { "" }
                                 class="btn-primary disabled:opacity-50 press">
-                                {move || if saving.get() { "SAVING..." } else { "SAVE CHANGES" }}
+                                {move || if saving.get() { "Saving..." } else { "Save changes" }}
                             </button>
                         })}
                     </div>

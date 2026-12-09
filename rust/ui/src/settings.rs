@@ -374,7 +374,7 @@ fn Developer() -> impl IntoView {
                                 "Reset first time setup to show the setup screen again on next launch."
                             </p>
                             <button on:click=reset class="btn-secondary press">
-                                {move || if confirm_reset.get() { "CONFIRM RESET SETUP" } else { "RESET SETUP" }}
+                                {move || if confirm_reset.get() { "Confirm reset setup" } else { "Reset setup" }}
                             </button>
                         </div>
                         <div>
@@ -401,6 +401,11 @@ fn About() -> impl IntoView {
                 {concat!("Nodexity is a local first Minecraft server manager. Version ", env!("CARGO_PKG_VERSION"), ".")}
             </p>
             <AboutUpdates />
+            <div class="about-links">
+                <a class="btn-secondary" href="https://discord.gg/rFJeUQ6CbE">"Join our Discord"</a>
+                <a class="btn-secondary" href="https://nodexity.com/donate">"Donate"</a>
+                <a class="btn-secondary" href="https://modrinth.com">"Modrinth"</a>
+            </div>
             <h3 class="text-sm font-semibold text-text-primary font-mono uppercase tracking-wider mb-3">
                 "Third-party licenses"
             </h3>

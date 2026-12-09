@@ -528,7 +528,7 @@ pub(crate) fn ConsoleTab(d: Detail) -> impl IntoView {
                             })}
                         </div>
                         <button type="submit" disabled=cannot_send class="btn-primary disabled:opacity-50 disabled:cursor-not-allowed px-6 py-3"
-                            class:press=move || !cannot_send()>"SEND"</button>
+                            class:press=move || !cannot_send()>"Send"</button>
                     </div>
                     <div class="flex items-center justify-between flex-wrap gap-2">
                         <div class="flex items-center gap-4 text-xs text-text-muted font-mono">
