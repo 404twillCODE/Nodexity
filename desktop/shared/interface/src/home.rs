@@ -65,7 +65,7 @@ pub fn HomeView(page: RwSignal<Page>) -> impl IntoView {
             stat.try_set(match n { Some(0) => "No servers yet".into(), Some(n) => plural(n, "server", "servers"), None => "Ready".into() });
         });
         cards.push(card(page, Page::Ark, "ark", "ember", "ARK servers",
-            "Survival Evolved and Ascended, with backups, mods and a live console.", stat.into(), "M4 18c2-6 6-9 11-9 2 0 4 1 5 3-2 0-3 1-4 2l-2 4M9 13l-1-3M6 18v2M15 17v3"));
+            "Survival Evolved and Ascended, with backups, mods and a live console.", stat.into(), crate::ark::ICON));
     }
     let recent = Memo::new(move |_| app.servers.with(|all| {
         let mut v: Vec<_> = all.iter().cloned().collect();

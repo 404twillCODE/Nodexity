@@ -13,7 +13,7 @@ fn icon(page: &Page) -> AnyView {
         #[cfg(feature = "launcher")]
         Page::Launcher => "M8 5v14l11-7z",
         #[cfg(feature = "ark")]
-        Page::Ark => "M4 18c2-6 6-9 11-9 2 0 4 1 5 3-2 0-3 1-4 2l-2 4M9 13l-1-3M6 18v2M15 17v3",
+        Page::Ark => crate::ark::ICON,
         _ => "M13 3L5 14h6l-1 7 8-11h-6l1-7z",
     };
     view! { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d=path /></svg> }.into_any()

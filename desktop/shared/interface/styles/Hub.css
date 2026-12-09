@@ -79,5 +79,4 @@
 @keyframes fade-in-b { from { opacity: 0; } to { opacity: 1; } }
 .tab-view.is-card[data-flip="1"] { animation-name: swing-in-b; }
 .app-server-detail > .tab-host > .tab-view.is-overview[data-flip="1"] { animation-name: fade-in-b; }
-.app-server-detail > .tab-host > .tab-view:has(.fixed.inset-0)[data-flip="1"] { animation-name: fade-in-b; }
 .app-server-start-error.is-calm { border-color: #5ee08a40; background: #5ee08a0d; color: #cfe9d6; }

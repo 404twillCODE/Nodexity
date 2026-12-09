@@ -556,7 +556,7 @@
 .tab-drag { flex: 1; align-self: stretch; min-width: 20px; }
 
 /* A window opened from inside a tab covers the whole page, header and tabs included. */
-.app-server-detail > .tab-host > .tab-view:has(.fixed.inset-0) { position: relative; z-index: 60; overflow: visible; animation: fade-in .32s ease backwards; }
+.app-server-detail > .tab-host > .tab-view:has(.fixed.inset-0) { position: relative; z-index: 60; overflow: visible; animation: none; }
 
 .app-server-detail .banner { padding-top: 14px; }
 .nodexity-app .banner h1 .title-button { display: flex; align-items: center; gap: .22em; max-width: 100%; font: inherit; letter-spacing: inherit; color: inherit; text-shadow: inherit; text-align: left; }
