@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 
+// Colours follow the app's Redesign.css: a dark night ink, one green accent, glass panels.
 const config: Config = {
   content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
@@ -10,21 +11,21 @@ const config: Config = {
     extend: {
       colors: {
         background: {
-          DEFAULT: "#0a0a0a",
-          secondary: "#111111",
+          DEFAULT: "#0b0d11",
+          secondary: "#12151a",
         },
         accent: {
-          DEFAULT: "#2EF2A2",
-          hover: "#26D98F",
+          DEFAULT: "#5ee08a",
+          hover: "#75e89d",
         },
         text: {
-          primary: "#ffffff",
-          secondary: "#a0a0a0",
-          muted: "#666666",
+          primary: "#eef2f5",
+          secondary: "#a7b0bc",
+          muted: "#78828f",
         },
         border: {
-          DEFAULT: "#1a1a1a",
-          hover: "#2a2a2a",
+          DEFAULT: "#ffffff17",
+          hover: "#ffffff33",
         },
         minecraft: {
           stone: "#8B8B8B",
@@ -34,7 +35,12 @@ const config: Config = {
         },
       },
       fontFamily: {
+        // One typeface, like the app. Code and console text stay readable in Inter too.
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        mono: ["var(--font-inter)", "system-ui", "sans-serif"],
+      },
+      borderRadius: {
+        pill: "999px",
       },
     },
   },

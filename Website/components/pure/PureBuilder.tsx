@@ -210,7 +210,7 @@ export default function PureBuilder() {
 
       <div className="section-content mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-10 space-y-4">
-          <p className="font-mono text-xs uppercase tracking-[0.34em] text-accent/80">
+          <p className="font-mono text-xs tracking-[0.34em] text-accent/80">
             Pure FPS Configurator
           </p>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -224,13 +224,13 @@ export default function PureBuilder() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 font-mono text-xs uppercase tracking-[0.22em] text-accent">
+              <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 font-mono text-xs tracking-[0.22em] text-accent">
                 Modrinth only
               </span>
-              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs uppercase tracking-[0.22em] text-text-secondary">
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs tracking-[0.22em] text-text-secondary">
                 Fabric only
               </span>
-              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs uppercase tracking-[0.22em] text-text-secondary">
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs tracking-[0.22em] text-text-secondary">
                 Downloadable config flow
               </span>
             </div>
@@ -249,12 +249,12 @@ export default function PureBuilder() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
+                    <p className="font-mono text-xs tracking-[0.26em] text-accent/80">
                       Step 01
                     </p>
                     <h3 className="mt-2 text-xl font-semibold text-white">Minecraft Version</h3>
                   </div>
-                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-text-secondary">
+                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs tracking-[0.24em] text-text-secondary">
                     Multi-version ready
                   </div>
                 </div>
@@ -273,7 +273,7 @@ export default function PureBuilder() {
                             : "border-white/10 bg-white/[0.03] text-text-secondary hover:border-accent/25 hover:bg-accent/[0.05] hover:text-white"
                         }`}
                       >
-                        <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
+                        <p className="font-mono text-[11px] tracking-[0.24em] text-text-muted">
                           Version
                         </p>
                         <p className="mt-2 text-lg font-semibold">{version}</p>
@@ -293,7 +293,7 @@ export default function PureBuilder() {
             >
               <div className="space-y-4">
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
+                  <p className="font-mono text-xs tracking-[0.26em] text-accent/80">
                     Step 02
                   </p>
                   <h3 className="mt-2 text-xl font-semibold text-white">Profile</h3>
@@ -316,7 +316,7 @@ export default function PureBuilder() {
                             : "border-white/10 bg-white/[0.03] hover:border-accent/25 hover:bg-accent/[0.04]"
                         }`}
                       >
-                        <p className="font-mono text-xs uppercase tracking-[0.24em] text-text-muted">
+                        <p className="font-mono text-xs tracking-[0.24em] text-text-muted">
                           {profile.tagline}
                         </p>
                         <p className="mt-3 text-xl font-semibold text-white">{profile.name}</p>
@@ -337,7 +337,7 @@ export default function PureBuilder() {
             >
               <div className="space-y-4">
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
+                  <p className="font-mono text-xs tracking-[0.26em] text-accent/80">
                     Step 03
                   </p>
                   <h3 className="mt-2 text-xl font-semibold text-white">Performance Preset</h3>
@@ -361,7 +361,7 @@ export default function PureBuilder() {
                             : "border-white/10 bg-white/[0.03] hover:border-accent/25 hover:bg-accent/[0.04]"
                         }`}
                       >
-                        <p className="font-mono text-xs uppercase tracking-[0.24em] text-accent/80">
+                        <p className="font-mono text-xs tracking-[0.24em] text-accent/80">
                           {preset.name}
                         </p>
                         <p className="mt-3 text-sm text-text-secondary">{preset.description}</p>
@@ -382,7 +382,7 @@ export default function PureBuilder() {
               <div className="space-y-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
+                    <p className="font-mono text-xs tracking-[0.26em] text-accent/80">
                       Step 04
                     </p>
                     <h3 className="mt-2 text-xl font-semibold text-white">Custom Toggles</h3>
@@ -391,7 +391,7 @@ export default function PureBuilder() {
                       the pack export stores your exact choices in a clean JSON config.
                     </p>
                   </div>
-                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-text-secondary">
+                  <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs tracking-[0.24em] text-text-secondary">
                     {enabledToggleDefinitions.length} toggles enabled
                   </div>
                 </div>
@@ -468,7 +468,7 @@ export default function PureBuilder() {
             >
               <div className="space-y-5">
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-[0.26em] text-accent/80">
+                  <p className="font-mono text-xs tracking-[0.26em] text-accent/80">
                     Step 05
                   </p>
                   <h3 className="mt-2 text-xl font-semibold text-white">Suggest for my PC</h3>
@@ -496,7 +496,7 @@ export default function PureBuilder() {
                         <div className="flex items-center justify-between gap-3">
                           <p className="text-lg font-semibold text-white">{suggestion.name}</p>
                           {isApplied ? (
-                            <span className="rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.24em] text-accent">
+                            <span className="rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 font-mono text-[11px] tracking-[0.24em] text-accent">
                               Applied
                             </span>
                           ) : null}
@@ -523,7 +523,7 @@ export default function PureBuilder() {
                       </div>
 
                       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                        <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
+                        <p className="font-mono text-[11px] tracking-[0.24em] text-text-muted">
                           Suggested builder state
                         </p>
                         <div className="mt-3 space-y-2 text-sm text-text-secondary">

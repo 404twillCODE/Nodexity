@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <radialGradient id="crater" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd27a"/>
+      <stop offset="0.45" stop-color="#ff6a2a"/>
+      <stop offset="1" stop-color="#ff6a2a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="smoke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1830" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#2a1830" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- distant ridges -->
+  <path d="M0 360 L120 300 L260 340 L380 270 L520 330 L640 290 L780 350 L900 300 L1040 345 L1180 280 L1320 335 L1460 290 L1600 330 L1600 600 L0 600 Z" fill="#3b2a4a"/>
+  <!-- main volcano -->
+  <path d="M430 600 L700 190 Q740 150 780 190 L1010 600 Z" fill="#2b1d37"/>
+  <path d="M720 180 Q760 140 800 180 L840 220 L720 220 Z" fill="#1c1226"/>
+  <ellipse cx="760" cy="185" rx="58" ry="16" fill="url(#crater)"/>
+  <ellipse cx="760" cy="182" rx="34" ry="8" fill="#ffb347"/>
+  <!-- lava trails -->
+  <path d="M752 196 L735 260 L748 320 L730 380" stroke="#ff7a2e" stroke-width="5" fill="none" opacity="0.8"/>
+  <path d="M770 198 L792 250 L778 300" stroke="#ffa04a" stroke-width="4" fill="none" opacity="0.7"/>
+  <!-- smoke -->
+  <path d="M700 170 Q640 120 690 60 Q740 10 700 -40 L820 -40 Q780 10 830 70 Q880 120 820 170 Z" fill="url(#smoke)"/>
+  <path d="M220 340 Q300 280 260 210 Q210 150 300 90 L380 90 Q320 150 360 220 Q400 300 320 340 Z" fill="url(#smoke)" opacity="0.6"/>
+  <!-- second, smaller peak -->
+  <path d="M1080 600 L1240 310 Q1270 285 1300 310 L1420 600 Z" fill="#33243f"/>
+</svg>

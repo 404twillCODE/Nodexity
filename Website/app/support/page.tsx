@@ -1,42 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import Reveal from "@/components/Reveal";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Support",
-  description: "Get help and join the Nodexity community on Discord.",
+  description: "Get help with the Nodexity Server Manager: the FAQ, GitHub issues and Discord.",
 };
-
-const DISCORD_URL = "https://discord.gg/rFJeUQ6CbE";
 
 export default function SupportPage() {
   return (
-    <section className="full-width-section relative min-h-[50vh]">
-      <div className="section-content mx-auto max-w-xl px-4 py-24 text-center sm:px-6 lg:py-32">
-        <h1 className="font-mono text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl">
-          SUPPORT
-        </h1>
-        <p className="mt-4 text-text-secondary">
-          Get help, ask questions, and join the community on Discord. No extra accounts—just use
-          Discord.
-        </p>
-        <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
-          <a
-            href={DISCORD_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary inline-flex items-center justify-center"
-          >
-            <span className="relative z-20 font-mono">JOIN DISCORD</span>
-          </a>
-          <Link href="/faq" className="btn-secondary inline-flex items-center justify-center">
-            <span className="relative z-20 font-mono">FAQ</span>
-          </Link>
-        </div>
-        <p className="mt-8 text-sm text-text-muted">
-          <Link href="/" className="text-accent hover:underline">
-            ← Back home
-          </Link>
-        </p>
+    <div className="mx-auto w-full max-w-4xl px-6 pb-28 pt-16">
+      <Reveal variant="rise">
+        <h1 className="text-5xl font-extrabold tracking-[-0.045em] text-white sm:text-7xl">Support</h1>
+        <p className="mt-4 text-xl text-text-secondary">Start with the FAQ. If that does not help, tell us.</p>
+      </Reveal>
+      <div className="mt-12 grid gap-4 sm:grid-cols-3">
+        <Reveal variant="slide"><Link href="/faq" className="system-card block h-full p-6"><h2 className="font-extrabold text-white">FAQ</h2><p className="mt-2 text-sm text-text-secondary">Short answers to common questions.</p></Link></Reveal>
+        <Reveal variant="unfold" delay={100}><a href="https://github.com/404twillCODE/Nodexity/issues/new/choose" className="system-card block h-full p-6"><h2 className="font-extrabold text-white">Report a problem</h2><p className="mt-2 text-sm text-text-secondary">On GitHub. Say your system and the version.</p></a></Reveal>
+        <Reveal variant="rise" delay={200}><a href="https://discord.gg/rFJeUQ6CbE" className="system-card block h-full p-6"><h2 className="font-extrabold text-white">Discord</h2><p className="mt-2 text-sm text-text-secondary">Questions and feedback.</p></a></Reveal>
       </div>
-    </section>
+    </div>
   );
 }

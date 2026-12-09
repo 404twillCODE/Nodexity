@@ -13,8 +13,6 @@ const bootLines: BootLine[] = [
   { text: "> Initializing modules...", delay: 500 },
   { text: "> Server Manager... OK", delay: 1100 },
   { text: "> Launcher... Planned", delay: 1700 },
-  { text: "> Recycle Hosting... Planned", delay: 2300 },
-  { text: "> Premium Hosting... Planned", delay: 2900 },
   { text: "System ready.", delay: 3500 },
 ];
 
@@ -160,7 +158,7 @@ export default function BootSequence({ onComplete }: BootSequenceProps) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 1.2 }}
-                  className="terminal-skip mt-4 text-[10px] uppercase tracking-wider"
+                  className="terminal-skip mt-4 text-[10px]"
                 >
                   Press any key or click to skip
                 </motion.div>

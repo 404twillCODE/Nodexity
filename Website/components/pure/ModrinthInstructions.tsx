@@ -19,7 +19,7 @@ export default function ModrinthInstructions() {
           <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" />
           <div className="grid gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-center">
             <div className="space-y-4">
-              <p className="font-mono text-xs uppercase tracking-[0.32em] text-accent/80">
+              <p className="font-mono text-xs tracking-[0.32em] text-accent/80">
                 Modrinth Import
               </p>
               <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">

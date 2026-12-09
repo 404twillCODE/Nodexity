@@ -35,7 +35,7 @@ export function SystemMetadata() {
   }, []);
 
   return (
-    <span className="font-mono text-[9px] uppercase tracking-wider text-text-muted">
+    <span className="font-mono text-[9px] text-text-muted">
       UPTIME: {uptime}
     </span>
   );

@@ -4,6 +4,9 @@ import "./globals.css";
 import { SystemTopBar, SystemFooter } from "@/components/SystemFrame";
 import { WebsiteSettingsProvider } from "@/components/WebsiteSettingsProvider";
 import { BootCompleteProvider } from "@/components/BootCompleteContext";
+import Scene from "@/components/Scene";
+import MotionFx from "@/components/MotionFx";
+import PageIntro from "@/components/PageIntro";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -13,7 +16,7 @@ const inter = Inter({
 
 const SITE_URL = "https://nodexity.com";
 const SITE_DESCRIPTION =
-  "A local-first Minecraft server stack — desktop app, launcher, and hosting. Your worlds and data stay on your machine.";
+  "A local-first Minecraft toolkit: the Server Manager, a launcher and an ARK server manager. Your worlds and data stay on your machine.";
 
 export const metadata: Metadata = {
   title: {
@@ -35,6 +38,13 @@ export const metadata: Metadata = {
     title: "Nodexity",
     description: SITE_DESCRIPTION,
   },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-256.png", type: "image/png", sizes: "256x256" },
+    ],
+    apple: "/icon-256.png",
+  },
 };
 
 export default function RootLayout({
@@ -48,16 +58,18 @@ export default function RootLayout({
         {/* Skip-to-content link for keyboard / screen-reader users */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-accent focus:px-4 focus:py-2 focus:font-mono focus:text-sm focus:text-background focus:outline-none"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:rounded-pill focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:text-background focus:outline-none"
         >
           Skip to content
         </a>
+        <Scene />
+        <MotionFx />
         <WebsiteSettingsProvider>
           <BootCompleteProvider>
             <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
               <SystemTopBar />
-              <main id="main-content" className="relative z-10 flex-1">
-                {children}
+              <main id="main-content" className="relative z-10 flex flex-1 flex-col">
+                  <PageIntro>{children}</PageIntro>
               </main>
               <SystemFooter />
             </div>

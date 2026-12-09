@@ -75,7 +75,7 @@ export default function UpdatePackModal({ open, onClose, onApplyConfig }: Update
             <div className="relative space-y-6 p-6 sm:p-8">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
-                  <p className="font-mono text-xs uppercase tracking-[0.32em] text-accent/80">
+                  <p className="font-mono text-xs tracking-[0.32em] text-accent/80">
                     Nodexity Builder Flow
                   </p>
                   <h2
@@ -92,7 +92,7 @@ export default function UpdatePackModal({ open, onClose, onApplyConfig }: Update
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs uppercase tracking-[0.24em] text-text-secondary transition hover:border-accent/40 hover:text-white"
+                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs tracking-[0.24em] text-text-secondary transition hover:border-accent/40 hover:text-white"
                 >
                   Close
                 </button>
@@ -133,7 +133,7 @@ export default function UpdatePackModal({ open, onClose, onApplyConfig }: Update
                   </div>
 
                   <div className="relative space-y-2">
-                    <div className="inline-flex rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-accent">
+                    <div className="inline-flex rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs tracking-[0.24em] text-accent">
                       JSON only
                     </div>
                     <p className="text-xs text-text-muted">

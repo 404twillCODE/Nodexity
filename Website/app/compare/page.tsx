@@ -101,22 +101,10 @@ const ROWS: { label: string; key: string; values: Record<string, CellValue> }[] 
     },
   },
   {
-    label: "Hosting integration",
-    key: "hosting",
-    values: {
-      nodexity: "planned",
-      pterodactyl: "yes",
-      mineos: "no",
-      amp: "yes",
-      mcmyadmin: "no",
-      crafty: "no",
-    },
-  },
-  {
     label: "Launcher integration",
     key: "launcher",
     values: {
-      nodexity: "planned",
+      nodexity: "in development",
       pterodactyl: "no",
       mineos: "no",
       amp: "no",
@@ -158,7 +146,7 @@ function Cell({ value, highlight }: { value: CellValue; highlight?: boolean }) {
       )}
       {isNo && <span className="font-mono text-text-muted">—</span>}
       {isPlanned && (
-        <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-amber-400/90">
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-amber-400/90">
           Planned
         </span>
       )}
@@ -264,7 +252,7 @@ export default function ComparePage() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="w-48 border border-border bg-background-secondary px-4 py-3 text-left font-mono text-xs uppercase tracking-wider text-text-muted">
+                <th className="w-48 border border-border bg-background-secondary px-4 py-3 text-left font-mono text-xs text-text-muted">
                   Feature
                 </th>
                 {TOOLS.map((tool) => (
@@ -308,7 +296,7 @@ export default function ComparePage() {
         transition={{ delay: 0.2, type: "spring", stiffness: 100, damping: 25 }}
         className="mt-12 flex flex-wrap gap-4"
       >
-        <Link href="/software" className="btn-primary">
+        <Link href="/download" className="btn-primary">
           <span className="relative z-20 font-mono">LEARN ABOUT NODEXITY</span>
         </Link>
         <Link href="/" className="btn-secondary">

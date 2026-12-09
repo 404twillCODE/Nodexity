@@ -51,7 +51,7 @@ export default function BuildSummaryCard({
         <div className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" />
         <div className="relative space-y-6 p-6">
           <div className="space-y-3">
-            <div className="inline-flex rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.28em] text-accent">
+            <div className="inline-flex rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-[11px] tracking-[0.28em] text-accent">
               Builder Summary
             </div>
             <div className="space-y-2">
@@ -71,7 +71,7 @@ export default function BuildSummaryCard({
                 key={item.label}
                 className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
               >
-                <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
+                <p className="font-mono text-[11px] tracking-[0.24em] text-text-muted">
                   {item.label}
                 </p>
                 <p className="mt-2 text-sm font-semibold text-white">{item.value}</p>
@@ -82,14 +82,14 @@ export default function BuildSummaryCard({
           <div className="rounded-2xl border border-white/10 bg-black/25 p-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
+                <p className="font-mono text-[11px] tracking-[0.24em] text-text-muted">
                   Enabled Toggles
                 </p>
                 <p className="mt-1 text-3xl font-semibold tracking-tight text-white">
                   {selectedToggles.length}
                 </p>
               </div>
-              <div className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-accent">
+              <div className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 font-mono text-xs tracking-[0.24em] text-accent">
                 {isPackGenerated ? "Config exported" : "Awaiting export"}
               </div>
             </div>

@@ -1,48 +1,36 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Reveal from "@/components/Reveal";
 
 export const metadata: Metadata = {
   title: "Terms",
-  description: "Nodexity terms of use — pre-release software provided as-is.",
+  description: "Terms for using the Nodexity early-access software and website.",
 };
 
 export default function TermsPage() {
   return (
-    <section className="full-width-section relative">
-      <div className="section-content mx-auto w-full max-w-4xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
-        <div className="mb-10">
-          <h1 className="font-mono text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl">
-            TERMS
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-text-secondary sm:text-lg">
-            These pre-release terms describe how the project can be used while Nodexity is still in
-            development.
-          </p>
-        </div>
-        <div className="space-y-6 border-t border-border pt-8 text-sm text-text-secondary sm:text-base">
-          <div>
-            <span className="text-text-primary">Pre-release software:</span> Features may change or
-            break without notice.
-          </div>
-          <div>
-            <span className="text-text-primary">Use at your own risk:</span> Always back up worlds
-            and configs.
-          </div>
-          <div>
-            <span className="text-text-primary">No warranty:</span> The software is provided as-is.
-          </div>
-          <div>
-            <span className="text-text-primary">Feedback:</span> By posting feedback, you allow us
-            to use it to improve Nodexity.
-          </div>
-          <div className="text-text-muted">Full terms will be published before public launch.</div>
-        </div>
-        <div className="mt-10 flex flex-wrap gap-4">
-          <Link href="/" className="btn-secondary">
-            <span className="relative z-20 font-mono">BACK HOME</span>
-          </Link>
-        </div>
+    <div className="mx-auto w-full max-w-3xl px-6 pb-28 pt-16">
+      <Reveal variant="rise">
+        <h1 className="text-5xl font-extrabold tracking-[-0.045em] text-white sm:text-6xl">Terms</h1>
+        <p className="mt-4 text-xl leading-relaxed text-text-secondary">The short version while Nodexity is in early access.</p>
+      </Reveal>
+      <div className="mt-12 space-y-4">
+        {[
+          ["Early access", "Features may change or break without notice."],
+          ["Back up", "Keep copies of your worlds and configuration files."],
+          ["As it is", "The software is provided without warranty."],
+          ["Licences", "The app is AGPL-3.0. This website is MIT. See the repository."],
+        ].map(([h, t], i) => (
+          <Reveal key={h} variant={i % 2 ? "slide" : "rise"}>
+            <div className="system-card p-6">
+              <h2 className="font-bold text-white">{h}</h2>
+              <p className="mt-1.5 text-text-secondary">{t}</p>
+            </div>
+          </Reveal>
+        ))}
       </div>
-    </section>
+      <Reveal variant="pop">
+        <p className="mt-10 text-sm text-text-muted">The full terms will be published before a full release.</p>
+      </Reveal>
+    </div>
   );
 }

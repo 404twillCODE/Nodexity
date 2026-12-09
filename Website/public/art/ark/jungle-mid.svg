@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice">
+  <!-- rolling jungle floor -->
+  <path d="M0 430 Q200 370 420 410 T860 400 T1300 395 T1600 420 L1600 600 L0 600 Z" fill="#14321f"/>
+  <!-- broad canopy -->
+  <g fill="#0f2a1a">
+    <ellipse cx="90" cy="250" rx="150" ry="110"/>
+    <ellipse cx="300" cy="220" rx="130" ry="95"/>
+    <ellipse cx="560" cy="250" rx="160" ry="120"/>
+    <ellipse cx="820" cy="210" rx="140" ry="100"/>
+    <ellipse cx="1070" cy="240" rx="170" ry="115"/>
+    <ellipse cx="1340" cy="215" rx="150" ry="100"/>
+    <ellipse cx="1560" cy="250" rx="140" ry="110"/>
+  </g>
+  <!-- trunks -->
+  <g fill="#0a1a10">
+    <rect x="80" y="300" width="22" height="200"/>
+    <rect x="552" y="310" width="26" height="190"/>
+    <rect x="1062" y="300" width="24" height="200"/>
+    <rect x="1332" y="290" width="22" height="210"/>
+    <rect x="812" y="280" width="20" height="220"/>
+  </g>
+  <!-- hanging vines -->
+  <g stroke="#2d6b3a" stroke-width="3" fill="none" opacity="0.8">
+    <path d="M140 320 q-10 60 4 120"/>
+    <path d="M610 330 q12 70 -2 140"/>
+    <path d="M1120 320 q-8 80 6 150"/>
+    <path d="M1400 300 q10 60 -4 110"/>
+  </g>
+  <!-- palms -->
+  <g fill="#123222">
+    <path d="M430 430 Q400 330 300 300 Q380 340 430 430 Z"/>
+    <path d="M430 430 Q470 320 560 300 Q480 350 430 430 Z"/>
+    <path d="M430 430 Q430 330 430 260 Q440 340 430 430 Z"/>
+    <path d="M1200 430 Q1170 340 1080 320 Q1160 355 1200 430 Z"/>
+    <path d="M1200 430 Q1240 330 1330 310 Q1250 355 1200 430 Z"/>
+  </g>
+</svg>

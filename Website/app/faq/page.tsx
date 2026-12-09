@@ -1,84 +1,40 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Reveal from "@/components/Reveal";
 
 export const metadata: Metadata = {
   title: "FAQ",
-  description:
-    "Frequently asked questions about Nodexity — what it is, how it works, platform support, and how to help.",
+  description: "Short answers about the Nodexity Server Manager: cost, data, systems, Java, friends joining and licences.",
 };
 
-const faqItems = [
-  {
-    question: "What is Nodexity?",
-    answer:
-      "Nodexity is a local first Minecraft server management platform: desktop app in development, launcher and hosting planned.",
-  },
-  {
-    question: "Is Nodexity open source?",
-    answer: "Yes. The desktop app is AGPL-3.0 and the website is MIT.",
-  },
-  {
-    question: "Do I need an account?",
-    answer: "No account is required to run the desktop app locally.",
-  },
-  {
-    question: "Where is my data stored?",
-    answer: "All server data stays on your machine by default.",
-  },
-  {
-    question: "Does Nodexity work offline?",
-    answer: "Yes. The desktop app is built to work offline; everything stays on your machine.",
-  },
-  {
-    question: "What platforms are supported?",
-    answer:
-      "The desktop app runs on Windows, macOS (Apple silicon and Intel) and Linux. Windows gets the most testing so far.",
-  },
-  {
-    question: "When is the release?",
-    answer: "We are in active development. Join Discord for updates and early access news.",
-  },
-  {
-    question: "How can I help?",
-    answer: "Join Discord, share feedback, report bugs, and star the GitHub repo.",
-  },
+const faq = [
+  { q: "What is Nodexity?", a: "A Minecraft toolkit. The Server Manager is available now. A launcher and an ARK server manager are in development." },
+  { q: "Is it free?", a: "Yes. Download it and use it." },
+  { q: "Do I need an account?", a: "No. There is no account system." },
+  { q: "Where is my data?", a: "On your computer: servers, worlds and settings. Nodexity goes online only to download server files, plugins and updates." },
+  { q: "Which systems?", a: "Windows and Linux are tested by us. macOS 13 or newer is built and click-tested on GitHub's Macs, but not yet checked by hand." },
+  { q: "Do I need Java?", a: "Yes, to run Minecraft servers. Nodexity finds the Java you have and tells you if it is missing." },
+  { q: "How do friends join?", a: "Use a tunnel. The app has guides for playit.gg, Cloudflare Tunnel and ngrok. Each one says what it needs." },
+  { q: "Is it finished?", a: "No. It is early access. Each release is listed in the patch notes." },
+  { q: "Is it open source?", a: "The app is AGPL-3.0 and this website is MIT." },
+  { q: "Where do I report a problem?", a: "On GitHub, in issues. Say which system and version you have." },
 ];
 
 export default function FaqPage() {
   return (
-    <section className="full-width-section relative">
-      <div className="section-content mx-auto w-full max-w-4xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
-        <div className="mb-10">
-          <h1 className="font-mono text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-5xl">
-            FAQ
-          </h1>
-        </div>
-        <div className="space-y-6 border-t border-border pt-8">
-          {faqItems.map((item) => (
-            <div key={item.question} className="space-y-2">
-              <h2 className="text-base font-semibold text-text-primary sm:text-lg">
-                {item.question}
-              </h2>
-              <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
-                {item.answer}
-              </p>
+    <div className="mx-auto w-full max-w-4xl px-6 pb-28 pt-16">
+      <Reveal variant="rise">
+        <h1 className="text-5xl font-extrabold tracking-[-0.045em] text-white sm:text-7xl">FAQ</h1>
+      </Reveal>
+      <div className="mt-12 divide-y divide-white/10">
+        {faq.map((item, i) => (
+          <Reveal key={item.q} variant={i % 2 ? "slide" : "rise"}>
+            <div className="py-7">
+              <h2 className="text-xl font-bold text-white">{item.q}</h2>
+              <p className="mt-2 text-lg leading-relaxed text-text-secondary">{item.a}</p>
             </div>
-          ))}
-        </div>
-        <div className="mt-10 flex flex-wrap gap-4">
-          <a
-            href="https://discord.gg/rFJeUQ6CbE"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-discord"
-          >
-            <span className="relative z-20 font-mono">JOIN DISCORD</span>
-          </a>
-          <Link href="/" className="btn-secondary">
-            <span className="relative z-20 font-mono">BACK HOME</span>
-          </Link>
-        </div>
+          </Reveal>
+        ))}
       </div>
-    </section>
+    </div>
   );
 }

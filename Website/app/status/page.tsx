@@ -24,23 +24,20 @@ export default function StatusPage() {
             <span className="text-text-primary">Website:</span> Online
           </div>
           <div>
-            <span className="text-text-primary">Desktop App:</span> Pre-release development
+            <span className="text-text-primary">Server Manager:</span> Early access, version 0.6.0
           </div>
           <div>
-            <span className="text-text-primary">Launcher:</span> Planned
+            <span className="text-text-primary">Launcher:</span> In development
           </div>
           <div>
-            <span className="text-text-primary">Recycle Hosting:</span> Planned
-          </div>
-          <div>
-            <span className="text-text-primary">Premium Hosting:</span> Planned
+            <span className="text-text-primary">ARK server manager:</span> In development
           </div>
           <div>
             <span className="text-text-primary">Community:</span> Online
           </div>
         </div>
         <p className="mt-6 text-xs text-text-muted">
-          Last updated: Manual updates during pre-release.
+          Last updated by hand, with each release.
         </p>
         <div className="mt-10 flex flex-wrap gap-4">
           <a

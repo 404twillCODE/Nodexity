@@ -27,7 +27,7 @@ export default function PureHero() {
             className="space-y-8"
           >
             <div className="space-y-4">
-              <p className="font-mono text-xs uppercase tracking-[0.36em] text-accent/85">
+              <p className="font-mono text-xs tracking-[0.36em] text-accent/85">
                 Nodexity Performance Builder
               </p>
               <div className="space-y-4">
@@ -54,7 +54,7 @@ export default function PureHero() {
               </Link>
             </div>
 
-            <div className="flex flex-wrap gap-3 font-mono text-xs uppercase tracking-[0.22em] text-text-muted">
+            <div className="flex flex-wrap gap-3 font-mono text-xs tracking-[0.22em] text-text-muted">
               <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5">
                 Website-based workflow
               </span>
@@ -79,14 +79,14 @@ export default function PureHero() {
               <div className="relative space-y-6 p-6 sm:p-8">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.28em] text-accent/80">
+                    <p className="font-mono text-xs tracking-[0.28em] text-accent/80">
                       Pure FPS Builder
                     </p>
                     <p className="mt-2 text-2xl font-semibold tracking-tight text-white">
                       Clean pack generation flow
                     </p>
                   </div>
-                  <div className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.24em] text-accent">
+                  <div className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1 font-mono text-xs tracking-[0.24em] text-accent">
                     V1 Live UI
                   </div>
                 </div>
@@ -97,7 +97,7 @@ export default function PureHero() {
                       key={item.label}
                       className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
                     >
-                      <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
+                      <p className="font-mono text-[11px] tracking-[0.24em] text-text-muted">
                         {item.label}
                       </p>
                       <p className="mt-2 text-sm font-semibold text-white">{item.value}</p>
@@ -108,7 +108,7 @@ export default function PureHero() {
                 <div className="grid gap-4 rounded-[28px] border border-white/10 bg-black/25 p-5">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-text-muted">
+                      <p className="font-mono text-[11px] tracking-[0.24em] text-text-muted">
                         Suggested flow
                       </p>
                       <p className="mt-2 text-sm font-semibold text-white">

@@ -65,7 +65,7 @@ export default function PurePageClient() {
         <div className="section-content mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-8 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.34em] text-accent/80">
+              <p className="font-mono text-xs tracking-[0.34em] text-accent/80">
                 Quick Value
               </p>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -90,7 +90,7 @@ export default function PurePageClient() {
               >
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(46,242,162,0.12),transparent_48%)]" />
                 <div className="relative">
-                  <p className="font-mono text-xs uppercase tracking-[0.24em] text-accent/80">
+                  <p className="font-mono text-xs tracking-[0.24em] text-accent/80">
                     0{index + 1}
                   </p>
                   <h3 className="mt-4 text-xl font-semibold text-white">{card.title}</h3>
@@ -113,7 +113,7 @@ export default function PurePageClient() {
         <div className="section-content mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-[0.92fr_1.08fr] lg:items-start">
             <div className="space-y-4">
-              <p className="font-mono text-xs uppercase tracking-[0.34em] text-accent/80">
+              <p className="font-mono text-xs tracking-[0.34em] text-accent/80">
                 Why Pure FPS
               </p>
               <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
