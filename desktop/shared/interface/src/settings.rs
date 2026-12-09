@@ -206,6 +206,46 @@ fn GraphHistory() -> impl IntoView {
 }
 
 #[component]
+fn TourAgain() -> impl IntoView {
+    view! {
+        <div class="flex items-center justify-between">
+            <div>
+                <span>"Tour of the app"</span>
+                <p class="text-xs text-text-muted">"A short walk through the parts of Nodexity"</p>
+            </div>
+            <button type="button" class="btn-secondary press"
+                on:click=move |_| { if let Some(t) = use_context::<crate::tour::TourStart>() { t.0.set(true) } }>"Take the tour"</button>
+        </div>
+    }
+}
+
+#[component]
+fn StartPage() -> impl IntoView {
+    let app = use_app();
+    let chosen = Signal::derive(move || app.settings.with(|s| s["startPage"].as_str().unwrap_or("home").to_string()));
+    #[allow(unused_mut)]
+    let mut options = vec![("home", "Home"), ("servers", "Minecraft servers")];
+    #[cfg(feature = "launcher")]
+    options.push(("play", "Play Minecraft"));
+    #[cfg(feature = "ark")]
+    options.push(("ark", "ARK servers"));
+    view! {
+        <div class="flex items-center justify-between">
+            <div>
+                <span>"Start page"</span>
+                <p class="text-xs text-text-muted">"The screen Nodexity opens on"</p>
+            </div>
+            <select class="select-custom" aria-label="Start page"
+                on:change=move |e| app.save_settings(json!({ "startPage": event_target_value(&e) }))>
+                {options.into_iter().map(|(value, label)| view! {
+                    <option value=value selected=move || chosen.get() == value>{label}</option>
+                }).collect_view()}
+            </select>
+        </div>
+    }
+}
+
+#[component]
 fn General() -> impl IntoView {
     view! {
         <div class="system-card p-6 fade-in" style="animation-delay:0.1s">
@@ -213,6 +253,8 @@ fn General() -> impl IntoView {
                 "Application"
             </h2>
             <div class="space-y-4 text-text-secondary font-mono text-sm">
+                <StartPage />
+                <TourAgain />
                 <Setting title="Show boot sequence" help="Display boot animation on launch" key="showBootSequence" default=true />
                 <Setting title="Minimize to system tray" help="Keep app running in background" key="minimizeToTray" />
                 <Setting title="Start when you sign in" help="Launch automatically on system startup" key="startWithWindows" />

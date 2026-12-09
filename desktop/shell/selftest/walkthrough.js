@@ -53,10 +53,22 @@
     return;
   }
 
-  await step("the dashboard lists the server", async () => {
-    await sees("Your servers");
+  await step("the start page shows the parts, and the server list lists the server", async () => {
+    await sees("Everything you play");
     await sleep(1000);
     button("close")?.click();
+    // The tour opens by itself on a first start: step through it to the end.
+    await sees("Welcome to Nodexity");
+    for (let i = 0; i < 14; i++) {
+      const finished = button("done");
+      if (finished) { finished.click(); break; }
+      await click("next");
+      await sleep(700);
+    }
+    await until("the tour closed", () => !text().includes("Skip tour"));
+    await sees("Minecraft servers");
+    await click("minecraft servers", false);
+    await sees("Your servers");
     await sees("selftest");
   });
 
@@ -65,6 +77,7 @@
     await click("about", false);
     await sees("Patch notes");
     await click("home");
+    await click("minecraft servers", false);
     (await find("button.world-open")).click();
     await find(".server-tabs button");
     await new Promise((done) => setTimeout(done, 1200));

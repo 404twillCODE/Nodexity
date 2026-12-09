@@ -8,6 +8,7 @@ mod detail;
 mod discord;
 mod fx;
 mod graph;
+mod home;
 mod javafit;
 mod javaget;
 #[cfg(feature = "launcher")]
@@ -23,6 +24,7 @@ mod setup;
 mod sidebar;
 mod state;
 mod titlebar;
+mod tour;
 mod tunnels;
 mod updates;
 mod window;

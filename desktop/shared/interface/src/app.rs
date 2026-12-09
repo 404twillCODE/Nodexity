@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 #[derive(Clone, PartialEq)]
 pub enum Page {
+    Home,
     Servers,
     Settings,
     Discord,
@@ -49,6 +50,18 @@ fn ClosePrompt() -> impl IntoView {
     }
 }
 
+/// The page chosen in Settings to open on; a part this copy does not have falls back to Home.
+fn start_page(name: &str) -> Page {
+    match name {
+        "servers" => Page::Servers,
+        #[cfg(feature = "launcher")]
+        "play" => Page::Launcher,
+        #[cfg(feature = "ark")]
+        "ark" => Page::Ark,
+        _ => Page::Home,
+    }
+}
+
 fn is_ark(page: RwSignal<Page>) -> bool {
     #[cfg(feature = "ark")]
     return page.with(|p| *p == Page::Ark);
@@ -73,7 +86,7 @@ fn ark_screen(page: RwSignal<Page>) -> Option<AnyView> {
 #[component]
 fn Workspace() -> impl IntoView {
     let app = expect_context::<App>();
-    let page = RwSignal::new(Page::Servers);
+    let page = RwSignal::new(start_page(app.settings.get_untracked()["startPage"].as_str().unwrap_or("home")));
     api::listen("update-available", move |payload| {
         if app.settings.with_untracked(|s| s["notifications"]["updates"] != false) {
             let version = payload["version"].as_str().unwrap_or("");
@@ -83,6 +96,8 @@ fn Workspace() -> impl IntoView {
     // Decided once, as the app opens: turning the setting on must not replay it over the screen.
     let boot = app.settings.with_untracked(|s| s["showBootSequence"].as_bool().unwrap_or(true));
     let booted = RwSignal::new(false);
+    let tour = RwSignal::new(false);
+    provide_context(crate::tour::TourStart(tour));
     view! {
         <UpdateCenter />
         <div class="nodexity-app h-screen w-screen flex flex-col bg-background overflow-hidden"
@@ -93,6 +108,7 @@ fn Workspace() -> impl IntoView {
             <Show when=move || !boot || booted.get()>
                 <div class="flex flex-col h-full min-h-0 fade-in">
                     <TitleBar />
+                    <crate::tour::Tour page=page start=tour />
                     {move || ark_screen(page)}
                     <div class="app-workspace flex flex-1 min-h-0 overflow-hidden" class:hidden=move || is_ark(page)>
                         <Sidebar page=page />
@@ -102,6 +118,7 @@ fn Workspace() -> impl IntoView {
                             view! {
                                 <main class="flex-1 min-w-0 min-h-0 overflow-hidden view-in">
                                     {match shown {
+                                        Page::Home => view! { <crate::home::HomeView page=page /> }.into_any(),
                                         Page::Servers => view! { <ServerList on_open=Callback::new(move |id| page.set(Page::Server(id))) /> }.into_any(),
                                         Page::Settings => view! { <SettingsView /> }.into_any(),
                                         Page::Discord => view! { <DiscordView /> }.into_any(),

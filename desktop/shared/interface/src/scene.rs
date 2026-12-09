@@ -6,7 +6,7 @@ use leptos::prelude::*;
 /// Where the camera stands, in pixels from the middle.
 fn camera(page: &Page) -> i32 {
     match page {
-        Page::Servers => 0,
+        Page::Home | Page::Servers => 0,
         Page::Settings => -260,
         Page::Discord => 230,
         Page::Tunnels => -130,
@@ -34,7 +34,7 @@ pub fn Scene(page: RwSignal<Page>) -> impl IntoView {
     })));
     view! {
         <div class="scene" aria-hidden="true"
-            class:is-home=move || page.with(|p| *p == Page::Servers)
+            class:is-home=move || page.with(|p| matches!(p, Page::Home | Page::Servers))
             class:is-day=move || stopped.get()
             class:is-alive=move || running.get()
             style=move || format!("--camera: {}px", page.with(camera))>

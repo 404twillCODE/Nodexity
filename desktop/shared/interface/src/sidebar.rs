@@ -8,6 +8,7 @@ use leptos::prelude::*;
 fn icon(page: &Page) -> AnyView {
     let path = match page {
         Page::Settings => "M4 7h10m4 0h2M4 17h4m4 0h8M14 7a2 2 0 104 0 2 2 0 00-4 0zM8 17a2 2 0 104 0 2 2 0 00-4 0z",
+        Page::Servers => "M5 7h14v4H5zM5 13h14v4H5zM8 9h.01M8 15h.01",
         Page::Discord => "M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-4 3v-3H5a2 2 0 01-2-2V8a2 2 0 012-2zM8.5 12h.01M12 12h.01M15.5 12h.01",
         #[cfg(feature = "launcher")]
         Page::Launcher => "M8 5v14l11-7z",
@@ -38,15 +39,15 @@ pub fn Sidebar(page: RwSignal<Page>) -> impl IntoView {
         }
     };
     #[allow(unused_mut)]
-    let mut parts: Vec<AnyView> = Vec::new();
+    let mut parts: Vec<AnyView> = vec![item(Page::Servers, "Servers").into_any()];
     #[cfg(feature = "launcher")]
     parts.push(item(Page::Launcher, "Play").into_any());
     #[cfg(feature = "ark")]
     parts.push(item(Page::Ark, "ARK").into_any());
     view! {
         <div role="complementary" aria-label="Main navigation" class="rail">
-            <button type="button" class="rail-item rail-home" aria-current=move || page.with(|p| *p == Page::Servers).then_some("page")
-                on:click=move |_| go_to(page, Page::Servers)>
+            <button type="button" class="rail-item rail-home" aria-current=move || page.with(|p| *p == Page::Home).then_some("page")
+                on:click=move |_| go_to(page, Page::Home)>
                 <img src="/art/logo.png" alt="" draggable="false" />
                 <span>"Home"</span>
             </button>
