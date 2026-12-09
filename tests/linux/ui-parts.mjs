@@ -28,19 +28,30 @@ const invokePart=part=>jsa('return await window.__TAURI__.core.invoke("open_part
 const intro=async()=>{for(let i=0;i<6;i++){await sleep(600);if(await btn('Skip tour')){await click('Skip tour');continue}break}};
 
 const PARTS=[['play','Nodexity: Play'],['ark','Nodexity: ARK'],['minecraft','Nodexity: Minecraft servers']];
+// Every X window on the display: id, title, geometry.
+const wins=()=>sh(`for w in $(xdotool search --name . 2>/dev/null); do echo "$w|$(xdotool getwindowname $w 2>/dev/null)|$(xdotool getwindowgeometry $w 2>/dev/null | tr -s ' \n' ' ')"; done`).split('\n').filter(Boolean);
+// Each WebDriver window handle: its page text and any errors seen since we attached the shim.
+async function pages(){const main=await wd('GET',S()+'/window');const hs=await wd('GET',S()+'/window/handles');const out=[];for(const h of hs){await wd('POST',S()+'/window',{handle:h});let t='',errs=[];try{await inject();t=await js('return document.body?document.body.innerText:"<no body>"');errs=await js('return window.__errs||[]')}catch(e){t='ERR '+e.message}out.push({h,len:t.length,head:t.slice(0,160).replace(/\s+/g,' '),errs})}await wd('POST',S()+'/window',{handle:main});return {main,out}}
+const partLog=[];
 
-await step('Launch',async()=>{await launch();await intro()});
+await step('Launch',async()=>{await launch();await intro();partLog.push('BEFORE any open: '+JSON.stringify(wins()))});
 await step('Main window is still there',async()=>{const c=winCount('Nodexity');if(c<1)throw new Error('no main window');return 'windows titled Nodexity: '+c});
 for(const [part,title] of PARTS){
   await step(`Part window: ${part} opens one window`,async()=>{
     const before=winCount(title);
+    partLog.push(`[${part}] before open: ${JSON.stringify(wins())}`);
     await invokePart(part);
     await waitCount(title,before+1);
-    await sleep(1000);
-    shot('part-'+part);
+    await sleep(6000);
+    shot('part-'+part+'-6s');
+    partLog.push(`[${part}] 6 s after open: ${JSON.stringify(wins())}`);
     const c=winCount(title);
+    const pg=await pages();
+    partLog.push(`[${part}] webview handles: ${JSON.stringify(pg)}`);
     if(c!==before+1)throw new Error(`expected ${before+1}, found ${c}`);
-    return `"${title}" windows: ${c}`;
+    const texts=pg.out.map(x=>x.len);
+    if(!texts.some(n=>n>20))throw new Error('no page text after 6 s, handles '+JSON.stringify(pg.out.map(x=>x.head)));
+    return `"${title}" windows: ${c}; page text lengths ${texts.join(', ')}`;
   });
   await step(`Part window: ${part} second open does not duplicate`,async()=>{
     const before=winCount(title);
@@ -54,4 +65,5 @@ for(const [part,title] of PARTS){
 await step('Part windows: all three open alongside the main window',async()=>{const m=winCount('Nodexity'),p=PARTS.map(([,t])=>winCount(t));if(p.some(x=>x!==1))throw new Error('counts '+p.join(','));return `main ${m}, parts ${p.join(', ')}`});
 await step('Page errors',async()=>{const e=await js('return window.__errs.slice(0,8)');if(e.length)throw new Error(JSON.stringify(e))});
 try{await wd('DELETE',S())}catch{}
-console.log('\n=== SUMMARY\n'+res.join('\n'));fs.writeFileSync(OUT+'/results.txt',res.join('\n'));
+console.log('\n=== WINDOWS\n'+partLog.join('\n'));
+console.log('\n=== SUMMARY\n'+res.join('\n'));fs.writeFileSync(OUT+'/results.txt',res.join('\n')+'\n\n'+partLog.join('\n'));
