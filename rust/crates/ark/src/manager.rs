@@ -1,0 +1,843 @@
+//! Everything the app does with ARK servers: create, install, start, stop, edit, back up.
+use crate::backup;
+use crate::game::Game;
+use crate::ini::Ini;
+use crate::launch::Launch;
+use crate::logs;
+use crate::machine;
+use crate::mods;
+use crate::rcon::Rcon;
+use crate::settings::{self, File};
+use crate::steamcmd::{self, Event};
+use crate::store::{self, Server};
+use chrono::Local;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+/// Written by the game once players can join.
+const READY_MARKER: &str = "advertising for join";
+
+struct Rt {
+    pid: u32,
+    child: Option<Child>,
+    ready: bool,
+    stopping: bool,
+    log_from: u64,
+}
+
+#[derive(Default)]
+struct InstallData {
+    running: bool,
+    percent: f32,
+    phase: String,
+    done_bytes: u64,
+    total_bytes: u64,
+    error: Option<String>,
+    finished: bool,
+    log: Vec<String>,
+}
+
+struct Install {
+    data: Mutex<InstallData>,
+    cancel: AtomicBool,
+}
+
+struct Inner {
+    root: PathBuf,
+    servers: Mutex<Vec<Server>>,
+    runtime: Mutex<HashMap<String, Rt>>,
+    installs: Mutex<HashMap<String, Arc<Install>>>,
+    errors: Mutex<HashMap<String, String>>,
+    sys: Mutex<System>,
+}
+
+#[derive(Clone)]
+pub struct Ark {
+    inner: Arc<Inner>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn text<E: std::fmt::Display>(e: E) -> String { e.to_string() }
+
+fn write_atomic(path: &Path, data: &str) -> Result<(), String> {
+    if let Some(p) = path.parent() { std::fs::create_dir_all(p).map_err(text)?; }
+    let tmp = path.with_extension("tmp-nodexity");
+    std::fs::write(&tmp, data).map_err(text)?;
+    std::fs::rename(&tmp, path).map_err(text)
+}
+
+const PORT_TEXT: &str = "Ports must be between 1 and 65534.";
+
+impl Ark {
+    /// `root` holds `servers.json`, `steamcmd/`, `servers/`, `backups/` and `clusters/`.
+    pub fn new(root: PathBuf) -> Ark {
+        let servers = store::load(&root.join("servers.json"));
+        let ark = Ark { inner: Arc::new(Inner {
+            root, servers: Mutex::new(servers), runtime: Mutex::new(HashMap::new()), installs: Mutex::new(HashMap::new()),
+            errors: Mutex::new(HashMap::new()), sys: Mutex::new(System::new()),
+        }) };
+        ark.adopt_running();
+        ark
+    }
+
+    pub fn root(&self) -> &Path { &self.inner.root }
+    fn steam_dir(&self) -> PathBuf { self.root().join("steamcmd") }
+    fn backups_dir(&self, id: &str) -> PathBuf { self.root().join("backups").join(id) }
+
+    // ---- servers ----
+
+    pub fn servers(&self) -> Vec<Server> { lock(&self.inner.servers).clone() }
+
+    pub fn server(&self, id: &str) -> Result<Server, String> {
+        lock(&self.inner.servers).iter().find(|s| s.id == id).cloned().ok_or_else(|| "That ARK server is gone.".to_string())
+    }
+
+    fn persist(&self, servers: &[Server]) -> Result<(), String> {
+        store::save(&self.root().join("servers.json"), servers)
+    }
+
+    fn change<R>(&self, id: &str, f: impl FnOnce(&mut Server) -> Result<R, String>) -> Result<R, String> {
+        let mut all = lock(&self.inner.servers);
+        let i = all.iter().position(|s| s.id == id).ok_or("That ARK server is gone.")?;
+        let mut copy = all[i].clone();
+        let r = f(&mut copy)?;
+        let mut next = all.clone();
+        next[i] = copy;
+        self.persist(&next)?;
+        *all = next;
+        Ok(r)
+    }
+
+    pub fn create(&self, args: &Value) -> Result<Server, String> {
+        let game = args["game"].as_str().and_then(Game::parse).ok_or("Pick ARK: Survival Evolved or Survival Ascended.")?;
+        if let Some(why) = game.unsupported_reason() { return Err(why.into()); }
+        let name = args["name"].as_str().unwrap_or("").trim().to_string();
+        if name.is_empty() { return Err("Give the server a name.".into()); }
+        let mut all = lock(&self.inner.servers);
+        let ids: Vec<String> = all.iter().map(|s| s.id.clone()).collect();
+        let id = store::make_id(&name, &ids);
+        let dir = match args["dir"].as_str().map(str::trim).filter(|d| !d.is_empty()) {
+            Some(d) => {
+                let p = PathBuf::from(d);
+                if p.is_relative() { return Err("Pick a full folder path.".into()); }
+                let busy = p.exists() && std::fs::read_dir(&p).map(|mut r| r.next().is_some()).unwrap_or(false);
+                if busy && !p.join("ShooterGame").exists() { return Err("That folder already has other files in it. Pick an empty folder.".into()); }
+                p
+            }
+            None => self.root().join("servers").join(&id),
+        };
+        let (port, query, rcon) = store::free_ports(&all);
+        let mut l = Launch::new(game);
+        let map = args["map"].as_str().unwrap_or("");
+        l.map = if game.maps().iter().any(|m| m.0 == map) { map.to_string() } else { game.default_map().to_string() };
+        l.session_name = name.clone();
+        l.port = port;
+        l.query_port = query;
+        l.rcon_port = rcon;
+        l.max_players = args["maxPlayers"].as_u64().unwrap_or(20).clamp(1, 255) as u32;
+        l.server_password = args["serverPassword"].as_str().unwrap_or("").trim().to_string();
+        l.admin_password = random_password();
+        l.validate()?;
+        let colors = ["ember", "moss", "lagoon", "sand", "violet", "rose"];
+        let dinos = crate::DINOS;
+        let seed = id.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b.into())) as usize;
+        let server = Server {
+            id: id.clone(), name, dir: dir.to_string_lossy().into_owned(),
+            icon: args["icon"].as_str().filter(|i| dinos.contains(i)).unwrap_or(dinos[seed % dinos.len()]).to_string(),
+            color: args["color"].as_str().filter(|c| colors.contains(c)).unwrap_or(colors[(seed / 7) % colors.len()]).to_string(),
+            created: Local::now().format("%Y-%m-%d %H:%M").to_string(), installed: false, backup_keep: 10, launch: l,
+        };
+        let mut next = all.clone();
+        next.push(server.clone());
+        self.persist(&next)?;
+        *all = next;
+        Ok(server)
+    }
+
+    pub fn delete(&self, id: &str, files: bool) -> Result<(), String> {
+        let server = self.server(id)?;
+        if self.is_alive(id) { return Err("Stop the server first.".into()); }
+        if self.installing(id) { return Err("It is installing. Cancel that first.".into()); }
+        if files {
+            let dir = server.dir();
+            // Only a folder that looks like an ARK server install, or one Nodexity made.
+            if (dir.join("ShooterGame").exists() || dir.starts_with(self.root())) && dir.exists() {
+                std::fs::remove_dir_all(&dir).map_err(|e| format!("Could not delete the files: {e}"))?;
+            }
+            let _ = std::fs::remove_dir_all(self.backups_dir(id));
+        }
+        let mut all = lock(&self.inner.servers);
+        let next: Vec<Server> = all.iter().filter(|s| s.id != id).cloned().collect();
+        self.persist(&next)?;
+        *all = next;
+        lock(&self.inner.errors).remove(id);
+        Ok(())
+    }
+
+    /// Changes a server's own settings: name, picture, ports, passwords, mods, cluster and so on.
+    pub fn update(&self, id: &str, a: &Value) -> Result<Server, String> {
+        let others = self.servers();
+        let launch_keys = ["map", "sessionName", "port", "queryPort", "rconPort", "rconEnabled", "maxPlayers", "serverPassword", "adminPassword", "mods", "clusterId", "battleye", "extra"];
+        if self.is_alive(id) && launch_keys.iter().any(|k| a.get(*k).is_some()) {
+            return Err("Stop the server first. These changes apply the next time it starts.".into());
+        }
+        let root = self.root().to_path_buf();
+        self.change(id, |s| {
+            if let Some(v) = a["name"].as_str() {
+                let v = v.trim();
+                if v.is_empty() { return Err("The name cannot be empty.".into()); }
+                s.name = v.into();
+            }
+            if let Some(v) = a["icon"].as_str() { if crate::DINOS.contains(&v) { s.icon = v.into(); } }
+            if let Some(v) = a["color"].as_str() { s.color = v.into(); }
+            if let Some(v) = a["backupKeep"].as_u64() { s.backup_keep = v.clamp(1, 100) as usize; }
+            let l = &mut s.launch;
+            if let Some(v) = a["map"].as_str() {
+                if !l.game.maps().iter().any(|m| m.0 == v) { return Err("Pick a map from the list.".into()); }
+                l.map = v.into();
+            }
+            if let Some(v) = a["sessionName"].as_str() { l.session_name = v.trim().into(); }
+            if let Some(v) = a["port"].as_u64() { l.port = u16::try_from(v).map_err(|_| PORT_TEXT)?; }
+            if let Some(v) = a["queryPort"].as_u64() { l.query_port = u16::try_from(v).map_err(|_| PORT_TEXT)?; }
+            if let Some(v) = a["rconPort"].as_u64() { l.rcon_port = u16::try_from(v).map_err(|_| PORT_TEXT)?; }
+            if let Some(v) = a["rconEnabled"].as_bool() { l.rcon_enabled = v; }
+            if let Some(v) = a["maxPlayers"].as_u64() { l.max_players = v.min(1000) as u32; }
+            if let Some(v) = a["serverPassword"].as_str() { l.server_password = v.trim().into(); }
+            if let Some(v) = a["adminPassword"].as_str() { l.admin_password = v.trim().into(); }
+            if let Some(v) = a["battleye"].as_bool() { l.battleye = v; }
+            if let Some(v) = a["extra"].as_array() {
+                l.extra = v.iter().filter_map(|x| x.as_str().map(|s| s.trim().to_string())).filter(|x| !x.is_empty()).collect();
+            }
+            if let Some(v) = a["mods"].as_array() { l.mods = v.iter().filter_map(|x| x.as_str().map(String::from)).collect(); }
+            if let Some(v) = a.get("clusterId") {
+                match v.as_str().map(str::trim).filter(|c| !c.is_empty()) {
+                    Some(c) => {
+                        if let Some(o) = others.iter().find(|o| o.id != id && o.launch.cluster_id.as_deref() == Some(c) && o.game() != l.game) {
+                            return Err(format!("The cluster \"{c}\" belongs to {}. Evolved and Ascended servers cannot share a cluster.", o.game().name()));
+                        }
+                        l.cluster_id = Some(c.into());
+                        l.cluster_dir = Some(root.join("clusters").join(c).to_string_lossy().into_owned());
+                    }
+                    None => { l.cluster_id = None; l.cluster_dir = None; }
+                }
+            }
+            l.validate()?;
+            if let Some((o, p)) = store::port_clash(&others, id, l) {
+                return Err(format!("Port {p} is already used by your server \"{}\". Pick different ports.", o.name));
+            }
+            if let Some(dir) = &l.cluster_dir { let _ = std::fs::create_dir_all(dir); }
+            Ok(s.clone())
+        })
+    }
+
+    // ---- install ----
+
+    fn install(&self, id: &str) -> Option<Arc<Install>> { lock(&self.inner.installs).get(id).cloned() }
+
+    fn installing(&self, id: &str) -> bool {
+        self.install(id).map(|i| lock(&i.data).running).unwrap_or(false)
+    }
+
+    pub fn preflight(&self, game: Game, dir: Option<&str>) -> Value {
+        let path = dir.filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| self.root().join("servers"));
+        machine::preflight(game, &path)
+    }
+
+    pub fn install_state(&self, id: &str) -> Value {
+        match self.install(id) {
+            None => json!({ "running": false, "finished": false }),
+            Some(i) => {
+                let d = lock(&i.data);
+                json!({ "running": d.running, "finished": d.finished, "percent": d.percent, "phase": d.phase,
+                    "doneBytes": d.done_bytes, "totalBytes": d.total_bytes, "error": d.error,
+                    "log": d.log.iter().rev().take(40).rev().collect::<Vec<_>>() })
+            }
+        }
+    }
+
+    pub fn cancel_install(&self, id: &str) {
+        if let Some(i) = self.install(id) { i.cancel.store(true, Ordering::Relaxed); }
+    }
+
+    /// Downloads SteamCMD if needed, then installs or updates the server. Runs in the background.
+    pub fn start_install(&self, id: &str) -> Result<(), String> {
+        let server = self.server(id)?;
+        if let Some(why) = server.game().unsupported_reason() { return Err(why.into()); }
+        if self.is_alive(id) { return Err("Stop the server before updating it.".into()); }
+        if self.installing(id) { return Err("It is already installing.".into()); }
+        let report = machine::preflight(server.game(), &server.dir());
+        if report["canInstall"] != true {
+            let why = report["issues"].as_array().and_then(|a| a.iter().find(|i| i["level"] == "bad"))
+                .and_then(|i| i["text"].as_str()).unwrap_or("This computer cannot install it.");
+            return Err(why.to_string());
+        }
+        let state = Arc::new(Install { data: Mutex::new(InstallData { running: true, phase: "Starting".into(), ..Default::default() }), cancel: AtomicBool::new(false) });
+        lock(&self.inner.installs).insert(id.to_string(), state.clone());
+        lock(&self.inner.errors).remove(id);
+        let this = self.clone();
+        let id = id.to_string();
+        std::thread::spawn(move || {
+            let result = this.install_job(&id, &server, &state);
+            let mut d = lock(&state.data);
+            d.running = false;
+            d.finished = true;
+            match result {
+                Ok(()) => { d.percent = 100.0; d.phase = "Done".into(); }
+                Err(e) => d.error = Some(e),
+            }
+        });
+        Ok(())
+    }
+
+    fn install_job(&self, id: &str, server: &Server, state: &Arc<Install>) -> Result<(), String> {
+        let say = |t: &str| {
+            let mut d = lock(&state.data);
+            d.phase = t.to_string();
+            d.log.push(t.to_string());
+        };
+        let exe = steamcmd::ensure_installed(&self.steam_dir(), &mut |t| say(t))?;
+        self.run_steamcmd(id, server, state, &exe)
+    }
+
+    /// The part that does not touch the network by itself; tests give it a made-up program.
+    fn run_steamcmd(&self, id: &str, server: &Server, state: &Arc<Install>, exe: &Path) -> Result<(), String> {
+        // An update of a server that has saves gets a backup first.
+        if server.installed && server.saves_dir().is_dir() {
+            lock(&state.data).phase = "Backing up before the update".into();
+            let _ = backup::create(id, &server.saves_dir(), &server.config_dir(), &self.backups_dir(id), Some("before-update"), Local::now());
+        }
+        std::fs::create_dir_all(server.dir()).map_err(text)?;
+        let args = steamcmd::install_args(&server.dir(), server.game().app_id());
+        let mut last_error = String::new();
+        for attempt in 1..=3 {
+            if state.cancel.load(Ordering::Relaxed) { return Err("Cancelled.".into()); }
+            if attempt > 1 { lock(&state.data).log.push(format!("Trying again ({attempt} of 3)")); }
+            let ok = steamcmd::run(exe, &args, &state.cancel, &mut |ev| {
+                let mut d = lock(&state.data);
+                match ev {
+                    Event::Progress(p) => { d.percent = p.percent; d.phase = p.phase; d.done_bytes = p.done_bytes; d.total_bytes = p.total_bytes; }
+                    Event::Failure(m) => { last_error = m.clone(); d.log.push(m); }
+                    Event::Text(t) => d.log.push(t),
+                    Event::Success => d.log.push("Installed.".into()),
+                }
+                if d.log.len() > 300 { d.log.remove(0); }
+            })?;
+            if ok && server.exe().exists() {
+                self.change(id, |s| { s.installed = true; Ok(()) })?;
+                return Ok(());
+            }
+            if ok { last_error = "SteamCMD finished but the server program is missing.".into(); }
+        }
+        Err(if last_error.is_empty() { "The install did not finish. See the details below.".into() } else { last_error })
+    }
+
+    // ---- process ----
+
+    fn adopt_running(&self) {
+        let servers = self.servers();
+        let mut sys = lock(&self.inner.sys);
+        sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet));
+        let mut rt = lock(&self.inner.runtime);
+        for s in &servers {
+            let exe = s.exe();
+            if !s.installed || rt.contains_key(&s.id) { continue; }
+            if let Some(p) = sys.processes().values().find(|p| p.exe().is_some_and(|e| e == exe)) {
+                rt.insert(s.id.clone(), Rt { pid: p.pid().as_u32(), child: None, ready: true, stopping: false, log_from: 0 });
+            }
+        }
+    }
+
+    fn pid_alive(&self, pid: u32) -> bool {
+        let mut sys = lock(&self.inner.sys);
+        sys.refresh_processes(ProcessesToUpdate::Some(&[Pid::from_u32(pid)]), true);
+        sys.process(Pid::from_u32(pid)).is_some()
+    }
+
+    fn is_alive(&self, id: &str) -> bool {
+        let pid = {
+            let mut rt = lock(&self.inner.runtime);
+            let Some(r) = rt.get_mut(id) else { return false };
+            if let Some(c) = r.child.as_mut() {
+                if c.try_wait().ok().flatten().is_some() {
+                    rt.remove(id);
+                    return false;
+                }
+                return true;
+            }
+            r.pid
+        };
+        if self.pid_alive(pid) { true } else { lock(&self.inner.runtime).remove(id); false }
+    }
+
+    /// stopped, not-installed, installing, starting, running or stopping.
+    pub fn status(&self, id: &str) -> &'static str {
+        let Ok(server) = self.server(id) else { return "stopped" };
+        if self.installing(id) { return "installing"; }
+        if !self.is_alive(id) { return if server.installed { "stopped" } else { "not-installed" }; }
+        let mut rt = lock(&self.inner.runtime);
+        let Some(r) = rt.get_mut(id) else { return "stopped" };
+        if r.stopping { return "stopping"; }
+        if !r.ready {
+            let (lines, _) = logs::read_from(&server.log_file(), Some(r.log_from));
+            if lines.iter().any(|l| l.text.contains(READY_MARKER)) { r.ready = true; }
+        }
+        if r.ready { "running" } else { "starting" }
+    }
+
+    pub fn start(&self, id: &str) -> Result<(), String> {
+        let server = self.server(id)?;
+        if let Some(why) = server.game().unsupported_reason() { return Err(why.into()); }
+        if self.installing(id) { return Err("It is still installing.".into()); }
+        if !server.installed || !server.exe().exists() { return Err("The server is not installed yet. Install it first.".into()); }
+        if self.is_alive(id) { return Err("It is already running.".into()); }
+        server.launch.validate()?;
+        let l = &server.launch;
+        for (port, what) in [(l.port, "game"), (l.port + 1, "game (raw)"), (l.query_port, "query")] {
+            if !machine::udp_free(port) {
+                return Err(format!("Port {port} ({what}) is already used by another program. Close it or change this server's ports."));
+            }
+        }
+        if l.rcon_enabled && !machine::tcp_free(l.rcon_port) {
+            return Err(format!("Port {} (remote console) is already used by another program.", l.rcon_port));
+        }
+        self.write_start_files(&server)?;
+        let log_from = logs::size(&server.log_file());
+        let mut cmd = Command::new(server.exe());
+        cmd.current_dir(server.exe().parent().unwrap_or(Path::new("."))).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // No console window, and the launch line exactly as ARK's own batch files write it.
+            cmd.creation_flags(0x0800_0000).raw_arg(l.command_line());
+        }
+        #[cfg(not(windows))]
+        cmd.args(l.args());
+        let child = cmd.spawn().map_err(|e| format!("The server would not start: {e}"))?;
+        lock(&self.inner.errors).remove(id);
+        lock(&self.inner.runtime).insert(id.to_string(), Rt { pid: child.id(), child: Some(child), ready: false, stopping: false, log_from });
+        Ok(())
+    }
+
+    /// Files the game reads at launch that Nodexity owns: the mod list for Evolved.
+    fn write_start_files(&self, server: &Server) -> Result<(), String> {
+        std::fs::create_dir_all(server.config_dir()).map_err(text)?;
+        if server.game() == Game::Ase {
+            let path = server.config_dir().join(File::GameUserSettings.file_name());
+            let mut ini = Ini::parse(&std::fs::read_to_string(&path).unwrap_or_default());
+            if server.launch.mods.is_empty() {
+                ini.remove("ServerSettings", "ActiveMods");
+            } else {
+                ini.set("ServerSettings", "ActiveMods", &mods::active_mods_value(&server.launch.mods));
+            }
+            write_atomic(&path, &ini.render())?;
+        }
+        Ok(())
+    }
+
+    fn rcon(&self, server: &Server) -> Result<Rcon, String> {
+        if !server.launch.rcon_enabled { return Err("The remote console is turned off for this server.".into()); }
+        Rcon::connect("127.0.0.1", server.launch.rcon_port, &server.launch.admin_password, Duration::from_secs(4))
+    }
+
+    pub fn command(&self, id: &str, command: &str) -> Result<String, String> {
+        let server = self.server(id)?;
+        let command = command.trim();
+        if command.is_empty() { return Err("Type a command first.".into()); }
+        if command.contains(['\n', '\r']) { return Err("One command at a time.".into()); }
+        if !self.is_alive(id) { return Err("The server is not running.".into()); }
+        self.rcon(&server)?.exec(command)
+    }
+
+    pub fn players(&self, id: &str) -> Result<Vec<Value>, String> {
+        Ok(parse_players(&self.command(id, "ListPlayers")?))
+    }
+
+    /// Saves and shuts the server down in the background; kills it if it will not leave.
+    pub fn stop(&self, id: &str) -> Result<(), String> {
+        let server = self.server(id)?;
+        if !self.is_alive(id) { return Ok(()); }
+        let ready = {
+            let mut rt = lock(&self.inner.runtime);
+            let Some(r) = rt.get_mut(id) else { return Ok(()) };
+            if r.stopping { return Ok(()); }
+            r.stopping = true;
+            r.ready
+        };
+        let this = self.clone();
+        let id = id.to_string();
+        std::thread::spawn(move || {
+            if ready {
+                if let Ok(mut r) = this.rcon(&server) {
+                    let _ = r.exec("SaveWorld");
+                    let _ = r.exec("DoExit");
+                }
+            }
+            let deadline = Instant::now() + Duration::from_secs(if ready { 120 } else { 2 });
+            while Instant::now() < deadline && this.is_alive(&id) { std::thread::sleep(Duration::from_millis(500)); }
+            if this.is_alive(&id) { this.kill_now(&id); }
+            lock(&this.inner.runtime).remove(&id);
+        });
+        Ok(())
+    }
+
+    fn kill_now(&self, id: &str) {
+        let mut rt = lock(&self.inner.runtime);
+        let Some(r) = rt.get_mut(id) else { return };
+        let pid = r.pid;
+        match r.child.as_mut() {
+            Some(c) => {
+                steamcmd::kill(c, pid);
+                let _ = c.wait();
+            }
+            None => {
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(0x0800_0000).output();
+                }
+                #[cfg(not(windows))]
+                let _ = Command::new("kill").args(["-9", &pid.to_string()]).output();
+            }
+        }
+        rt.remove(id);
+    }
+
+    pub fn kill(&self, id: &str) -> Result<(), String> {
+        self.kill_now(id);
+        Ok(())
+    }
+
+    pub fn restart(&self, id: &str) -> Result<(), String> {
+        if !self.is_alive(id) { return self.start(id); }
+        self.stop(id)?;
+        let this = self.clone();
+        let id = id.to_string();
+        std::thread::spawn(move || {
+            while this.is_alive(&id) { std::thread::sleep(Duration::from_millis(500)); }
+            if let Err(e) = this.start(&id) { lock(&this.inner.errors).insert(id, e); }
+        });
+        Ok(())
+    }
+
+    /// For when the app closes: save and stop every running server, waiting for them.
+    pub fn stop_all(&self) {
+        let ids: Vec<String> = self.servers().into_iter().map(|s| s.id).filter(|id| self.is_alive(id)).collect();
+        for id in &ids { let _ = self.stop(id); }
+        let deadline = Instant::now() + Duration::from_secs(130);
+        while Instant::now() < deadline && ids.iter().any(|id| self.is_alive(id)) { std::thread::sleep(Duration::from_millis(500)); }
+    }
+
+    pub fn stats(&self, id: &str) -> Value {
+        let Some(pid) = lock(&self.inner.runtime).get(id).map(|r| r.pid) else { return json!({ "running": false }) };
+        let mut sys = lock(&self.inner.sys);
+        sys.refresh_processes(ProcessesToUpdate::Some(&[Pid::from_u32(pid)]), true);
+        match sys.process(Pid::from_u32(pid)) {
+            Some(p) => json!({ "running": true, "cpu": (p.cpu_usage() * 10.0).round() / 10.0, "ramMb": p.memory() / 1024 / 1024, "uptime": p.run_time() }),
+            None => json!({ "running": false }),
+        }
+    }
+
+    pub fn logs(&self, id: &str, offset: Option<u64>) -> Result<Value, String> {
+        let server = self.server(id)?;
+        let (lines, next) = logs::read_from(&server.log_file(), offset);
+        Ok(json!({ "lines": lines, "offset": next }))
+    }
+
+    /// One server for the screens: its record, state, any problem, and a launch line to show.
+    pub fn describe(&self, s: &Server) -> Value {
+        let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
+        v["status"] = json!(self.status(&s.id));
+        v["gameName"] = json!(s.game().name());
+        v["error"] = json!(lock(&self.inner.errors).get(&s.id).cloned());
+        v["launchLine"] = json!(s.launch.display_line());
+        v["modSource"] = json!(s.game().mod_source());
+        v["mapName"] = json!(s.game().maps().iter().find(|m| m.0 == s.launch.map).map(|m| m.1).unwrap_or(&s.launch.map));
+        v
+    }
+
+    // ---- settings files ----
+
+    fn ini_path(&self, server: &Server, file: File) -> PathBuf { server.config_dir().join(file.file_name()) }
+
+    fn read_ini(&self, server: &Server, file: File) -> Ini {
+        Ini::parse(&std::fs::read_to_string(self.ini_path(server, file)).unwrap_or_default())
+    }
+
+    fn write_ini(&self, server: &Server, file: File, ini: &Ini) -> Result<(), String> {
+        if self.is_alive(&server.id) {
+            return Err("Stop the server first. ARK rewrites its settings files while it shuts down and would undo the change.".into());
+        }
+        let path = self.ini_path(server, file);
+        if path.exists() {
+            let _ = std::fs::copy(&path, path.with_extension("ini.nodexity-backup"));
+        }
+        write_atomic(&path, &ini.render())
+    }
+
+    pub fn settings(&self, id: &str) -> Result<Value, String> {
+        let server = self.server(id)?;
+        let (gus, game) = (self.read_ini(&server, File::GameUserSettings), self.read_ini(&server, File::Game));
+        let items: Vec<Value> = settings::DEFS.iter().map(|d| {
+            let ini = if d.file == File::Game { &game } else { &gus };
+            let (value, set) = settings::current(d, ini);
+            let kind = match d.kind { settings::Kind::Float => "float", settings::Kind::Int => "int", settings::Kind::Bool => "bool", settings::Kind::Text => "text" };
+            json!({ "key": d.key, "label": d.label, "group": d.group, "help": d.help, "file": d.file, "kind": kind,
+                "default": d.default, "min": d.min, "max": d.max, "value": value, "isSet": set })
+        }).collect();
+        Ok(json!({ "items": items, "exists": self.ini_path(&server, File::GameUserSettings).exists(), "folder": server.config_dir() }))
+    }
+
+    /// `changes` is `{ "Key": "value", ... }`. Everything is checked before anything is written.
+    pub fn settings_set(&self, id: &str, changes: &Value) -> Result<(), String> {
+        let server = self.server(id)?;
+        let map = changes.as_object().ok_or("Nothing to change.")?;
+        let (mut gus, mut game) = (self.read_ini(&server, File::GameUserSettings), self.read_ini(&server, File::Game));
+        let (mut touch_gus, mut touch_game) = (false, false);
+        for (key, value) in map {
+            let def = settings::find(key).ok_or_else(|| format!("Unknown setting {key}."))?;
+            let v = match value { Value::String(s) => s.clone(), other => other.to_string() };
+            if def.file == File::Game {
+                settings::apply(&mut game, def, &v)?;
+                touch_game = true;
+            } else {
+                settings::apply(&mut gus, def, &v)?;
+                touch_gus = true;
+            }
+        }
+        if touch_gus { self.write_ini(&server, File::GameUserSettings, &gus)?; }
+        if touch_game { self.write_ini(&server, File::Game, &game)?; }
+        Ok(())
+    }
+
+    pub fn ini_get(&self, id: &str, file: &str) -> Result<String, String> {
+        let server = self.server(id)?;
+        let file = File::parse(file).ok_or("Unknown file.")?;
+        Ok(std::fs::read_to_string(self.ini_path(&server, file)).unwrap_or_default())
+    }
+
+    pub fn ini_put(&self, id: &str, file: &str, body: &str) -> Result<(), String> {
+        let server = self.server(id)?;
+        let file = File::parse(file).ok_or("Unknown file.")?;
+        self.write_ini(&server, file, &Ini::parse(body))
+    }
+
+    // ---- backups ----
+
+    pub fn backups(&self, id: &str) -> Result<Value, String> {
+        self.server(id)?;
+        Ok(json!({ "items": backup::list(&self.backups_dir(id), id), "folder": self.backups_dir(id) }))
+    }
+
+    pub fn backup_create(&self, id: &str, label: Option<&str>) -> Result<String, String> {
+        let server = self.server(id)?;
+        if self.status(id) == "running" {
+            // Ask the game to write its world first, so the copy is current.
+            if let Ok(mut r) = self.rcon(&server) {
+                let _ = r.exec("SaveWorld");
+                std::thread::sleep(Duration::from_secs(3));
+            }
+        }
+        let name = backup::create(id, &server.saves_dir(), &server.config_dir(), &self.backups_dir(id), label, Local::now())?;
+        backup::prune(&self.backups_dir(id), id, server.backup_keep);
+        Ok(name)
+    }
+
+    fn backup_file(&self, id: &str, file: &str) -> Result<PathBuf, String> {
+        if backup::parse_backup_name(id, file).is_none() { return Err("That is not one of this server's backups.".into()); }
+        let p = self.backups_dir(id).join(file);
+        if p.exists() { Ok(p) } else { Err("That backup file is gone.".into()) }
+    }
+
+    pub fn backup_restore(&self, id: &str, file: &str) -> Result<(), String> {
+        let server = self.server(id)?;
+        if self.is_alive(id) { return Err("Stop the server before restoring a backup.".into()); }
+        let path = self.backup_file(id, file)?;
+        // Keep what is there now, in case this was a mistake.
+        let _ = backup::create(id, &server.saves_dir(), &server.config_dir(), &self.backups_dir(id), Some("before-restore"), Local::now());
+        backup::restore(&path, &server.saves_dir(), &server.config_dir())
+    }
+
+    pub fn backup_delete(&self, id: &str, file: &str) -> Result<(), String> {
+        std::fs::remove_file(self.backup_file(id, file)?).map_err(text)
+    }
+
+    // ---- network and clusters ----
+
+    pub fn net(&self, id: &str) -> Result<Value, String> {
+        let s = self.server(id)?;
+        let l = &s.launch;
+        let ip = machine::local_address();
+        let mut ports = vec![
+            json!({ "port": l.port, "proto": "UDP", "what": "Game", "forward": true }),
+            json!({ "port": l.port + 1, "proto": "UDP", "what": "Game (raw sockets)", "forward": s.game() == Game::Ase }),
+            json!({ "port": l.query_port, "proto": "UDP", "what": "Server list and query", "forward": true }),
+        ];
+        if l.rcon_enabled {
+            ports.push(json!({ "port": l.rcon_port, "proto": "TCP", "what": "Remote console (keep private)", "forward": false }));
+        }
+        let forward: Vec<String> = ports.iter().filter(|p| p["forward"] == true).map(|p| p["port"].to_string()).collect();
+        let firewall = format!("netsh advfirewall firewall add rule name=\"ARK {}\" dir=in action=allow protocol=UDP localport={}", s.name.replace('"', ""), forward.join(","));
+        let join = match s.game() {
+            Game::Ase => ip.as_ref().map(|ip| format!("{ip}:{}", l.query_port)),
+            Game::Asa => ip.as_ref().map(|ip| format!("{ip}:{}", l.port)),
+        };
+        let how = match s.game() {
+            Game::Ase => "In ARK press Tab and type  open ADDRESS:QUERYPORT , or add the address to Favorites in Steam's server browser.",
+            Game::Asa => "In ARK: Survival Ascended pick Join Game, Unofficial, and search for the server name. Or use the address with the game port.",
+        };
+        Ok(json!({ "localAddress": ip, "join": join, "ports": ports, "firewall": firewall, "how": how, "game": s.game().id() }))
+    }
+
+    pub fn public_address(&self) -> Result<String, String> { machine::public_address() }
+
+    pub fn clusters(&self) -> Value {
+        let mut map: Vec<(String, Vec<Server>)> = Vec::new();
+        for s in self.servers() {
+            if let Some(c) = s.launch.cluster_id.clone() {
+                match map.iter_mut().find(|(id, _)| *id == c) { Some((_, v)) => v.push(s), None => map.push((c, vec![s])) }
+            }
+        }
+        json!(map.iter().map(|(id, v)| json!({ "id": id, "dir": self.root().join("clusters").join(id), "game": v[0].game().id(),
+            "servers": v.iter().map(|s| json!({ "id": s.id, "name": s.name })).collect::<Vec<_>>() })).collect::<Vec<_>>())
+    }
+}
+
+pub fn parse_players(out: &str) -> Vec<Value> {
+    out.lines().filter_map(|l| {
+        let (n, rest) = l.trim().split_once('.')?;
+        n.trim().parse::<u32>().ok()?;
+        let (name, id) = rest.rsplit_once(',')?;
+        Some(json!({ "name": name.trim(), "id": id.trim() }))
+    }).collect()
+}
+
+/// 16 letters and digits from the system's random seed. Good enough for a local console password.
+pub fn random_password() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    const CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut out = String::new();
+    while out.len() < 16 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        h.write_usize(out.len());
+        out.push(CHARS[(h.finish() % CHARS.len() as u64) as usize] as char);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn players_parse() {
+        let p = parse_players("0. Ann, 76561198000000001\n1. Bob the Great, 76561198000000002\n");
+        assert_eq!(p.len(), 2);
+        assert_eq!(p[1]["name"], "Bob the Great");
+        assert!(parse_players("No Players Connected ").is_empty());
+    }
+
+    #[test]
+    fn password_shape() {
+        let a = random_password();
+        assert_eq!(a.len(), 16);
+        assert!(a.chars().all(|c| c.is_ascii_alphanumeric()));
+        assert_ne!(a, random_password());
+    }
+
+    fn make(tmp: &Path) -> (Ark, Server) {
+        let ark = Ark::new(tmp.to_path_buf());
+        let s = ark.create(&json!({ "name": "Test Island", "game": if cfg!(windows) { "asa" } else { "ase" }, "maxPlayers": 10 })).unwrap();
+        (ark, s)
+    }
+
+    #[test]
+    fn create_update_settings_backup_delete() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (ark, s) = make(tmp.path());
+        assert_eq!(s.id, "test-island");
+        assert_eq!(ark.status(&s.id), "not-installed");
+        assert_eq!(Ark::new(tmp.path().to_path_buf()).servers().len(), 1);
+        let second = ark.create(&json!({ "name": "Second", "game": s.game().id() })).unwrap();
+        assert_ne!(second.launch.port, s.launch.port);
+        assert!(ark.update(&second.id, &json!({ "port": s.launch.port })).unwrap_err().contains("already used by your server"));
+        let u = ark.update(&s.id, &json!({ "sessionName": "Renamed", "mods": ["931874"], "clusterId": "home", "extra": ["-NoTransferFromFiltering"] })).unwrap();
+        assert_eq!(u.launch.cluster_id.as_deref(), Some("home"));
+        assert!(ark.update(&s.id, &json!({ "sessionName": "bad?" })).is_err());
+
+        // Settings on a file that has unknown keys and comments that must survive.
+        std::fs::create_dir_all(s.config_dir()).unwrap();
+        std::fs::write(s.config_dir().join("GameUserSettings.ini"), "[ServerSettings]\n; keep\nOddKey=1\nXPMultiplier=2.0\n").unwrap();
+        ark.settings_set(&s.id, &json!({ "TamingSpeedMultiplier": "5", "ServerPVE": true, "EggHatchSpeedMultiplier": 10 })).unwrap();
+        let text = ark.ini_get(&s.id, "gameusersettings").unwrap();
+        assert!(text.contains("; keep") && text.contains("OddKey=1") && text.contains("TamingSpeedMultiplier=5.0") && text.contains("ServerPVE=True"));
+        assert!(ark.ini_get(&s.id, "game").unwrap().contains("EggHatchSpeedMultiplier=10.0"));
+        assert!(ark.settings_set(&s.id, &json!({ "XPMultiplier": "-3" })).is_err());
+        assert_eq!(ark.ini_get(&s.id, "gameusersettings").unwrap(), text);
+        let view = ark.settings(&s.id).unwrap();
+        assert!(view["items"].as_array().unwrap().iter().any(|i| i["key"] == "XPMultiplier" && i["value"] == "2.0" && i["isSet"] == true));
+
+        // Backups.
+        std::fs::create_dir_all(s.saves_dir()).unwrap();
+        std::fs::write(s.saves_dir().join("world.ark"), b"w").unwrap();
+        let name = ark.backup_create(&s.id, Some("manual")).unwrap();
+        assert!(name.ends_with("_manual.zip"));
+        std::fs::write(s.saves_dir().join("world.ark"), b"changed").unwrap();
+        ark.backup_restore(&s.id, &name).unwrap();
+        assert_eq!(std::fs::read(s.saves_dir().join("world.ark")).unwrap(), b"w");
+        assert!(ark.backup_restore(&s.id, "../evil.zip").is_err());
+        assert!(ark.backups(&s.id).unwrap()["items"].as_array().unwrap().len() >= 2);
+
+        assert!(ark.net(&s.id).unwrap()["firewall"].as_str().unwrap().contains("7777"));
+        assert_eq!(ark.clusters().as_array().unwrap().len(), 1);
+        ark.delete(&s.id, true).unwrap();
+        assert!(!s.dir().exists());
+        assert_eq!(ark.servers().len(), 1);
+    }
+
+    #[test]
+    fn guard_rails_before_install() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (ark, s) = make(tmp.path());
+        assert!(ark.start(&s.id).unwrap_err().contains("not installed"));
+        assert_eq!(ark.install_state(&s.id)["running"], false);
+        assert!(ark.command(&s.id, "ListPlayers").unwrap_err().contains("not running"));
+        assert!(ark.stop(&s.id).is_ok());
+    }
+
+    /// The install job with a made-up steamcmd that writes the server program, then fails once.
+    #[test]
+    fn install_job_with_a_fake_steamcmd() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (ark, s) = make(tmp.path());
+        let rel = s.game().exe_relative();
+        let parent = Path::new(rel).parent().unwrap().to_string_lossy().into_owned();
+        #[cfg(windows)]
+        let (fake, body) = (tmp.path().join("fake.cmd"), format!(
+            "@echo off\r\necho  Update state (0x61) downloading, progress: 50.00 (5 / 10)\r\nmkdir \"%~2\\{}\"\r\necho x> \"%~2\\{}\"\r\necho Success! App 'x' fully installed.\r\n",
+            parent.replace('/', "\\"), rel.replace('/', "\\")));
+        #[cfg(not(windows))]
+        let (fake, body) = (tmp.path().join("fake.sh"), format!(
+            "#!/bin/sh\necho ' Update state (0x61) downloading, progress: 50.00 (5 / 10)'\nmkdir -p \"$2/{parent}\"\necho x > \"$2/{rel}\"\necho \"Success! App 'x' fully installed.\"\n"));
+        std::fs::write(&fake, body).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let state = Arc::new(Install { data: Mutex::new(InstallData { running: true, ..Default::default() }), cancel: AtomicBool::new(false) });
+        ark.run_steamcmd(&s.id, &s, &state, &fake).unwrap();
+        assert!(ark.server(&s.id).unwrap().installed);
+        assert_eq!(lock(&state.data).percent, 50.0);
+        assert_eq!(ark.status(&s.id), "stopped");
+    }
+}

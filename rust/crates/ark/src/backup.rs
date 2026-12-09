@@ -1,0 +1,175 @@
+//! Backups of a server's saves and settings, as zip files that name themselves.
+use chrono::{DateTime, Local, NaiveDateTime, TimeZone};
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+
+/// `<server>_20260102-030405[_label].zip`. The label is made safe for a file name.
+pub fn backup_name(server_id: &str, when: DateTime<Local>, label: Option<&str>) -> String {
+    let stamp = when.format("%Y%m%d-%H%M%S");
+    match label.map(clean_label).filter(|l| !l.is_empty()) {
+        Some(l) => format!("{server_id}_{stamp}_{l}.zip"),
+        None => format!("{server_id}_{stamp}.zip"),
+    }
+}
+
+fn clean_label(label: &str) -> String {
+    let s: String = label.trim().chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else if c.is_whitespace() || c == '_' { '-' } else { '\0' }).filter(|c| *c != '\0').collect();
+    s.trim_matches('-').chars().take(30).collect()
+}
+
+/// (time, label) from a file name made by `backup_name`.
+pub fn parse_backup_name(server_id: &str, file: &str) -> Option<(DateTime<Local>, String)> {
+    let rest = file.strip_prefix(server_id)?.strip_prefix('_')?.strip_suffix(".zip")?;
+    let (stamp, label) = match rest.split_once('_') { Some((a, b)) => (a, b), None => (rest, "") };
+    let naive = NaiveDateTime::parse_from_str(stamp, "%Y%m%d-%H%M%S").ok()?;
+    Some((Local.from_local_datetime(&naive).earliest()?, label.to_string()))
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BackupInfo {
+    pub file: String,
+    pub when: String,
+    pub label: String,
+    pub size: u64,
+}
+
+pub fn list(dir: &Path, server_id: &str) -> Vec<BackupInfo> {
+    let mut v: Vec<(DateTime<Local>, BackupInfo)> = fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
+        let file = e.file_name().to_string_lossy().into_owned();
+        let (when, label) = parse_backup_name(server_id, &file)?;
+        Some((when, BackupInfo { file, when: when.format("%Y-%m-%d %H:%M").to_string(), label, size: e.metadata().map(|m| m.len()).unwrap_or(0) }))
+    }).collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0));
+    v.into_iter().map(|x| x.1).collect()
+}
+
+fn add_dir(zip: &mut zip::ZipWriter<fs::File>, base: &Path, dir: &Path, prefix: &str) -> Result<u64, String> {
+    let mut count = 0;
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for entry in fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
+        let path = entry.path();
+        let rel = path.strip_prefix(base).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
+        let name = format!("{prefix}/{rel}");
+        if path.is_dir() {
+            count += add_dir(zip, base, &path, prefix)?;
+        } else if let Ok(mut f) = fs::File::open(&path) {
+            // A save being written right now can fail to open; skipping beats failing the backup.
+            let mut data = Vec::new();
+            if f.read_to_end(&mut data).is_ok() {
+                zip.start_file(name, opts).map_err(|e| e.to_string())?;
+                zip.write_all(&data).map_err(|e| e.to_string())?;
+                count += 1;
+            }
+        }
+    }
+    Ok(count)
+}
+
+/// Zips `saves` and `config` (either may be missing) into `dest_dir`. Returns the new file name.
+pub fn create(server_id: &str, saves: &Path, config: &Path, dest_dir: &Path, label: Option<&str>, now: DateTime<Local>) -> Result<String, String> {
+    fs::create_dir_all(dest_dir).map_err(|e| e.to_string())?;
+    let name = backup_name(server_id, now, label);
+    let target = dest_dir.join(&name);
+    let tmp = dest_dir.join(format!("{name}.part"));
+    let file = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipWriter::new(file);
+    let mut count = 0;
+    if saves.is_dir() { count += add_dir(&mut zip, saves, saves, "saves")?; }
+    if config.is_dir() { count += add_dir(&mut zip, config, config, "config")?; }
+    zip.finish().map_err(|e| e.to_string())?;
+    if count == 0 {
+        let _ = fs::remove_file(&tmp);
+        return Err("There is nothing to back up yet: the server has not saved a world.".into());
+    }
+    fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
+    Ok(name)
+}
+
+/// Puts a backup's files back. The caller has already backed up the current state.
+pub fn restore(zip_path: &Path, saves: &Path, config: &Path) -> Result<(), String> {
+    let file = fs::File::open(zip_path).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|_| "That backup file is damaged.".to_string())?;
+    // Read everything first, so a broken zip leaves the current files alone.
+    let mut items: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+    let mut replace_saves = false;
+    let mut replace_config = false;
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
+        if f.is_dir() { continue; }
+        let Some(rel) = f.enclosed_name() else { continue };
+        let mut parts = rel.components();
+        let (root, rest): (String, PathBuf) = match parts.next() {
+            Some(c) => (c.as_os_str().to_string_lossy().into_owned(), parts.as_path().to_path_buf()),
+            None => continue,
+        };
+        let base = match root.as_str() {
+            "saves" => { replace_saves = true; saves }
+            "config" => { replace_config = true; config }
+            _ => continue,
+        };
+        let mut data = Vec::new();
+        f.read_to_end(&mut data).map_err(|_| "That backup file is damaged.".to_string())?;
+        items.push((base.join(rest), data));
+    }
+    if items.is_empty() { return Err("That backup has no files in it.".into()); }
+    if replace_saves && saves.is_dir() { fs::remove_dir_all(saves).map_err(|e| e.to_string())?; }
+    if replace_config && config.is_dir() { fs::remove_dir_all(config).map_err(|e| e.to_string())?; }
+    for (path, data) in items {
+        if let Some(p) = path.parent() { fs::create_dir_all(p).map_err(|e| e.to_string())?; }
+        fs::write(&path, data).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Deletes the oldest backups beyond `keep`. Returns how many were removed.
+pub fn prune(dir: &Path, server_id: &str, keep: usize) -> usize {
+    let all = list(dir, server_id);
+    all.iter().skip(keep).filter(|b| fs::remove_file(dir.join(&b.file)).is_ok()).count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(h: u32, m: u32, s: u32) -> DateTime<Local> {
+        Local.with_ymd_and_hms(2026, 1, 2, h, m, s).unwrap()
+    }
+
+    #[test]
+    fn names_round_trip() {
+        assert_eq!(backup_name("island", at(3, 4, 5), None), "island_20260102-030405.zip");
+        assert_eq!(backup_name("island", at(3, 4, 5), Some(" Before update! ")), "island_20260102-030405_Before-update.zip");
+        assert_eq!(backup_name("island", at(3, 4, 5), Some("???")), "island_20260102-030405.zip");
+        let (when, label) = parse_backup_name("island", "island_20260102-030405_Before-update.zip").unwrap();
+        assert_eq!((when, label.as_str()), (at(3, 4, 5), "Before-update"));
+        assert!(parse_backup_name("island", "other_20260102-030405.zip").is_none());
+        assert!(parse_backup_name("island", "island_notadate.zip").is_none());
+    }
+
+    #[test]
+    fn create_list_restore_prune() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (saves, config, dest) = (tmp.path().join("saves"), tmp.path().join("cfg"), tmp.path().join("backups"));
+        fs::create_dir_all(saves.join("TheIsland")).unwrap();
+        fs::create_dir_all(&config).unwrap();
+        fs::write(saves.join("TheIsland/world.ark"), b"world one").unwrap();
+        fs::write(config.join("Game.ini"), b"[x]\n").unwrap();
+        assert!(create("s", &tmp.path().join("none"), &tmp.path().join("none2"), &dest, None, at(1, 0, 0)).is_err());
+        let a = create("s", &saves, &config, &dest, None, at(1, 0, 0)).unwrap();
+        let b = create("s", &saves, &config, &dest, Some("later"), at(2, 0, 0)).unwrap();
+        let listed = list(&dest, "s");
+        assert_eq!(listed.iter().map(|x| x.file.as_str()).collect::<Vec<_>>(), vec![b.as_str(), a.as_str()]);
+        assert_eq!(listed[0].label, "later");
+        fs::write(saves.join("TheIsland/world.ark"), b"ruined").unwrap();
+        fs::write(saves.join("stray.txt"), b"x").unwrap();
+        restore(&dest.join(&a), &saves, &config).unwrap();
+        assert_eq!(fs::read(saves.join("TheIsland/world.ark")).unwrap(), b"world one");
+        assert!(!saves.join("stray.txt").exists());
+        assert_eq!(prune(&dest, "s", 1), 1);
+        assert_eq!(list(&dest, "s").len(), 1);
+        fs::write(dest.join("s_20260102-050000.zip"), b"not a zip").unwrap();
+        assert!(restore(&dest.join("s_20260102-050000.zip"), &saves, &config).unwrap_err().contains("damaged"));
+        assert!(saves.join("TheIsland/world.ark").exists());
+    }
+}

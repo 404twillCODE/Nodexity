@@ -1,0 +1,19 @@
+[package]
+name = "nodexity-ark"
+version = "0.6.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "ARK: Survival Evolved / Ascended dedicated server manager (SteamCMD, ini editing, RCON, backups)."
+
+[dependencies]
+ureq = "3"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+sysinfo = "0.33"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
