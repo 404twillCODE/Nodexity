@@ -54,7 +54,7 @@
   }
 
   await step("the dashboard lists the server", async () => {
-    await sees("Your servers");
+    await sees("Your worlds");
     await sleep(1000);
     button("close")?.click();
     await sees("selftest");
@@ -64,8 +64,8 @@
     await click("settings", false);
     await click("about", false);
     await sees("Patch notes");
-    await click("servers", false);
-    await click("manage server", false);
+    await click("home");
+    (await find("button.world-open")).click();
     await sees("Console");
   });
 

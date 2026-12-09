@@ -1,125 +1,261 @@
-//! The overview tab: how to join, and the activity graphs.
-use super::{copy_text, Detail, Tab};
-use crate::{graph::AreaGraph, state::{use_app, Tone}};
-use leptos::{prelude::*, task::spawn_local};
+//! The overview tab: panels you can move, resize, close and add back.
+use super::{Detail, Tab};
+use crate::{graph::Spark, layout::{self, Panel}, look::Address, state::{use_app, App}};
+use leptos::{html, prelude::*};
+use serde_json::json;
+use wasm_bindgen::JsCast;
 
 const RANGES: [(&str, f64); 4] = [("5 min", 300.0), ("10 min", 600.0), ("30 min", 1800.0), ("1 hr", 3600.0)];
+/// Where the layout is kept in the app's settings.
+const SAVED: &str = "serverPanels";
 
-#[component]
-fn ServerJoinGuide(d: Detail) -> impl IntoView {
-    let app = use_app();
-    let port = move || d.with_server(|s| s.port);
-    let status = Memo::new(move |_| d.with_server(|s| s.status.clone()));
-    let starting = move || status.get() == "STARTING";
-    let copy = move |address: String| spawn_local(async move {
-        if copy_text(&address).await {
-            app.notify(Tone::Success, "Address copied", "Paste it into Minecraft’s Server Address field.");
-        } else {
-            app.notify(Tone::Error, "Could not copy address", "You can select and copy the address below.");
+#[derive(Clone, Copy)]
+struct Board {
+    app: App,
+    panels: RwSignal<Vec<Panel>>,
+    grid: NodeRef<html::Div>,
+    /// The panel being moved, and the one it would trade places with.
+    moving: RwSignal<Option<&'static str>>,
+    over: RwSignal<Option<&'static str>>,
+    /// The panel being resized, with its top left corner.
+    sizing: StoredValue<Option<(&'static str, f64, f64)>>,
+}
+
+impl Board {
+    fn keep(self) {
+        self.app.save_settings(json!({ SAVED: layout::save(&self.panels.get_untracked()) }));
+    }
+}
+
+/// The panel under the pointer.
+fn panel_at(x: f64, y: f64) -> Option<&'static str> {
+    let under = document().element_from_point(x as f32, y as f32)?;
+    let id = under.closest("[data-panel]").ok().flatten()?.get_attribute("data-panel")?;
+    layout::PANELS.iter().map(|p| p.0).find(|known| *known == id)
+}
+
+fn number(value: String, unit: String) -> impl IntoView {
+    view! { <p class="big">{value}<small>{unit}</small></p> }
+}
+
+fn body(d: Detail, id: &'static str) -> AnyView {
+    let range = Signal::derive(move || RANGES[d.range.get()].1);
+    let times = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.0).collect::<Vec<_>>()));
+    match id {
+        "cpu" => {
+            let values = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.1).collect::<Vec<_>>()));
+            view! {
+                {move || match d.usage.get() {
+                    Some(u) => number(format!("{:.0}", u.cpu), "%".into()).into_any(),
+                    None => number("–".into(), idle(d)).into_any(),
+                }}
+                <Spark values=values timestamps=times time_range_seconds=range max=Signal::derive(|| 100.0) color="#5ee08a" />
+            }.into_any()
         }
+        "memory" => {
+            let values = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.2).collect::<Vec<_>>()));
+            let given = move || d.with_server(|s| s.ram_gb).filter(|g| *g > 0.0).unwrap_or(4.0);
+            let max = Signal::derive(move || given() * 1024.0);
+            view! {
+                {move || match d.usage.get() {
+                    Some(u) => number(format!("{:.1}", u.ram_mb / 1024.0), format!("of {} GB", given())).into_any(),
+                    None => number("–".into(), format!("of {} GB", given())).into_any(),
+                }}
+                <Spark values=values timestamps=times time_range_seconds=range max=max color="#8b7cff" />
+            }.into_any()
+        }
+        "players" => {
+            let names = Memo::new(move |_| d.console.story().online);
+            view! {
+                {move || match d.players.get() {
+                    Some((online, max)) => number(format!("{online}"), format!("of {max}")).into_any(),
+                    None => number("–".into(), idle(d)).into_any(),
+                }}
+                <div class="names">
+                    {move || (d.running.get() && d.players.get().map_or(true, |p| p.0 > 0.0)).then(|| names.get().into_iter().map(|n| view! { <span>{n}</span> }).collect_view())}
+                </div>
+            }.into_any()
+        }
+        "console" => console(d).into_any(),
+        "activity" => {
+            let events = Memo::new(move |_| d.console.story().events);
+            view! {
+                <ul class="events">
+                    {move || events.get().into_iter().map(|(time, what)| view! { <li><span>{what}</span><time>{time}</time></li> }).collect_view()}
+                </ul>
+                {move || events.with(Vec::is_empty).then(|| view! { <p class="hint">"Joins, saves and starts from the console show up here."</p> })}
+            }.into_any()
+        }
+        "join" => view! {
+            <div class="join">
+                <p>{move || format!("In Minecraft Java {}, choose Multiplayer → Add Server and paste the address.", d.with_server(|s| s.version.clone()))}</p>
+                <Address server=Signal::derive(move || d.server.get()) local=d.local_address />
+                <p class="hint">"On this computer you can also use localhost:" {move || d.with_server(|s| s.port)} ". The local address works for people on your network."</p>
+            </div>
+        }.into_any(),
+        _ => view! {
+            <dl class="facts">
+                <div><dt>"Version"</dt><dd>{move || d.with_server(|s| s.version.clone())}</dd></div>
+                <div><dt>"Type"</dt><dd>{move || d.with_server(|s| s.server_type.clone().unwrap_or_default())}</dd></div>
+                <div><dt>"Port"</dt><dd>{move || d.with_server(|s| s.port)}</dd></div>
+            </dl>
+            <button type="button" class="link" on:click=move |_| d.tab.set(Tab::Properties)>"Change game settings →"</button>
+        }.into_any(),
+    }
+}
+
+fn idle(d: Detail) -> String {
+    if d.running.get() { "waiting…".into() } else { "server is off".into() }
+}
+
+fn console(d: Detail) -> impl IntoView {
+    let c = d.console;
+    let output = NodeRef::<html::Div>::new();
+    let lines = Memo::new(move |_| c.tail(120));
+    // Stays at the newest line.
+    Effect::new(move |_| {
+        lines.track();
+        request_animation_frame(move || {
+            if let Some(Some(el)) = output.try_get_untracked() {
+                el.set_scroll_top(el.scroll_height());
+            }
+        });
     });
     view! {
-        <section class="join-guide" aria-label="How to play on your server">
-            <div class="join-guide-heading"><div>
-                <span class="app-eyebrow">{move || if d.running.get() { "READY TO PLAY" } else if starting() { "GETTING YOUR WORLD READY" } else { "YOUR NEXT STEP" }}</span>
-                <h2>{move || if d.running.get() { "Your world is ready. Jump in." } else if starting() { "Your server is starting up" } else { "Start your server, then join Minecraft" }}</h2>
-                <p>{move || if d.running.get() {
-                    format!("Open Minecraft Java {}, choose Multiplayer → Add Server, and paste an address below.", d.with_server(|s| s.version.clone()))
-                } else if starting() {
-                    "The first start can take longer while Minecraft prepares the world. Watch its progress in the console.".to_string()
-                } else {
-                    "Use Start server above. When it’s ready, connect using the same Minecraft version.".to_string()
-                }}</p>
-            </div><button class="btn-secondary" on:click=move |_| d.tab.set(Tab::Console)>{move || if starting() { "Watch startup" } else { "Open console" }}</button></div>
-            <div class="join-addresses">
-                <div><span>"Playing on this computer"</span><button title="Copy address for this computer" on:click=move |_| copy(format!("localhost:{}", d.with_server(|s| s.port)))><code>"localhost:"{port}</code><small>"Copy address"</small></button></div>
-                <div><span>"Friends on the same Wi-Fi / network"</span>{move || match d.local_address.get() {
-                    Some(address) => {
-                        let shown = address.clone();
-                        view! {
-                            <button title="Copy address for your network" on:click=move |_| copy(format!("{address}:{}", d.with_server(|s| s.port)))><code>{shown}":"{port}</code><small>"Copy address"</small></button>
-                        }.into_any()
+        <div class="mini-log" node_ref=output aria-label="Latest server log">
+            <For each=move || lines.get() key=|l| l.0 children=|(_, _, text, class)| view! { <div class=class>{text.to_string()}</div> } />
+            {move || lines.with(Vec::is_empty).then(|| view! { <p class="hint">{move || if d.running.get() { "Output will appear here…" } else { "Start the server to see its console." }}</p> })}
+        </div>
+        <form class="mini-command" on:submit=move |e| { e.prevent_default(); c.send_typed(d.name.get_value(), d.running.get_untracked()); }>
+            <input type="text" aria-label="Server command" placeholder="Type a command…" disabled=move || !d.running.get()
+                prop:value=move || c.typed().get() on:input=move |e| c.typed().set(event_target_value(&e)) />
+            <button type="button" on:click=move |_| d.tab.set(Tab::Console)>"Full console"</button>
+        </form>
+    }
+}
+
+fn frame(d: Detail, board: Board, id: &'static str) -> impl IntoView {
+    let size = Memo::new(move |_| board.panels.with(|all| all.iter().find(|p| p.id == id).map_or((4, 5), |p| (p.w, p.h))));
+    let title = layout::title(id);
+    // Both gestures capture the pointer, so they still end if it is let go outside the window.
+    let capture = |e: &leptos::ev::PointerEvent| {
+        if let Some(el) = e.current_target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) {
+            let _ = el.set_pointer_capture(e.pointer_id());
+        }
+    };
+    view! {
+        <section class="panel" data-panel=id aria-label=title
+            class:is-moving=move || board.moving.get() == Some(id)
+            class:is-target=move || board.over.get() == Some(id)
+            style=move || format!("grid-column: span {}; grid-row: span {}", size.get().0, size.get().1)>
+            <header
+                on:pointerdown=move |e| {
+                    let on_button = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                        .is_some_and(|t| t.closest("button").ok().flatten().is_some());
+                    if e.button() == 0 && !on_button {
+                        e.prevent_default();
+                        capture(&e);
+                        board.moving.set(Some(id));
                     }
-                    None => view! { <p>"Network address unavailable. Use this computer’s local network address and port "{port}"."</p> }.into_any(),
-                }}</div>
-            </div>
-            <div class="join-guide-footer"><p>"Friends outside your network? Open "<strong>"Connect tunnels"</strong>" in the sidebar to set up an internet address. These local addresses only work on your computer or network."</p><button on:click=move |_| d.tab.set(Tab::Properties)>"Change difficulty & game rules →"</button></div>
+                }
+                on:pointermove=move |e| {
+                    if board.moving.get_untracked() == Some(id) {
+                        let target = panel_at(e.client_x().into(), e.client_y().into()).filter(|t| *t != id);
+                        if board.over.get_untracked() != target {
+                            board.over.set(target);
+                        }
+                    }
+                }
+                on:pointerup=move |_| {
+                    board.moving.set(None);
+                    if let Some(target) = board.over.get_untracked() {
+                        board.over.set(None);
+                        board.panels.update(|all| layout::swap(all, id, target));
+                        board.keep();
+                    }
+                }
+                on:pointercancel=move |_| { board.moving.set(None); board.over.set(None); }>
+                <h2>{title}</h2>
+                <button type="button" aria-label=format!("Close {title}") title="Close"
+                    on:click=move |_| { board.panels.update(|all| all.retain(|p| p.id != id)); board.keep(); }>"✕"</button>
+            </header>
+            <div class="panel-body">{body(d, id)}</div>
+            <span class="panel-resize" role="separator" aria-label=format!("Resize {title}") title="Drag to resize"
+                on:pointerdown=move |e| {
+                    let corner = e.current_target().and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                        .and_then(|el| el.closest("[data-panel]").ok().flatten())
+                        .map(|panel| panel.get_bounding_client_rect());
+                    if let (0, Some(rect)) = (e.button(), corner) {
+                        e.prevent_default();
+                        capture(&e);
+                        board.sizing.set_value(Some((id, rect.left(), rect.top())));
+                    }
+                }
+                on:pointermove=move |e| {
+                    let Some((which, left, top)) = board.sizing.get_value() else { return };
+                    let Some(grid) = board.grid.get_untracked() else { return };
+                    let (w, h) = layout::cells(f64::from(e.client_x()) - left, f64::from(e.client_y()) - top, grid.client_width().into());
+                    let mut next = board.panels.get_untracked();
+                    layout::resize(&mut next, which, w, h);
+                    if board.panels.with_untracked(|old| *old != next) {
+                        board.panels.set(next);
+                    }
+                }
+                on:pointerup=move |_| if board.sizing.get_value().is_some() { board.sizing.set_value(None); board.keep(); }
+                on:pointercancel=move |_| board.sizing.set_value(None)></span>
         </section>
     }
 }
 
 #[component]
-fn Graphs(d: Detail) -> impl IntoView {
-    let range = Signal::derive(move || RANGES[d.range.get()].1);
-    let times = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.0).collect::<Vec<_>>()));
-    let cpu = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.1).collect::<Vec<_>>()));
-    let ram = Signal::derive(move || d.usage_history.with(|h| h.iter().map(|s| s.2).collect::<Vec<_>>()));
-    let ram_max = Signal::derive(move || match d.with_server(|s| s.ram_gb).filter(|g| *g > 0.0) {
-        Some(gb) => gb * 1024.0,
-        None => d.usage_history.with(|h| if h.is_empty() { 4096.0 } else { h.iter().fold(1.0, |m, s| s.2.max(m)) }),
-    });
-    let player_times = Signal::derive(move || d.player_history.with(|h| h.iter().map(|s| s.0).collect::<Vec<_>>()));
-    let player_values = Signal::derive(move || d.player_history.with(|h| h.iter().map(|s| s.1).collect::<Vec<_>>()));
-    let player_max = Signal::derive(move || d.players.get().map_or(20.0, |p| p.1).max(1.0));
-    view! {
-        <div class="flex-1 min-h-0 min-w-0 overflow-hidden">
-            <AreaGraph values=cpu timestamps=times time_range_seconds=range max=Signal::derive(|| 100.0) label="Processor"
-                format_tick=Callback::new(|v: f64| format!("{}%", v.round()))
-                current_value=Signal::derive(move || d.usage.get().map(|u| format!("{:.1}%", u.cpu))) />
-        </div>
-        <div class="flex-1 min-h-0 min-w-0 overflow-hidden">
-            <AreaGraph values=ram timestamps=times time_range_seconds=range max=ram_max label="Memory"
-                format_tick=Callback::new(|v: f64| format!("{:.1} GB", v / 1024.0))
-                current_value=Signal::derive(move || d.usage.get().map(|u| format!("{} MB", u.ram_mb.round()))) />
-        </div>
-        <div class="flex-1 min-h-0 min-w-0 overflow-hidden">
-            <AreaGraph values=player_values timestamps=player_times time_range_seconds=range max=player_max label="Players"
-                format_tick=Callback::new(|v: f64| format!("{}", v.round()))
-                current_value=Signal::derive(move || d.players.get().map(|(online, max)| format!("{online} / {max}"))) />
-        </div>
-    }
-}
-
-#[component]
 pub(crate) fn Overview(d: Detail) -> impl IntoView {
+    let app = use_app();
+    let board = Board {
+        app,
+        panels: RwSignal::new(app.settings.with_untracked(|s| layout::load(&s[SAVED]))),
+        grid: NodeRef::new(),
+        moving: RwSignal::new(None),
+        over: RwSignal::new(None),
+        sizing: StoredValue::new(None),
+    };
+    let adding = RwSignal::new(false);
+    let missing = Memo::new(move |_| board.panels.with(|all| {
+        layout::PANELS.iter().filter(|p| all.iter().all(|open| open.id != p.0)).map(|p| (p.0, p.1)).collect::<Vec<_>>()
+    }));
     let start_error = Memo::new(move |_| d.server.get()
         .filter(|s| s.status == "STOPPED")
         .and_then(|s| s.last_start_error)
         .filter(|e| !e.is_empty()));
     view! {
-        <div class="server-overview h-full overflow-y-auto custom-scrollbar">
-            <ServerJoinGuide d=d />
+        <div class="server-overview custom-scrollbar">
             {move || start_error.get().map(|error| view! {
                 <div class="app-server-start-error" role="alert"><strong>"Let’s get your server running"</strong><p>{error}</p><button on:click=move |_| d.tab.set(Tab::Console)>"View startup logs"</button></div>
             })}
-            <div class="overview-section-heading"><div><h2>"Server activity"</h2><p>"Live resource use while your server is running. History stays here as you switch tabs."</p></div></div>
-            <div class="flex items-center justify-end gap-1 mb-1.5 flex-shrink-0 flex-wrap">
-                <span class="text-text-muted text-xs mr-1.5">"Show last"</span>
-                {RANGES.iter().enumerate().map(|(index, &(label, _))| view! {
-                    <button type="button" on:click=move |_| d.range.set(index)
-                        aria-pressed=move || (d.range.get() == index).to_string()
-                        class=move || format!("px-2 py-0.5 text-xs font-mono rounded transition-colors {}", if d.range.get() == index {
-                            "bg-accent/20 text-accent border border-accent/40"
-                        } else {
-                            "text-text-muted hover:text-text-primary border border-transparent hover:border-border"
-                        })>
-                        {label}
-                    </button>
-                }).collect_view()}
-            </div>
-            <div class="overview-graphs">
-                <Show when=move || d.running.get() fallback=|| view! {
-                    <div class="flex-1 min-h-0 flex items-center justify-center border border-border rounded-lg bg-background-secondary">
-                        <div class="text-center">
-                            <p class="text-text-muted font-mono text-sm uppercase tracking-wider">"Server not running"</p>
-                            <p class="text-text-muted/70 font-mono text-xs mt-1">"Start the server to see CPU, RAM, and player graphs"</p>
+            <div class="board-tools">
+                <label>"Graphs show "
+                    <select aria-label="Graph time range" on:change=move |e| d.range.set(event_target_value(&e).parse().unwrap_or(0))>
+                        {RANGES.iter().enumerate().map(|(index, &(label, _))| view! {
+                            <option value=index.to_string() selected=d.range.get_untracked() == index>{format!("last {label}")}</option>
+                        }).collect_view()}
+                    </select>
+                </label>
+                <button type="button" on:click=move |_| { board.panels.set(layout::defaults()); adding.set(false); board.keep(); }>"Reset layout"</button>
+                <div class="board-add">
+                    <button type="button" aria-expanded=move || adding.get().to_string() disabled=move || missing.with(Vec::is_empty)
+                        on:click=move |_| adding.update(|open| *open = !*open)>"＋ Add panel"</button>
+                    {move || (adding.get() && !missing.with(Vec::is_empty)).then(|| view! {
+                        <div class="board-menu">
+                            {missing.get().into_iter().map(|(id, title)| view! {
+                                <button type="button" on:click=move |_| { board.panels.update(|all| layout::add(all, id)); adding.set(false); board.keep(); }>{title}</button>
+                            }).collect_view()}
                         </div>
-                    </div>
-                }>
-                    <Graphs d=d />
-                </Show>
+                    })}
+                </div>
             </div>
-            <p class="text-xs text-text-muted leading-relaxed">"Processor shows how much CPU the server uses. Memory shows the server process against its configured allocation. Players shows who is connected; these graphs do not measure server tick rate."</p>
+            <div class="board" node_ref=board.grid>
+                <For each=move || board.panels.with(|all| all.iter().map(|p| p.id).collect::<Vec<_>>()) key=|id| *id
+                    children=move |id| frame(d, board, id) />
+            </div>
         </div>
     }
 }

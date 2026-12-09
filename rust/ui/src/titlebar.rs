@@ -14,8 +14,7 @@ pub fn TitleBar(
     view! {
         <div class:setup-strip=strip class="app-titlebar h-10 bg-background-secondary border-b border-border flex items-center justify-between px-4 -webkit-app-region-drag">
             <div class="flex items-center gap-2.5 -webkit-app-region-drag">
-                <span class="app-brand-mark" aria-hidden="true">"N"</span>
-                <span class="text-xs font-mono text-text-secondary tracking-[0.2em]">"NODEXITY"</span>
+                                <span class="text-xs font-mono text-text-secondary tracking-[0.2em]">"NODEXITY"</span>
             </div>
             <div class="flex items-center gap-2 -webkit-app-region-no-drag">
                 <button aria-label="Minimize window" class="titlebar-btn titlebar-btn--minimize press" on:click=|_| action("minimize")>

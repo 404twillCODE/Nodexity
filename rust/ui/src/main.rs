@@ -6,6 +6,8 @@ mod discord;
 mod graph;
 mod javafit;
 mod javaget;
+mod layout;
+mod look;
 mod parts;
 mod servers;
 mod settings;

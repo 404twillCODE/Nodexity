@@ -5,12 +5,10 @@ pub fn TunnelsView() -> impl IntoView {
     view! {
         <div class="app-page app-tunnels h-full overflow-y-auto p-6 font-mono">
             <div class="w-full space-y-6 text-left">
-                <h1 class="text-2xl font-semibold text-text-primary uppercase tracking-wider text-center">
-                    "Connect tunnels"
-                </h1>
-                <p class="text-sm text-text-secondary text-center">
-                    "Give your Minecraft server a public address without port forwarding. Use any tunneling tool you like; run it on your machine and point it at your server port."
-                </p>
+                <div class="app-page-header">
+                    <h1>"Connect tunnels"</h1>
+                    <p>"Give your Minecraft server a public address without port forwarding. Use any tunneling tool you like; run it on your machine and point it at your server port."</p>
+                </div>
 
                 <div class="system-card p-6 border-l-4 border-accent space-y-4">
                     <h2 class="text-sm font-semibold text-text-primary uppercase tracking-wider">
@@ -39,7 +37,7 @@ pub fn TunnelsView() -> impl IntoView {
                         </li>
                     </ul>
                     <p class="text-xs text-text-muted pt-2 border-t border-border">
-                        "Your server port is shown on each server’s dashboard (and in server settings). Use that port when configuring the tunnel. Share the public URL/host the tunnel gives you so players can connect."
+                        "Your server port is shown on each server’s page. Use that port when configuring the tunnel. Then open the server, point at its local address and add the public address the tunnel gave you, so you can copy it any time."
                     </p>
                 </div>
             </div>

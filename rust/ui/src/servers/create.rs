@@ -532,7 +532,10 @@ impl Dialog {
 }
 
 #[component]
-pub fn CreateServerButton() -> impl IntoView {
+pub fn CreateServerButton(
+    /// Drawn as the "New" tile of the side rail.
+    #[prop(optional)] rail: bool,
+) -> impl IntoView {
     let dialog = Dialog::new(use_app());
     dialog.load_settings();
     dialog.watch();
@@ -540,6 +543,12 @@ pub fn CreateServerButton() -> impl IntoView {
     move || {
         if open.get() {
             super::create_view::modal(dialog).into_any()
+        } else if rail {
+            view! {
+                <button type="button" class="rail-item rail-new" title="Create server" on:click=move |_| dialog.show()>
+                    <span class="rail-plus" aria-hidden="true">"＋"</span><span>"New"</span>
+                </button>
+            }.into_any()
         } else {
             view! { <button class="btn-primary press" on:click=move |_| dialog.show()>"Create server"</button> }.into_any()
         }

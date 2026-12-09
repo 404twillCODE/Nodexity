@@ -1,0 +1,176 @@
+/* The landscape look: slim rail, Home in the open air, a banner per server and movable panels.
+   Nothing here animates or blurs: the app should cost nothing while it just sits there. */
+:root { --ink: #0b0d11; --line: #ffffff17; --soft: #a7b0bc; --faint: #78828f; --go: #5ee08a; --glass: #14171ce6; }
+.nodexity-app, .app-workspace { background: var(--ink); }
+.app-titlebar { height: 36px; background: var(--ink); border-color: #ffffff0f; padding: 0 12px 0 20px; }
+.app-workspace main { background: var(--ink); }
+
+/* Rail */
+.rail { display: flex; flex-direction: column; align-items: center; flex: 0 0 92px; min-height: 0; padding: 10px 0 12px; gap: 8px; background: #0d0f13; border-right: 1px solid var(--line); }
+.rail-item { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; width: 76px; padding: 7px 4px; border-radius: 14px; color: var(--soft); font: 11px var(--font-inter); }
+.rail-item > span:last-child { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rail-item:hover { background: #ffffff0a; color: #fff; }
+.rail-item[aria-current="page"] { background: #5ee08a1f; box-shadow: inset 0 0 0 1px #5ee08a66; color: #fff; }
+.rail-item svg { width: 22px; height: 22px; }
+.rail-home img { width: 36px; height: 36px; }
+.rail-servers { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; min-height: 0; width: 100%; overflow: hidden auto; padding-top: 8px; border-top: 1px solid var(--line); }
+.rail-tile { position: relative; display: block; width: 46px; height: 46px; }
+.dot { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #0d0f13; background: #5d6672; }
+.dot.is-running { background: var(--go); }
+.dot.is-starting { background: #ffc14d; }
+.rail-plus { display: grid; place-items: center; width: 46px; height: 46px; border: 1px dashed #ffffff33; border-radius: 13px; font-size: 20px; }
+.rail-pages { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); width: 100%; }
+
+/* A server's picture */
+.server-icon { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 28%; box-shadow: inset 0 0 0 1px #ffffff26; overflow: hidden; }
+.server-icon > * { grid-area: 1 / 1; width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 3px #0007); }
+.server-icon > .is-hidden { visibility: hidden; }
+
+/* Home */
+.home { height: 100%; overflow-y: auto; padding: 44px 44px 60px; background: linear-gradient(#0b0d1100 62%, #0b0d11), url("/art/night.svg") center bottom / cover; font-family: var(--font-inter); }
+.home-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 20px; }
+.nodexity-app .home-head h1 { font-size: clamp(48px, 6vw, 84px); font-weight: 800; letter-spacing: -.05em; line-height: 1; text-shadow: 0 4px 24px #0009; }
+.home-head p { margin-top: 8px; color: var(--go); font-weight: 600; text-shadow: 0 2px 8px #000; }
+.home-tools { display: flex; align-items: center; gap: 12px; }
+.worlds { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 36px 56px; margin-top: 72px; }
+.world { display: flex; flex-direction: column; align-items: center; width: 270px; text-align: center; text-shadow: 0 2px 10px #000, 0 0 3px #000; cursor: pointer; }
+.world-open { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
+.world-open .server-icon { width: 150px; height: 150px; box-shadow: inset 0 0 0 1px #ffffff40, 0 18px 40px #0009; }
+.world:hover .world-open .server-icon { box-shadow: inset 0 0 0 2px #fff9, 0 18px 40px #0009; }
+.world-open strong { max-width: 270px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 32px; font-weight: 800; letter-spacing: -.03em; }
+.world-status { color: var(--soft); font-size: 14px; }
+.world.is-running .world-status { color: var(--go); font-weight: 600; }
+.world.is-starting .world-status { color: #ffc14d; }
+.world-facts { display: flex; justify-content: center; gap: 34px; margin: 10px 0 14px; color: var(--soft); font-size: 12px; }
+.world-facts b { display: block; font-size: 24px; font-weight: 800; color: #fff; }
+.world-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; text-shadow: none; }
+.world .app-server-start-error { margin-top: 14px; text-shadow: none; background: #14171cf2; cursor: auto; }
+.home > .system-card { max-width: 640px; margin: 60px auto 0; }
+
+/* Round buttons used on Home and the banner */
+.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 22px; border-radius: 99px; border: 1px solid #ffffff26; background: #0b0d11cc; color: #eef2f5; font: 500 13px var(--font-inter); white-space: nowrap; }
+.pill:hover:not(:disabled) { border-color: #ffffff66; }
+.pill:disabled { opacity: .6; }
+.pill.is-go { background: var(--go); border-color: var(--go); color: #06220f; font-weight: 700; }
+.pill.is-big { min-height: 48px; padding: 0 52px; font-size: 17px; }
+.pill.is-quiet { color: #d7a99a; }
+.pill.is-danger { background: #8e3528; border-color: #e58d72; }
+.pill.is-waiting { color: #ffc14d; }
+
+/* Server screen */
+.app-server-detail { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; background: var(--ink); }
+.banner { position: relative; z-index: 5; display: flex; align-items: flex-end; gap: 22px; flex-shrink: 0; min-height: 210px; padding: 16px 28px 10px; background: linear-gradient(#0b0d1100 45%, #0b0d11), url("/art/night.svg") center 72% / cover; }
+.is-stopped .banner { background-image: linear-gradient(#0b0d1166, #0b0d11), url("/art/day.svg"); }
+.banner-icon { position: relative; flex-shrink: 0; width: 112px; height: 112px; margin-bottom: 4px; }
+.banner-icon > span:last-child { position: absolute; right: -6px; top: -6px; display: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #111; font-size: 14px; }
+.banner-icon:hover > span:last-child, .banner-icon:focus-visible > span:last-child { display: grid; }
+.banner-text { min-width: 0; flex: 1; font-family: var(--font-inter); }
+.banner-state { color: var(--soft); font-weight: 600; font-size: 13px; text-shadow: 0 2px 8px #000; }
+.banner-state.is-running { color: var(--go); }
+.banner-state.is-starting { color: #ffc14d; }
+.nodexity-app .banner h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(44px, 6.4vw, 92px); font-weight: 800; letter-spacing: -.05em; line-height: 1.08; text-shadow: 0 4px 24px #0009; }
+.banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.banner.is-small { min-height: 0; align-items: center; padding-top: 12px; padding-bottom: 10px; }
+.banner.is-small .banner-icon { width: 60px; height: 60px; margin: 0; }
+.banner.is-small .banner-state { display: none; }
+.nodexity-app .banner.is-small h1 { font-size: 30px; }
+.banner.is-small .banner-actions { margin-top: 6px; }
+.banner.is-small .pill { min-height: 32px; padding: 0 16px; font-size: 12px; }
+
+.server-tabs { display: flex; gap: 4px; flex-shrink: 0; overflow-x: auto; padding: 2px 24px 8px; border-bottom: 1px solid var(--line); }
+.server-tabs button { flex-shrink: 0; padding: 7px 14px; border-radius: 99px; color: var(--soft); font: 500 12px var(--font-inter); }
+.server-tabs button:hover { color: #fff; }
+.server-tabs button[aria-pressed="true"] { background: #5ee08a1f; box-shadow: inset 0 0 0 1px #5ee08a55; color: #fff; }
+
+/* Address: local always, public on hover */
+.address { position: relative; font-family: var(--font-inter); text-shadow: none; }
+.address-local { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 18px; border-radius: 99px; border: 1px solid #ffffff26; background: #0b0d11cc; font-size: 13px; color: #eef2f5; }
+.address-local small { color: var(--faint); }
+.address-local code { font-size: 13px; }
+.banner.is-small .address-local { min-height: 32px; }
+/* The padding keeps the pointer inside while it crosses the gap. */
+.address-public { position: absolute; z-index: 30; left: 0; top: 100%; width: 330px; visibility: hidden; margin-top: 0; padding: 14px; border-radius: 14px; border: 1px solid #ffffff26; background: #161a21; box-shadow: 0 16px 40px #000b; text-align: left; }
+.address-public::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 10px; }
+.address:hover .address-public, .address:focus-within .address-public, .address.is-editing .address-public { visibility: visible; }
+.address-public > small { display: block; margin-bottom: 8px; color: var(--faint); font-size: 11px; }
+.address-public > div, .address-public form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.address-public code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; color: #fff; }
+.address-public input { flex: 1 1 100%; padding: 8px 10px; font-size: 13px; }
+.address-public button { padding: 6px 12px; border-radius: 8px; border: 1px solid #ffffff26; background: #ffffff0a; color: #eef2f5; font-size: 12px; }
+.address-public button.address-add, .address-public button[type="submit"] { border-color: #5ee08a66; color: var(--go); }
+.address-public p { margin-top: 8px; color: var(--faint); font-size: 11px; }
+
+/* Overview panels. Row height and gap are also in layout.rs. */
+.server-overview { flex: 1; min-height: 0; height: 100%; overflow-y: auto; padding: 8px 24px 24px; font-family: var(--font-inter); }
+.board-tools { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--faint); }
+.board-tools select { padding: 4px 8px; font-size: 12px; }
+.board-tools button { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); color: var(--soft); font-size: 12px; }
+.board-tools button:hover:not(:disabled) { color: #fff; border-color: #ffffff44; }
+.board-tools button:disabled { opacity: .4; }
+.board-add { position: relative; }
+.board-menu { position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; gap: 2px; min-width: 160px; padding: 6px; border-radius: 12px; border: 1px solid #ffffff26; background: #161a21; box-shadow: 0 16px 40px #000b; }
+.board-tools .board-menu button { border: 0; border-radius: 8px; text-align: left; }
+.board-menu button:hover { background: #ffffff0f; }
+.board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 20px; grid-auto-flow: row dense; gap: 14px; }
+.panel { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 18px; border: 1px solid var(--line); background: var(--glass); }
+.panel > header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; padding: 8px 14px 0 16px; cursor: grab; touch-action: none; user-select: none; }
+.nodexity-app .panel > header h2 { font-size: 13px; font-weight: 500; color: var(--soft); letter-spacing: 0; }
+.panel > header button { visibility: hidden; padding: 0 4px; color: var(--faint); font-size: 12px; }
+.panel:hover > header button, .panel > header button:focus-visible { visibility: visible; }
+.panel.is-moving { opacity: .6; }
+.panel.is-moving > header { cursor: grabbing; }
+.panel.is-target { border-color: var(--go); box-shadow: inset 0 0 0 1px var(--go); }
+.panel-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; padding: 2px 16px 12px; }
+.panel-resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; border-radius: 0 0 14px 0; background: linear-gradient(135deg, transparent 52%, #ffffff40 52% 60%, transparent 60% 72%, #ffffff40 72% 80%, transparent 80%); opacity: .35; }
+.panel:hover > .panel-resize { opacity: 1; }
+.big { font-size: 50px; font-weight: 800; letter-spacing: -.05em; line-height: 1.1; white-space: nowrap; }
+.big small { margin-left: 8px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
+.spark { display: block; flex: 1; min-height: 0; width: 100%; margin-top: 4px; }
+.names { display: flex; flex-wrap: wrap; align-content: flex-end; gap: 6px; flex: 1; min-height: 0; overflow: hidden; }
+.names span { padding: 4px 10px; border-radius: 8px; background: #ffffff0f; font-size: 12px; }
+.mini-log { flex: 1; min-height: 0; overflow: auto; font: 12px/1.7 Consolas, Menlo, monospace; color: #c3c9d2; user-select: text; }
+.mini-log div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mini-log .is-error { color: #f87171; }
+.mini-log .is-warning { color: #ffc14d; }
+.mini-log .is-command { color: var(--go); }
+.mini-command { display: flex; gap: 8px; margin-top: 8px; padding-right: 10px; }
+.mini-command input { flex: 1; min-width: 0; padding: 8px 12px; font: 12px Consolas, monospace; }
+.mini-command button { flex-shrink: 0; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); color: var(--soft); font-size: 12px; }
+.events { flex: 1; min-height: 0; overflow: auto; margin: 4px 0 0; }
+.events li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13px; }
+.events time { color: var(--faint); font-size: 11px; white-space: nowrap; }
+.hint { color: var(--faint); font-size: 12px; }
+.join { flex: 1; overflow: visible; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 13px; padding-top: 6px; }
+.panel[data-panel="join"] .panel-body { overflow: visible; }
+.facts div { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px; }
+.facts dt { color: var(--faint); }
+.link { align-self: flex-start; margin-top: auto; color: var(--go); font-size: 12px; }
+
+/* Icon picker */
+.nodexity-app.app-modal-layer.icon-layer { display: grid; place-items: center; background: #000a; padding: 30px; }
+.icon-picker { width: min(640px, 100%); max-height: 100%; overflow-y: auto; padding: 22px; border-radius: 18px; border: 1px solid #ffffff26; background: #161a21; font-family: var(--font-inter); }
+.icon-picker header { display: flex; align-items: center; gap: 14px; }
+.icon-picker header > div { flex: 1; min-width: 0; }
+.icon-picker header p { color: var(--faint); font-size: 12px; }
+.icon-preview { width: 56px; height: 56px; flex-shrink: 0; }
+.icon-picker h3 { margin: 18px 0 10px; font-size: 14px; }
+.icon-colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+.icon-colors button { aspect-ratio: 1; border-radius: 12px; }
+.icon-symbols { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+.icon-symbols button { aspect-ratio: 1; padding: 6px; border-radius: 12px; border: 1px solid var(--line); }
+.icon-symbols .server-icon { box-shadow: none; }
+.icon-colors button[aria-pressed="true"], .icon-symbols button[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The other pages get the same sky behind their heading. */
+.app-page { padding-top: 0; }
+.nodexity-app .app-page > .app-page-header { max-width: none; margin: 0 -36px 24px; padding: 62px 36px 14px; border: 0; background: linear-gradient(#0b0d1100 35%, #0b0d11), url("/art/night.svg") center 62% / cover; }
+.nodexity-app .app-page-header h1 { margin: 0; font-size: 52px; font-weight: 800; text-shadow: 0 4px 24px #0009; }
+.app-page-header p { text-shadow: 0 2px 8px #000; }
+.app-tunnels > div { max-width: none; }
+.app-tunnels .system-card { max-width: 1100px; }
+.nodexity-app .app-tunnels .app-page-header { margin: -24px -24px 0; padding: 62px 24px 14px; border: 0; background: linear-gradient(#0b0d1100 35%, #0b0d11), url("/art/night.svg") center 62% / cover; }
+.nodexity-app :is(.system-card) { border-radius: 18px; background: var(--glass); border-color: var(--line); }
+.nodexity-app :is(.btn-primary, .btn-secondary) { border-radius: 99px; }
+.nodexity-app .btn-primary { background: var(--go); border-color: var(--go); color: #06220f; font-weight: 700; }
+.nodexity-app .btn-primary:hover { background: #75e89d; border-color: #75e89d; color: #06220f; }
+@media (max-width: 1280px) { .nodexity-app .app-page > .app-page-header { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px; } }

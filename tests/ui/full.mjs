@@ -23,9 +23,9 @@ try {
   const version = versions.includes("1.21.1") ? "1.21.1" : versions[0];
   const made = await api(`createServer('walk','paper','${version}',1,${port},null,'walk')`);
   say("create paper", version, made.success, made.error ?? "");
-  await app.click("settings"); await sleep(500); await app.click("servers");
-  await app.waitFor("Manage server", 20000);
-  await app.click("manage server");
+  await app.click("settings"); await sleep(500); await app.click("home");
+  await app.waitFor("Your worlds", 20000);
+  await app.run("document.querySelector('button.world-open').click()");
   await app.waitFor("Console", 10000);
   await sleep(1000);
   say("start clicked", await app.click("start"));

@@ -50,6 +50,9 @@ pub fn list(store: &Store, manager: Option<&Manager>) -> io::Result<Vec<Value>> 
             "ramGB": or("ramGB", json!(4)),
             "serverType": or("serverType", json!("paper")),
             "lastStartError": cfg["lastStartError"],
+            "icon": cfg["icon"],
+            "color": cfg["color"],
+            "publicAddress": cfg["publicAddress"],
         }));
     }
     out.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
@@ -155,6 +158,26 @@ pub fn update_ram(store: &Store, name: &str, ram_gb: f64) -> Value {
     }
 }
 
+/// How a server looks and the address people outside the network use. Only the keys given are
+/// changed; an empty string puts the default back.
+pub fn update_details(store: &Store, name: &str, changes: &Value) -> Value {
+    if store.server(name).is_none() {
+        return failure("Server not found");
+    }
+    let mut patch = serde_json::Map::new();
+    for key in ["icon", "color", "publicAddress"] {
+        let Some(text) = changes[key].as_str().map(str::trim) else { continue };
+        if text.len() > 253 || text.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return failure("That does not look like an address. Use something like name.playit.gg:12345.");
+        }
+        patch.insert(key.into(), if text.is_empty() { Value::Null } else { json!(text) });
+    }
+    match store.patch_server(name, Value::Object(patch)) {
+        Ok(()) => json!({ "success": true }),
+        Err(e) => failure(e.to_string()),
+    }
+}
+
 pub(crate) fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
@@ -218,6 +241,25 @@ fn import_inner(store: &Store, source: &Path, name: &str) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn details_are_saved_listed_and_removed() {
+        let t = tempfile::tempdir().unwrap();
+        let store = Store::new(t.path());
+        let folder = store.servers_dir().unwrap().join("alpha");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("server.jar"), "").unwrap();
+        assert_eq!(update_details(&store, "alpha", &json!({ "icon": "tnt" }))["success"], false);
+        store.patch_server("alpha", json!({ "ramGB": 2 })).unwrap();
+        update_details(&store, "alpha", &json!({ "icon": "tnt", "color": "red", "publicAddress": " a.playit.gg:1 " }));
+        let one = list(&store, None).unwrap().remove(0);
+        assert_eq!((&one["icon"], &one["color"], &one["publicAddress"]), (&json!("tnt"), &json!("red"), &json!("a.playit.gg:1")));
+        assert_eq!(update_details(&store, "alpha", &json!({ "publicAddress": "two words" }))["success"], false);
+        update_details(&store, "alpha", &json!({ "publicAddress": "" }));
+        let one = list(&store, None).unwrap().remove(0);
+        assert!(one["publicAddress"].is_null());
+        assert_eq!((&one["icon"], &one["ramGB"]), (&json!("tnt"), &json!(2)));
+    }
 
     #[test]
     fn creates_from_a_jar_and_imports_a_folder() {

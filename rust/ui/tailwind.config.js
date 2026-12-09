@@ -3,10 +3,10 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: { DEFAULT: "#0a0a0a", secondary: "#111111" },
-        accent: { DEFAULT: "#2EF2A2", hover: "#26D98F" },
-        text: { primary: "#ffffff", secondary: "#a0a0a0", muted: "#777777" },
-        border: { DEFAULT: "#252525", hover: "#3a3a3a" },
+        background: { DEFAULT: "#0b0d11", secondary: "#13161b" },
+        accent: { DEFAULT: "#5ee08a", hover: "#4bcc77" },
+        text: { primary: "#ffffff", secondary: "#a7b0bc", muted: "#78828f" },
+        border: { DEFAULT: "#242932", hover: "#394150" },
         minecraft: { stone: "#8B8B8B", grass: "#7CB342", dirt: "#8B6F47", wood: "#8B4513" },
       },
       fontFamily: {

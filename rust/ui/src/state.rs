@@ -22,6 +22,14 @@ pub struct Server {
     pub server_type: Option<String>,
     #[serde(default)]
     pub last_start_error: Option<String>,
+    /// Chosen symbol and colour; without them both are picked from the server's id.
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub color: Option<String>,
+    /// What friends outside the network type, e.g. a playit.gg address.
+    #[serde(default)]
+    pub public_address: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq)]

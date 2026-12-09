@@ -55,7 +55,7 @@ try {
   console.log("new copy running:", mine().length);
   console.log("old file removed:", !fs.existsSync(exe + ".old"));
   app = await connect();
-  await app.waitFor("Your servers");
+  await app.waitFor("Your worlds");
   console.log("What's new not repeated:", !(await app.text()).includes("What's new"));
   await app.waitFor("Nodexity 9.9.9 is ready", 20000);
   await app.click("later");

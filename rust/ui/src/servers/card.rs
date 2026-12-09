@@ -1,4 +1,4 @@
-use crate::{api, parts::StatusBadge, state::{use_app, Server, Tone}};
+use crate::{api, look::ServerIcon, state::{use_app, Server, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -12,6 +12,8 @@ pub fn ServerCard(server: Memo<Server>, on_open: Callback<String>) -> impl IntoV
     let restarting = RwSignal::new(false);
     let confirm_kill = RwSignal::new(false);
     let start_pending = RwSignal::new(false);
+    // (processor %, memory in MB)
+    let usage = RwSignal::new(None::<(f64, f64)>);
 
     let running = Memo::new(move |_| server.with(|s| s.status == "RUNNING"));
     let stopped = Memo::new(move |_| server.with(|s| s.status == "STOPPED"));
@@ -34,11 +36,16 @@ pub fn ServerCard(server: Memo<Server>, on_open: Callback<String>) -> impl IntoV
         clear();
         if !running.get() {
             players.set(None);
+            usage.set(None);
             return;
         }
         let update = move || {
             let Some(name) = id.try_get_value() else { return };
             spawn_local(async move {
+                let used = api::reply("get_server_usage", json!({ "serverName": name })).await;
+                if let (true, Some(cpu), Some(mb)) = (used["success"] == true, used["cpu"].as_f64(), used["ramMB"].as_f64()) {
+                    usage.try_set(Some((cpu, mb)));
+                }
                 let result = api::reply("get_player_count", json!({ "serverName": name })).await;
                 if result["success"] == true {
                     if let (Some(online), Some(max)) = (result["online"].as_u64(), result["max"].as_u64()) {
@@ -48,7 +55,7 @@ pub fn ServerCard(server: Memo<Server>, on_open: Callback<String>) -> impl IntoV
             });
         };
         update();
-        timer.set_value(set_interval_with_handle(update, Duration::from_secs(8)).ok());
+        timer.set_value(set_interval_with_handle(update, Duration::from_secs(4)).ok());
     });
     on_cleanup(clear);
 
@@ -96,9 +103,23 @@ pub fn ServerCard(server: Memo<Server>, on_open: Callback<String>) -> impl IntoV
         });
     };
 
+    let status_line = move || {
+        if running.get() {
+            match players.get() {
+                Some((0, _)) => "Running · nobody on".to_string(),
+                Some((online, _)) => format!("{online} playing"),
+                None => "Running".to_string(),
+            }
+        } else if starting.get() {
+            "Starting…".to_string()
+        } else {
+            "Off".to_string()
+        }
+    };
+
     view! {
-        <article class="app-server-card fade-in" on:click=move |e| {
-            // Buttons inside the card do their own thing.
+        <article class=move || format!("world is-{}", server.with(|s| s.status.to_lowercase())) on:click=move |e| {
+            // Buttons inside do their own thing.
             let on_button = e.target()
                 .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
                 .is_some_and(|t| t.closest("button").ok().flatten().is_some());
@@ -106,60 +127,41 @@ pub fn ServerCard(server: Memo<Server>, on_open: Callback<String>) -> impl IntoV
                 open();
             }
         }>
-            <div class="app-server-card-top">
-                <div class="app-server-identity">
-                    <span class="app-server-glyph" aria-hidden="true">
-                        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
-                            <rect x="3" y="3" width="18" height="8" rx="2" />
-                            <rect x="3" y="13" width="18" height="8" rx="2" />
-                            <path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" />
-                        </svg>
-                    </span>
-                    <div>
-                        <button type="button" class="app-server-name" on:click=move |_| open()>{move || server.with(|s| s.name.clone())}</button>
-                        <p>"Minecraft Java server"</p>
-                    </div>
-                </div>
-                <StatusBadge status=Signal::derive(move || server.with(|s| s.status.clone())) />
-            </div>
-            <div class="app-server-metadata">
-                <span><small>"VERSION"</small>{move || server.with(|s| s.version.clone())}</span>
-                <span><small>"PORT"</small>{move || server.with(|s| s.port)}</span>
-                <span><small>"MEMORY"</small>{move || server.with(|s| s.ram_gb.filter(|r| *r > 0.0).unwrap_or(4.0))} " GB"</span>
-                {move || players.get().filter(|_| running.get()).map(|(online, max)| view! {
-                    <span><small>"PLAYERS"</small>{online} " / " {max}</span>
+            <button type="button" class="world-open" on:click=move |_| open()>
+                <ServerIcon server=Signal::derive(move || Some(server.get())) />
+                <strong>{move || server.with(|s| s.name.clone())}</strong>
+            </button>
+            <p class="world-status">{status_line}</p>
+            <p class="world-facts">
+                {move || match usage.get().filter(|_| running.get()) {
+                    Some((cpu, mb)) => view! { <span><b>{format!("{cpu:.0}%")}</b>"processor"</span><span><b>{format!("{:.1} GB", mb / 1024.0)}</b>"memory"</span> }.into_any(),
+                    None => view! { <span><b>{move || server.with(|s| s.version.clone())}</b>"version"</span><span><b>{ram()} " GB"</b>"memory"</span> }.into_any(),
+                }}
+            </p>
+            <div class="world-actions">
+                {move || stopped.get().then(|| view! {
+                    <button type="button" class="pill is-go" disabled=move || start_pending.get() on:click=move |_| start()>
+                        {move || if start_pending.get() { "Starting…" } else { "Start" }}
+                    </button>
+                })}
+                {move || running.get().then(|| view! {
+                    <button type="button" class="pill" on:click=move |_| stop()>"Stop"</button>
+                    <button type="button" class="pill" disabled=move || restarting.get() on:click=move |_| restart()>
+                        {move || if restarting.get() { "Restarting…" } else { "Restart" }}
+                    </button>
+                })}
+                {move || (starting.get() || running.get()).then(|| view! {
+                    <button type="button" class=move || if confirm_kill.get() { "pill is-danger" } else { "pill is-quiet" } on:click=move |_| kill()>
+                        {move || if confirm_kill.get() { "Confirm force stop" } else { "Force stop" }}
+                    </button>
                 })}
             </div>
             {move || start_error.get().map(|error| view! {
                 <div class="app-server-start-error" role="alert">
                     <strong>"Couldn’t start this server"</strong>
                     <p>{error}</p>
-                    <button type="button" on:click=move |_| open()>"Open server details →"</button>
                 </div>
             })}
-            <div class="app-server-card-footer">
-                <button class="app-manage-server" type="button" on:click=move |_| open()>"Manage server " <span aria-hidden="true">"↗"</span></button>
-                <div class="app-server-actions">
-                    {move || stopped.get().then(|| view! {
-                        <button type="button" class="btn-primary" disabled=move || start_pending.get() on:click=move |e| { e.stop_propagation(); start(); }>
-                            <span aria-hidden="true">"▷"</span> " " {move || if start_pending.get() { "Starting…" } else { "Start server" }}
-                        </button>
-                    })}
-                    {move || running.get().then(|| view! {
-                        <button type="button" class="btn-secondary" on:click=move |e| { e.stop_propagation(); stop(); }>"Stop"</button>
-                        <button type="button" class="btn-secondary" disabled=move || restarting.get() on:click=move |e| { e.stop_propagation(); restart(); }>
-                            {move || if restarting.get() { "Restarting…" } else { "Restart" }}
-                        </button>
-                    })}
-                    {move || starting.get().then(|| view! { <span class="app-server-starting"><i></i>"Starting server…"</span> })}
-                    {move || (running.get() || starting.get()).then(|| view! {
-                        <button type="button" class=move || if confirm_kill.get() { "app-danger-button" } else { "app-force-stop" }
-                            on:click=move |e| { e.stop_propagation(); kill(); }>
-                            {move || if confirm_kill.get() { "Confirm force stop" } else { "Force stop" }}
-                        </button>
-                    })}
-                </div>
-            </div>
         </article>
     }
 }

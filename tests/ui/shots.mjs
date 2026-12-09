@@ -32,7 +32,7 @@ try {
   await press("settings");
   await press("servers");
   await shot("servers-one");
-  await press("manage server");
+  await app.run("document.querySelector('button.world-open').click()");
   await shot("server-overview");
   await press("console");
   await shot("server-console");

@@ -188,6 +188,11 @@ fn update_server_ram(store: State<Arc<Store>>, server_name: String, ram_gb: f64)
 }
 
 #[tauri::command(async)]
+fn update_server_details(store: State<Arc<Store>>, server_name: String, changes: Value) -> Value {
+    servers::update_details(&store, &server_name, &changes)
+}
+
+#[tauri::command(async)]
 fn get_system_info() -> Value {
     system::info()
 }
@@ -243,7 +248,7 @@ fn main() {
             reset_setup, list_servers, start_server, stop_server, restart_server, kill_server,
             delete_server, send_server_command, get_server_logs, get_player_count,
             find_available_port, setup_log_streaming, get_server_config, get_versions, create_server,
-            import_server, update_server_ram, window_action, get_system_info, get_server_usage,
+            import_server, update_server_ram, update_server_details, window_action, get_system_info, get_server_usage,
             get_all_servers_usage, get_servers_disk_usage, desktop::show_folder_dialog,
             desktop::select_jar_file, desktop::open_external, desktop::close_prompt_response,
             updates::get_app_info, updates::check_for_update, updates::install_update,

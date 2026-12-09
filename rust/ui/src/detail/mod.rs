@@ -12,7 +12,7 @@ mod plugins;
 mod properties;
 mod worlds;
 
-use crate::{api, parts::StatusBadge, state::{use_app, Server, Tone}};
+use crate::{api, look::{Address, IconPicker, ServerIcon}, state::{use_app, Server, Tone}};
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -189,7 +189,7 @@ fn watch_activity(d: Detail) {
 }
 
 #[component]
-fn Header(d: Detail, on_back: Callback<()>) -> impl IntoView {
+fn Header(d: Detail) -> impl IntoView {
     let app = use_app();
     let starting_request = RwSignal::new(false);
     let restarting = RwSignal::new(false);
@@ -229,79 +229,58 @@ fn Header(d: Detail, on_back: Callback<()>) -> impl IntoView {
         }
         run("kill_server", None, "Kill failed", "Unable to kill the server.", Some(confirm_kill));
     };
+    let picking = RwSignal::new(false);
+    let server = Signal::derive(move || d.server.get());
     let kill_button = move || view! {
-        <button on:click=kill class=move || if confirm_kill.get() {
-            "bg-red-500 hover:bg-red-600 px-4 py-2 rounded font-mono text-sm uppercase tracking-wider transition-colors press"
-        } else {
-            "btn-secondary press"
-        }>
+        <button on:click=kill class=move || if confirm_kill.get() { "pill is-danger" } else { "pill is-quiet" }>
             {move || if confirm_kill.get() { "Confirm force stop" } else { "Force stop" }}
         </button>
     };
-
-    let copy_lan = move |address: String| {
-        spawn_local(async move {
-            copy_text(&address).await;
-        });
-        app.notify(Tone::Success, "Copied", "LAN address copied to clipboard.");
+    let line = move || {
+        let state = match status.get().as_str() {
+            "RUNNING" => "Running",
+            "STARTING" => "Starting",
+            _ => "Stopped",
+        };
+        let version = d.with_server(|s| s.version.clone());
+        let memory = ram().map(|gb| format!(" · {gb} GB")).unwrap_or_default();
+        format!("{state} · Minecraft {version}{memory}")
     };
 
     view! {
-        <div class="border-b border-border bg-background-secondary p-4 sm:p-6 min-w-0">
-            <div class="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
-                <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-                    <button on:click=move |_| on_back.run(()) class="text-text-secondary hover:text-text-primary font-mono text-sm transition-colors flex-shrink-0">"← BACK"</button>
-                    <div class="h-6 w-px bg-border flex-shrink-0 hidden sm:block"></div>
-                    <div class="min-w-0 flex-1">
-                        <h1 class="text-xl sm:text-2xl font-semibold text-text-primary font-mono mb-1 truncate">{move || d.server_name()}</h1>
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-text-secondary font-mono">
-                            <StatusBadge status=status />
-                            <span class="whitespace-nowrap">"Version: "{move || d.with_server(|s| s.version.clone())}</span>
-                            <span class="whitespace-nowrap">"Port: "{move || d.with_server(|s| s.port)}</span>
-                            {move || ram().map(|gb| view! { <span class="whitespace-nowrap">{format!("RAM: {gb}GB")}</span> })}
-                            {move || d.local_address.get().map(|address| {
-                                let full = move || format!("{address}:{}", d.with_server(|s| s.port));
-                                let shown = full.clone();
-                                view! {
-                                    <span class="text-accent flex-shrink-0">"•"</span>
-                                    <button type="button" on:click=move |_| copy_lan(full()) title="Click to copy"
-                                        class="whitespace-nowrap text-xs sm:text-sm font-mono px-2 py-1 rounded border border-accent/40 text-accent bg-accent/5 hover:bg-accent/10 hover:border-accent/60 transition-colors">
-                                        {shown}
-                                    </button>
-                                }
-                            })}
-                            {move || d.usage.get().filter(|_| d.running.get()).map(|usage| view! {
-                                <span class="text-accent flex-shrink-0">"•"</span>
-                                <span class="whitespace-nowrap">{format!("CPU: {:.1}%", usage.cpu)}</span>
-                                <span class="whitespace-nowrap">{format!("RAM: {:.0} MB", usage.ram_mb)}</span>
-                            })}
-                        </div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 flex-shrink-0 w-full sm:w-auto justify-end sm:justify-start">
+        <header class="banner" class:is-small=move || d.tab.get() != Tab::Dashboard>
+            <button type="button" class="banner-icon" aria-label="Change server icon" title="Change icon" on:click=move |_| picking.set(true)>
+                <ServerIcon server=server />
+                <span aria-hidden="true">"✎"</span>
+            </button>
+            <div class="banner-text">
+                <p class=move || format!("banner-state is-{}", status.get().to_lowercase())>{line}</p>
+                <h1>{move || d.server_name()}</h1>
+                <div class="banner-actions">
                     {move || match status.get().as_str() {
                         "STOPPED" => view! {
-                            <button on:click=start disabled=move || starting_request.get() class="btn-primary press">
-                                {move || if starting_request.get() { "Starting…" } else { "Start server" }}
+                            <button on:click=start disabled=move || starting_request.get() class="pill is-go is-big">
+                                {move || if starting_request.get() { "Starting…" } else { "Start" }}
                             </button>
                         }.into_any(),
                         "RUNNING" => view! {
-                            <button on:click=stop class="btn-secondary press">"STOP"</button>
-                            <button on:click=restart disabled=move || restarting.get() class="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-                                class:press=move || !restarting.get()>
-                                {move || if restarting.get() { "RESTARTING..." } else { "RESTART" }}
+                            <button on:click=stop class="pill is-go">"Stop"</button>
+                            <button on:click=restart disabled=move || restarting.get() class="pill">
+                                {move || if restarting.get() { "Restarting…" } else { "Restart" }}
                             </button>
                             {kill_button()}
                         }.into_any(),
                         "STARTING" => view! {
-                            <div class="text-sm text-yellow-400 font-mono uppercase tracking-wider px-4 py-2">"Starting..."</div>
+                            <span class="pill is-waiting">"Starting…"</span>
                             {kill_button()}
                         }.into_any(),
                         _ => ().into_any(),
                     }}
+                    <Address server=server local=d.local_address />
                 </div>
             </div>
-        </div>
+        </header>
+        <IconPicker server=server open=picking />
     }
 }
 
@@ -331,18 +310,14 @@ fn Screen(d: Detail, on_back: Callback<()>) -> impl IntoView {
     });
 
     view! {
-        <div class="app-server-detail h-full min-h-0 flex flex-col overflow-hidden bg-background">
-            <Header d=d on_back=on_back />
-            <div class="flex gap-2 px-4 sm:px-6 pt-3 sm:pt-4 border-b border-border bg-background-secondary overflow-x-auto min-w-0 shrink-0">
+        <div class="app-server-detail" class:is-stopped=move || d.with_server(|s| s.status == "STOPPED")>
+            <Header d=d />
+            <div class="server-tabs">
                 {move || TABS.into_iter()
                     .filter(|(tab, _)| !(*tab == Tab::Plugins && supports_plugins.get() == Some(false)
                         || *tab == Tab::Mods && supports_mods.get() == Some(false)))
                     .map(|(tab, label)| view! {
-                        <button aria-pressed=move || (d.tab.get() == tab).to_string() on:click=move |_| d.tab.set(tab)
-                            class=move || format!("px-4 py-2 text-sm font-mono uppercase tracking-wider transition-colors border-b-2 whitespace-nowrap {}",
-                                if d.tab.get() == tab { "text-accent border-accent" } else { "text-text-secondary border-transparent hover:text-text-primary" })>
-                            {label}
-                        </button>
+                        <button aria-pressed=move || (d.tab.get() == tab).to_string() on:click=move |_| d.tab.set(tab)>{label}</button>
                     })
                     .collect_view()}
             </div>

@@ -102,6 +102,66 @@ impl Console {
         request_animation_frame(move || request_animation_frame(move || self.scroll_to_bottom()));
     }
 
+    /// Sends what is typed, as a command or, in chat mode, as a message.
+    fn submit(self, server_name: String, running: bool) {
+        let c = self;
+        let text = c.input.with_untracked(|i| i.trim().to_string());
+        if text.is_empty() || !running || c.sending.get_value() {
+            return;
+        }
+        c.sending.set_value(true);
+        let chat = c.chat.get_untracked();
+        let command = if chat { format!("say {text}") } else { text.clone() };
+        c.history.update(|h| {
+            h.retain(|old| *old != command);
+            h.insert(0, command.clone());
+            h.truncate(50);
+        });
+        c.history_index.set(None);
+        c.input.set(String::new());
+        let shown = if chat { format!("[Chat] {text}") } else { format!("> {command}") };
+        c.append(vec![c.line(&shown, now_time(), Kind::Command)]);
+        spawn_local(async move {
+            let result = api::reply("send_server_command", json!({ "serverName": server_name, "command": command })).await;
+            if c.sending.try_set_value(false).is_some() {
+                return;
+            }
+            if result["success"] != true {
+                let error = format!("Error: {}", result["error"].as_str().unwrap_or("Unable to send command"));
+                c.append(vec![c.line(&error, now_time(), Kind::Stderr)]);
+            }
+            c.focus_input();
+        });
+    }
+
+    /// The newest lines for the overview's console panel: (number, time, text, extra class).
+    pub(crate) fn tail(&self, most: usize) -> Vec<(u64, Arc<str>, Arc<str>, &'static str)> {
+        self.lines.with(|all| all[all.len().saturating_sub(most)..].iter().map(|l| {
+            let class = match (l.level, l.kind) {
+                (Some(Level::Error), _) => "is-error",
+                (Some(Level::Warn), _) => "is-warning",
+                (_, Kind::Command) => "is-command",
+                _ => "",
+            };
+            (l.id, l.time.clone(), l.text.clone(), class)
+        }).collect())
+    }
+
+    /// Who is on and what happened, as far as the lines still held can tell.
+    pub(crate) fn story(&self) -> crate::layout::Story {
+        self.lines.with(|all| crate::layout::story(all.iter().filter(|l| l.kind != Kind::Command).map(|l| (&*l.time, &*l.text))))
+    }
+
+    pub(crate) fn typed(&self) -> RwSignal<String> {
+        self.input
+    }
+
+    pub(crate) fn send_typed(self, server_name: String, running: bool) {
+        // The panel has no message mode, so it always sends commands.
+        self.chat.set(false);
+        self.submit(server_name, running);
+    }
+
     fn focus_input(&self) {
         if let Some(Some(input)) = self.input_ref.try_get_untracked() {
             let _ = input.focus();
@@ -254,36 +314,7 @@ pub(crate) fn ConsoleTab(d: Detail) -> impl IntoView {
         COMMANDS.iter().filter(|cmd| cmd.starts_with(&query)).take(5).copied().collect::<Vec<_>>()
     });
 
-    let submit = move || {
-        let text = c.input.with_untracked(|i| i.trim().to_string());
-        if text.is_empty() || !running.get_untracked() || c.sending.get_value() {
-            return;
-        }
-        c.sending.set_value(true);
-        let chat = c.chat.get_untracked();
-        let command = if chat { format!("say {text}") } else { text.clone() };
-        c.history.update(|h| {
-            h.retain(|old| *old != command);
-            h.insert(0, command.clone());
-            h.truncate(50);
-        });
-        c.history_index.set(None);
-        c.input.set(String::new());
-        let shown = if chat { format!("[Chat] {text}") } else { format!("> {command}") };
-        c.append(vec![c.line(&shown, now_time(), Kind::Command)]);
-        let server_name = d.name.get_value();
-        spawn_local(async move {
-            let result = api::reply("send_server_command", json!({ "serverName": server_name, "command": command })).await;
-            if c.sending.try_set_value(false).is_some() {
-                return;
-            }
-            if result["success"] != true {
-                let error = format!("Error: {}", result["error"].as_str().unwrap_or("Unable to send command"));
-                c.append(vec![c.line(&error, now_time(), Kind::Stderr)]);
-            }
-            c.focus_input();
-        });
-    };
+    let submit = move || c.submit(d.name.get_value(), running.get_untracked());
 
     let key_down = move |e: leptos::ev::KeyboardEvent| {
         let history = c.history.get_untracked();
