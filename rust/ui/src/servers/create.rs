@@ -285,7 +285,8 @@ impl Dialog {
     }
 
     pub fn select_type(self, kind: &'static str) {
-        if self.creating.get_untracked() {
+        // Picking the type already chosen keeps its version.
+        if self.creating.get_untracked() || self.kind.get_untracked() == kind {
             return;
         }
         self.kind.set(kind);
