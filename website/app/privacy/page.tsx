@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <div className="mt-12 space-y-4">
         {[
           ["Data collection", "The Server Manager does not collect data by default. It has no account and no telemetry."],
-          ["Where data lives", "On your computer. The app goes online only to download server files, plugins and updates."],
+          ["Where data lives", "On your computer. The app goes online only for things you ask for, such as downloading server files or plugins."],
           ["This website", "No third-party trackers."],
           ["Questions", "Ask on GitHub or Discord."],
         ].map(([h, t], i) => (

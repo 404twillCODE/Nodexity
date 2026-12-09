@@ -102,7 +102,6 @@ export function SystemFooter() {
             ["/compare", "Compare"],
             ["/support", "Support"],
             ["/donate", "Donate"],
-            ["/settings", "Settings"],
           ].map(([href, label]) => (
             <Link key={href} href={href} className="text-xs text-text-muted transition-colors hover:text-white">
               {label}

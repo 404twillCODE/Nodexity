@@ -11,7 +11,7 @@ const faq = [
   { q: "What is Nodexity?", a: "A Minecraft toolkit. The Server Manager is available now. A launcher and an ARK server manager are in development." },
   { q: "Is it free?", a: "Yes. Download it and use it." },
   { q: "Do I need an account?", a: "No. There is no account system." },
-  { q: "Where is my data?", a: "On your computer: servers, worlds and settings. Nodexity goes online only to download server files, plugins and updates." },
+  { q: "Where is my data?", a: "On your computer: servers, worlds and settings. Nodexity goes online only for things you ask for, such as downloading server files or plugins." },
   { q: "Which systems?", a: "Windows and Linux are tested by us. macOS 13 or newer is built and click-tested on GitHub's Macs, but not yet checked by hand." },
   { q: "Do I need Java?", a: "Yes, to run Minecraft servers. Nodexity finds the Java you have and tells you if it is missing." },
   { q: "How do friends join?", a: "Use a tunnel. The app has guides for playit.gg, Cloudflare Tunnel and ngrok. Each one says what it needs." },
