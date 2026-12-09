@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/core", "app", "ui"]
+members = ["crates/core", "crates/ark", "crates/launcher", "app", "ui"]
 default-members = ["crates/core", "app"]
 resolver = "2"
 
