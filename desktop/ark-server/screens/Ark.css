@@ -200,3 +200,28 @@
 .ark-root .ark-p-people .panel-body{display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0}
 .ark-root .ark-p-people .names{flex:0 0 auto;align-content:flex-start;overflow:visible}
 .ark-root .panel .player-actions.ark-by-id{position:static;inset:auto;z-index:auto;padding:0;background:none;border-radius:0;animation:none;margin-top:4px}
+
+/* Pages sit on top of each other inside the main area; the app's own pages (overlay) look the same. */
+.ark-page, .ark-overlay { position: absolute; inset: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.ark-page > *, .ark-overlay > * { flex: 1; min-height: 0; }
+.ark-overlay .app-page { height: 100%; }
+
+/* The emblem and the Minecraft switch on the rail. */
+.ark-root .rail-home .ark-emblem { width: 38px; height: 38px; color: var(--ember); filter: drop-shadow(0 2px 10px #ff8a3d66); transition: transform .25s cubic-bezier(.2, 1.6, .4, 1), filter .2s; }
+.ark-root .rail-home:hover .ark-emblem { transform: translateY(-2px) scale(1.08); filter: drop-shadow(0 4px 14px #ff8a3d99); }
+.ark-root .rail-switch { margin-bottom: 4px; }
+.ark-root .rail-switch .rail-tile { display: grid; place-items: center; }
+.ark-root .rail-switch .mc-cube { width: 46px; height: 46px; filter: drop-shadow(0 3px 8px #0006); transition: transform .25s cubic-bezier(.2, 1.4, .4, 1); }
+.ark-root .rail-switch:hover .mc-cube { transform: rotate(-6deg) scale(1.08); }
+.ark-root .rail-switch:active .mc-cube { transform: scale(.94); }
+
+/* Entering and leaving ARK: the landscape and the rail build up over about 450 ms, the page eases in. */
+@keyframes ark-in-scene { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+@keyframes ark-in-rail { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes ark-in-main { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.ark-enter .ark-scene { animation: ark-in-scene .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+.ark-enter .ark-rail { animation: ark-in-rail .45s cubic-bezier(.2, .8, .2, 1) .08s backwards; }
+.ark-enter .ark-main { animation: ark-in-main .45s cubic-bezier(.2, .8, .2, 1) .16s backwards; }
+.ark-enter.is-leaving { pointer-events: none; transition: opacity .26s ease, transform .26s ease; opacity: 0; transform: scale(.985); }
+.reduce-motion .ark-enter, .reduce-motion .ark-enter * { animation: none !important; transition: none !important; }
+.ark-root .tunnel-empty { margin: 0 0 16px; color: var(--soft); font-size: 13px; line-height: 1.6; }
