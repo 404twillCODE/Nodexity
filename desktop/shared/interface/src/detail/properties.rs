@@ -252,6 +252,12 @@ pub fn ServerPropertiesEditor(server_name: String, version: String) -> impl Into
 
     let form = move || {
         let error = load_error.get();
+        // The file is made by the server's first start; before that there is nothing to show yet.
+        if error.contains("cannot find the file") || error.contains("No such file") || error.contains("os error 2") {
+            return view! {
+                <div class="app-server-start-error is-calm" role="status"><p>"Game settings appear after this server has started once. Start it, let it finish loading, then come back here."</p></div>
+            }.into_any();
+        }
         if !error.is_empty() {
             return view! {
                 <div class="app-server-start-error" role="alert"><p>{error}</p><button on:click=move |_| load()>"Try again"</button></div>
