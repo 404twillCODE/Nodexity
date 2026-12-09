@@ -44,6 +44,12 @@ struct Poll {
     follow: Option<(u32, Instant)>,
 }
 
+/// A plugin's log line saying the console ran `/list`, like "[Essentials] CONSOLE issued server command: /list".
+fn is_list_echo(line: &str) -> bool {
+    let text = strip_formatting(line.trim_end());
+    text.rsplit_once("issued server command: ").is_some_and(|(_, command)| command.trim().eq_ignore_ascii_case("/list"))
+}
+
 /// The names on a line that continues a `list` answer, or `None` if it is something else.
 fn follow_names(line: &str) -> Option<Vec<String>> {
     let text = strip_formatting(line.trim_end());
@@ -530,6 +536,10 @@ impl Manager {
                 }
                 state.polled.insert(name.to_string(), poll);
             }
+            if poll.owed > 0 && is_list_echo(line) {
+                // A plugin (EssentialsX) logging the app's own `list`: it arrives before the answer.
+                continue;
+            }
             let Some(count) = parse_player_count(line) else {
                 shown.push_str(line);
                 continue;
@@ -748,6 +758,15 @@ pub fn number(value: f64) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_the_echo_of_its_own_list() {
+        assert!(is_list_echo("[19:54:01 INFO]: [Essentials] CONSOLE issued server command: /list"));
+        assert!(is_list_echo("[19:54:01 INFO]: [Essentials] CONSOLE issued server command: /LIST\n"));
+        assert!(!is_list_echo("[19:54:01 INFO]: [Essentials] CONSOLE issued server command: /list all"));
+        assert!(!is_list_echo("[19:54:01 INFO]: [Essentials] CONSOLE issued server command: /stop"));
+        assert!(!is_list_echo("[19:54:01 INFO]: There are 0 of a max of 20 players online:"));
+    }
 
     #[test]
     fn reads_player_counts() {
