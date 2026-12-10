@@ -148,6 +148,7 @@ pub fn ArkRail() -> impl IntoView {
     let ark = expect_context::<Ark>();
     let leaving = use_context::<RwSignal<bool>>();
     let dock = use_context::<Dock>().map(|d| d.0).unwrap_or_default();
+    let back = use_context::<Back>();
     let home_open = move || ark.route.with(|r| *r == Route::Home) && !use_context::<Overlay>().is_some_and(|o| o.is_open());
     view! {
         <div role="complementary" aria-label="ARK navigation" class="rail ark-rail">
@@ -178,24 +179,24 @@ pub fn ArkRail() -> impl IntoView {
                     <span>"New"</span>
                 </button>
             </nav>
-            {use_context::<Back>().map(|b| view! {
-                <button type="button" class="rail-item rail-switch" title=b.label.clone()
-                    on:click=move |_| match leaving {
-                        Some(l) => leave_then(l, b.go),
-                        None => b.go.run(()),
-                    }>
-                    <span class="rail-tile"><svg class="mc-cube" viewBox="0 0 46 46" aria-hidden="true">
-                        <path d="M23 6 39 14.5v17L23 40 7 31.5v-17Z" fill="#4fae5b" />
-                        <path d="M23 6 39 14.5 23 23 7 14.5Z" fill="#7fd96f" />
-                        <path d="M23 23v17L7 31.5v-17Z" fill="#8a5a34" />
-                        <path d="M23 23v17l16-8.5v-17Z" fill="#6b4226" />
-                        <path d="M23 23 7 14.5M23 23l16-8.5M23 23v17" stroke="#0006" stroke-width="1" fill="none" />
-                    </svg></span>
-                    <span>{b.label.clone()}</span>
-                </button>
-            })}
-            {(!dock.is_empty()).then(|| view! {
+            {(back.is_some() || !dock.is_empty()).then(|| view! {
                 <div class="rail-pages">
+                    {back.map(|b| view! {
+                        <button type="button" class="rail-item rail-switch" title=b.label.clone() aria-label=b.label.clone()
+                            on:click=move |_| match leaving {
+                                Some(l) => leave_then(l, b.go),
+                                None => b.go.run(()),
+                            }>
+                            <svg class="mc-cube" viewBox="0 0 46 46" aria-hidden="true">
+                                <path d="M23 6 39 14.5v17L23 40 7 31.5v-17Z" fill="#4fae5b" />
+                                <path d="M23 6 39 14.5 23 23 7 14.5Z" fill="#7fd96f" />
+                                <path d="M23 23v17L7 31.5v-17Z" fill="#8a5a34" />
+                                <path d="M23 23v17l16-8.5v-17Z" fill="#6b4226" />
+                                <path d="M23 23 7 14.5M23 23l16-8.5M23 23v17" stroke="#0006" stroke-width="1" fill="none" />
+                            </svg>
+                            <span>{b.label.clone()}</span>
+                        </button>
+                    })}
                     {dock.into_iter().map(|d| {
                         let (active, click) = (d.active, d.on_click);
                         view! {
